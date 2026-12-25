@@ -2,7 +2,7 @@ import { instanceRefusal } from "../utils/instance";
 
 export function useInstanceUpdate() {
   const api = useInstanceApi();
-  const { data: update, refresh } = useRead("instance-update", () => api.update().catch(() => null), { default: () => null });
+  const { data: update, refresh } = useRead(...readOf(instanceReads(api).update()));   // nothing until it is read, null when the gateway does not say it
   usePolling(refresh, { key: "instance-update", ms: 300_000 });
 
   const act = useAct();

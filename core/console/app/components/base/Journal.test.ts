@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { idling } from "../../../test/idle.ts";
 import { mount } from "../../../test/mount.ts";
 import { h, nextTick, ref } from "vue";
+import { listsDrawnTo } from "../../utils/fromTop.ts";
 import type { JournalDigest, JournalLine } from "../../utils/journal.ts";
 import Journal from "./Journal.vue";
 
@@ -246,4 +248,31 @@ test("without a line yet, a journal says it is being read, and that it is empty 
   assert.match(find("[data-test=journal]")!.textContent!, /Lecture du journal…/);
   await set({ busy: false });
   assert.doesNotMatch(find("[data-test=journal]")!.textContent!, /Lecture du journal…/);
+});
+
+/** A card's line each, so an episode each, `n` of them a minute apart, the newest last. */
+const many = (n: number) => Array.from({ length: n }, (_, i) => line(i + 1, new Date(NOW - (n - i) * 60_000).toISOString(), { owner: `card:${i + 1}`, ...(i % 2 ? {} : { kind: "progress", role: "reports", weight: "trace", text: `Étape ${i + 1}.` }) }));
+
+test("a long journal is drawn from its newest episodes, the others after; « Tout déplier » opens those not drawn yet too", async (t) => {
+  idling(t);
+  const { find, findAll } = await mount(Journal, { lines: many(60), clock: () => NOW, scope: "*" });
+  const drawn = () => findAll("[data-test=journal-episode]").length;
+  assert.deepEqual([drawn(), findAll("[data-test=journal-owner]")[0]!.textContent], [24, "n° 60 · Le tri"]);
+  (findAll("button").find((b) => /Tout déplier/.test(b.textContent!)) as HTMLButtonElement).click();
+  await listsDrawnTo();
+  assert.equal(drawn(), 60);
+  assert.match(find1(find, "[data-test=journal]").textContent!, /Étape 1\./);
+  assert.ok(findAll("button").some((b) => /Tout replier/.test(b.textContent!)));
+});
+
+test("a line that comes, and the digest once it answers, draw again the episodes they change alone", async () => {
+  const lines = many(12);
+  const { findAll, set, updates } = await mount(Journal, { lines, clock: () => NOW, scope: "*" });
+  const again = () => { const { "?": _page, ...journal } = updates(); return journal; };
+  again();
+  await set({ lines: [...lines, line(13, new Date(NOW).toISOString(), { owner: "card:12" })] });
+  assert.deepEqual(again(), { Journal: 1, JournalEpisode: 1 });
+  const wait = { owner: "card:4", owner_name: "Le tri", start: lines[3]!.at, end: "", open: true, what: [] };
+  await set({ digest: { ...DIGEST, owners: [{ ...DIGEST.owners[0]!, owner: "card:4", waits: [wait] }] } });
+  assert.deepEqual([again(), findAll("[data-test=journal-wait]").length], [{ Journal: 1, JournalEpisode: 1 }, 1]);
 });

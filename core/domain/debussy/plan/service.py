@@ -41,6 +41,7 @@ from debussy.plan.views import (
     NewRelease,
     PlanAddressee,
     PlanArming,
+    PlanCounts,
     PlanIssue,
     PlanIssues,
     PlanRecruit,
@@ -110,20 +111,19 @@ class Plan:
             known = {i.source for i in self._store.all()}
         found: dict[str, PlanIssue] = {}
         failures: list[str] = []
-        for board in self._boards.list().boards:
-            if boards and board.id not in boards:
+        asked = {board: groups for board, groups in self._boards.issue_groups().items() if not boards or board in boards}
+        named = self._boards.named(f"board:{board}" for board in asked)
+        for board, group in ((board, group) for board, groups in asked.items() for group in groups):
+            try:
+                read = self._cards.armable(board, group, fresh)
+            except DomainError as e:
+                failures.append(e.why)
                 continue
-            for group in board.issues:
-                try:
-                    read = self._cards.armable(board.id, group.id, fresh)
-                except DomainError as e:
-                    failures.append(e.why)
-                    continue
-                for x in read.issues:
-                    found.setdefault(x.issue.ref, PlanIssue(
-                        source=x.issue.ref, number=x.issue.number, title=x.issue.title, body=x.issue.body, url=x.issue.url,
-                        board=board.id, board_name=board.name, group=group.id, card=x.card,
-                    ))  # fmt: skip
+            for x in read.issues:
+                found.setdefault(x.issue.ref, PlanIssue(
+                    source=x.issue.ref, number=x.issue.number, title=x.issue.title, body=x.issue.body, url=x.issue.url,
+                    board=board, board_name=named.get(f"board:{board}", ""), group=group, card=x.card,
+                ))  # fmt: skip
         return PlanIssues(
             issues=[i for i in found.values() if f"issue:{i.source}" not in known], failure="; ".join(dict.fromkeys(failures))
         )
@@ -277,18 +277,19 @@ class Plan:
     def recruits(self) -> list[PlanRecruit]:
         """The plan's team (card 346), as `plans/plan.toml` lists it, in its order: each agent with its name and face, and whether a
         conversation of the Director with it about the plan runs or waits for his answer. An agent the instance does not declare is listed by
-        its id. The agents' files are read, the lock is not held for it."""
+        its word. The team's agents alone are asked for (`agent_personas`), never what every agent of the instance costs; the agents' files are
+        read, the lock is not held for it."""
         with self._lock:
             team = definition.recruits(self._store.definition()[0])
-        known = {a.id: a for a in self._agents.agents().agents} if self._agents else {}
+        known = self._agents.agent_personas(team) if self._agents else {}
         mine = (
             [a for a in self._agents.owned_by([OWNER])[OWNER].assignments if a.thread == "talk" and not a.archived] if self._agents else []
         )
         return [
             PlanRecruit(
                 agent=id,
-                agent_name=(a.name if (a := known.get(id)) else "") or id,
-                has_face=bool(a and a.face),
+                agent_name=a.name if (a := known.get(id)) else id,
+                has_face=bool(a and a.has_face),
                 title=a.title if a else "",
                 description=a.description if a else "",
                 working=any(t.current is not None and t.current.busy for t in mine if t.role == id),
@@ -461,6 +462,11 @@ class Plan:
             cut=cut, yours=[v for v in views.values() if v.frontier and mine and v.addressee == mine and (not want or v.key in {m.intake_key(i.id) for i in alive})], columns=[live, *(column(h) for h in (*axis, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
             feature=shown(scope) if scope else None, releases=shown_releases, triage=[views[i.id] for i in (sorted(sorting, key=lambda i: not i.board) if want else sorting) if i.triage == "raw" and i.id not in armed], problem=problem,
         )  # fmt: skip
+
+    def counts(self, caller: Caller = DIRECTOR) -> PlanCounts:
+        """What the plan, read whole, has waiting for the Director, counted: what the console says of it on every page."""
+        plan = self.read(c.Cut(), caller)
+        return PlanCounts(yours=len(plan.yours), triage=len(plan.triage))
 
     def _progress(self, alive: list[m.Intake]) -> dict[int, IntakeProgress]:
         """What each armed intake reads of its card, by the intake's number: a card the plan wrote down, or the card an issue was armed

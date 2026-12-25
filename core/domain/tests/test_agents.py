@@ -145,6 +145,15 @@ def test_a_role_file_that_does_not_read_is_listed_with_its_error_and_declared_by
     assert (scribe.id, scribe.declared_by) == ("scribe", []) and "effort" in scribe.error  # declared by nobody that reads
 
 
+def test_the_agents_filed_are_those_a_file_that_reads_declares_whoever_plays(world):
+    declare(world, "scribe", "")
+    declare(world, "clerk", "effort = 3\n")  # it does not read
+    tell(world, "lead-7", "Commence.", LEAD)  # played, and no file declares it
+    listed = world.assignments.agents().agents
+    assert [a.id for a in listed] == ["clerk", "lead", "scribe"]
+    assert world.assignments.filed() == ["scribe"] == [a.id for a in listed if a.declared_by]
+
+
 def test_a_post_may_name_the_agents_declared_and_each_agent_has_the_kind_of_post_it_holds(world):
     world.assignments = agent_brick.Assignments(
         world.ledger,
@@ -433,6 +442,22 @@ def test_the_list_is_narrowed_and_paged(world):
     assert kind_of(lambda: world.assignments.list(limit=-1)) == (Kind.INVALID, "PAGE")
 
 
+def test_the_list_of_the_archived_ones_and_of_the_others_page_and_count_as_the_whole_list_says(world):
+    for n in range(4):
+        tell(world, f"lead-{n}", "x", Birth(role="lead", owner=f"ticket:{n}"))
+    for n in (0, 2):
+        world.sessions.archive(world.assignments.get(f"lead-{n}").assignment.current.id)
+    with world.ledger.lock:  # the session of `lead-3` goes to `lead-2`: one is left with none, the other has an archived one and this one
+        world.ledger.db.execute("UPDATE sessions SET owner_ref='3' WHERE owner_kind='assignment' AND owner_ref='4'")
+    whole = world.assignments.list(archived=None).assignments
+    assert [(a.name, a.archived) for a in whole] == [("lead-3", False), ("lead-2", False), ("lead-1", False), ("lead-0", True)]
+    for archived in (None, False, True):
+        kept = [a.name for a in whole if archived is None or a.archived is archived]
+        pages = [world.assignments.list(archived=archived, limit=2, offset=at) for at in (0, 2)]
+        assert [a.name for page in pages for a in page.assignments] == kept
+        assert {page.total for page in pages} == {len(kept)}
+
+
 def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_leaves_the_others(tmp_path):
     path = tmp_path / "l.sqlite"
     old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V1)], migrate=True)
@@ -689,6 +714,9 @@ def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
         posts=lambda: [held, holding("other")],
     )
     assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
+    # an agent with no file that no assignment plays is known by the post it holds
+    assert [p.agent for p in world.assignments.agent("other").posts] == ["other"]
+    assert world.assignments.agent_assignments("other").total == world.assignments.delegations("other").given == 0
 
 
 def test_an_agent_whose_file_is_gone_is_still_read_by_its_assignments_and_listed_declared_by_nobody(world):

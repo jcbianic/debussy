@@ -2,6 +2,7 @@
 
 GET  /plan?columns=&rows=&scope=&board=   the plan at a cut (`yours`: the caller's intakes to arm) (default: horizons, no rows, all; columns `release`; rows `feature` or `board`; scope `feature:N`, one feature's view; `board` a comma-separated list of boards the plan is limited to, none: all): its columns, and the intakes still raw. Cheap: the
                                    ledger alone, the console reads it again when `/changes` says the ledger moved; 422 `CUT` for a cut it does not admit (an unknown board, boards with a feature's view)
+GET  /plan/counts                  how many of its intakes wait for the caller, whatever the cut: `yours`, to arm, and `triage`, still raw; what the console's sidebar polls on every page, where the plan is some 60 KB
 GET  /plan/issues?fresh=&board=    what the boards' groups offer (those of `board`, a comma-separated list, alone, when given) to triage, read on GitHub (never polled: `fresh` asks anew); `failure` says a group GitHub did not answer
 POST /plan/issues                  an issue taken into the plan (`board`, `group`, `number`): a raw intake (201); 409 `NOT_IN_GROUP` when the group no longer offers it
 GET  /plan/intakes/{id}/arming     the load of the board a ready intake would be armed on (`PlanArming`): asked when the Director opens the arming, the ledger alone;
@@ -40,6 +41,7 @@ from debussy.plan import (
     PlanAddressee,
     PlanArming,
     PlanChange,
+    PlanCounts,
     PlanIssues,
     PlanRecruit,
     PlanView,
@@ -75,6 +77,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("", response_model=PlanView)
     def get_plan(who: Who, columns: str = "horizon", rows: str = "none", scope: str = "all", board: str = "") -> PlanView:
         return bricks().plans.read(Cut(columns=columns, rows=rows, scope=scope, boards=_boards(board)), who)
+
+    @r.get("/counts", response_model=PlanCounts)
+    def get_counts(who: Who) -> PlanCounts:
+        return bricks().plans.counts(who)
 
     @r.get("/issues", response_model=PlanIssues)
     def get_issues(fresh: bool = False, board: str = "") -> PlanIssues:

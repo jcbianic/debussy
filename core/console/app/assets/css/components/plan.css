@@ -59,6 +59,8 @@
 
 .plan-issues { display: grid; gap: 8px; margin: 0 0 20px; min-width: 0; }
 .plan-issues .plan-list__group { margin-bottom: 0; }
+/* the count comes after the page: what follows it keeps its place */
+.plan-issues .plan-list__group span { min-width: 2ch; }
 .plan-issues__list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .plan-issue { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 10px; border: 1px solid var(--sk-line); border-radius: 10px; background: var(--sk-surface); }
 .plan-issue__title { font-weight: 500; overflow-wrap: anywhere; }

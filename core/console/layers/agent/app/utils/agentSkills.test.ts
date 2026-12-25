@@ -92,7 +92,8 @@ test("a skill's state, its update and its agents are said", () => {
   assert.equal(skillUpdate(skill("a", "own", { update: "def5678" }), FR_TONGUE), "sa bibliothèque a bougé : def5678");
   assert.equal(skillUpdate(skill("a", "pulled"), FR_TONGUE), "");
   assert.equal(skillAgents(skill("a", "pulled", { agents: ["lead", "dev"] }), LISTING, FR_TONGUE), "sur Dora, Lea");
-  assert.equal(skillAgents(skill("a", "pulled", { agents: ["ghost"] }), null, FR_TONGUE), "sur ghost");
+  assert.equal(skillAgents(skill("a", "pulled", { agents: ["ghost"] }), LISTING, FR_TONGUE), "sur ghost");
+  assert.equal(skillAgents(skill("a", "pulled", { agents: ["lead"] }), null, FR_TONGUE), "sur …");   // the agents not read yet
   assert.equal(skillAgents(skill("a", "pulled"), LISTING, FR_TONGUE), "sur aucun agent");
 });
 
@@ -114,7 +115,7 @@ test("a skill's page, its body without its head, the agents it may go on and a n
   assert.equal(skillBody("# no head"), "# no head");
   const listing = { agents: [{ id: "k7m2qx", shown: "Ravel", declared_by: ["instance"] }, { id: "lead", shown: "lead", declared_by: ["instance"] }, { id: "played", shown: "played", declared_by: [] }] };
   assert.deepEqual(skillCandidates(listing), [{ id: "k7m2qx", name: "Ravel" }, { id: "lead", name: "lead" }]);
-  assert.deepEqual(skillCandidates(null), []);
+  assert.equal(skillCandidates(undefined), undefined, "not read is not none");
   assert.deepEqual(toNewSkill("  review ", " Check a diff "), { name: "review", description: "Check a diff" });
 });
 

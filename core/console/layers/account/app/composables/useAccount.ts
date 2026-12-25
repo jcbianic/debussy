@@ -1,7 +1,7 @@
 export function useAccount(o: { immediate?: boolean } = {}) {
   const tongue = useTongue();
   const api = useAccountApi();
-  const asyncData = useRead("account", () => api.show(), { immediate: o.immediate ?? true });
+  const asyncData = useRead(...readOf(accountReads(api).account()), { immediate: o.immediate ?? true });
   const { data: account, error, refresh } = asyncData;
   const unreadable = computed(() => (error.value ? errorText(error.value, tongue.value) : ""));
   const leaving = useAct();

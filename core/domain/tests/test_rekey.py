@@ -280,7 +280,7 @@ HISTORY = {
     "sessions": "id name requester_ref cwd archived_reason title args kit",
 }
 WITHOUT_ID = {
-    "account": "expected seen seen_at",
+    "account": "expected seen seen_at said",
     "artifacts": "owner_kind at actor_kind type commit_sha commit_at",
     "assignments": "born_at owner_kind requester_kind model effort outcome runner",  # runner: the uuid a runner is given (ADR 0106)
     "board_issue_groups": "id label state assignee milestone status repository kind labels",  # kind, labels: born after the rekey: what a group reads and the labels a pull group reads by, citing no board nor agent

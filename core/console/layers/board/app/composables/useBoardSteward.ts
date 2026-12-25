@@ -1,4 +1,4 @@
-export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, reload: () => Promise<unknown>, always = false) {
+export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, reload: () => Promise<unknown>, always = false, read?: Promise<unknown>) {
   const api = useBoardsApi();
   const open = ref(false);
   // What the steward's field starts with, when the panel was opened to say it (a guard asked from the Veille): let go when the panel closes, so that reopening does not bring it back.
@@ -27,7 +27,7 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
   /** The session the region shows: a request's handler in evolution mode, else the conversation shown ("": a new one, or none yet). */
   const shown = computed(() => (evolution.mode.value === "card" ? evolution.session.value : session.value?.id ?? ""));
 
-  const { persona: stewardPersona } = usePersona(() => detail.value?.steward?.owner ?? "");
+  const { persona: stewardPersona } = usePersona(() => detail.value?.steward?.owner ?? "", read);
   const pick = (key: string) => { picked.value = key; fresh.value = false; evolution.leave(); };
   const step = (by: number) => {
     const rows = walkable.value;

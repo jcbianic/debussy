@@ -129,6 +129,25 @@ def test_a_session_of_no_agent_given_to_the_card_is_listed_last_as_without_agent
     assert (got[-1].title, got[-1].description) == ("", "")
 
 
+def test_the_page_of_a_card_reads_two_rows_more_for_each_session_that_worked_on_it(world):
+    def statements(n: int) -> int:
+        w = type(world)()
+        w.define("ag", BOARD)
+        c = str(w.cards.create(NewCard(title="Un rail", board="ag")).id)
+        for i in range(n):
+            play(w, "reviewer", w.cards.get(c).handler.owner, f"revue-{i}")
+            w.cards.write(c, Progress(text="Je veille."), play(w, "steward", "board:ag", f"steward-{i}"))
+        w.cards.get(c)
+        with w.ledger.metered() as took:
+            read = w.cards.get(c)
+        assert {a.id: a.interventions for a in read.agents} == {"card-handler": 1, "reviewer": n, "steward": n}
+        w.close()
+        return int(took.statements)
+
+    # the assignment of each of the two (before: the delegation's own row and its tree too, and every run and message of the steward's)
+    assert statements(4) - statements(1) == 2 * 3
+
+
 def test_the_director_talks_to_an_agent_told_which_card_it_is_about(card, world):
     declare(world, "reviewer", 'instructions = "Tu relis."\n')
     told = world.cards.converse(card, "reviewer", "Qu'en penses-tu ?")

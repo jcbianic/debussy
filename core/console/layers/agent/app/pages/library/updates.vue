@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewUpdates") }], library: { label: tk("agent.libraryPage.viewUpdates"), order: 210, apart: true } });
+definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewUpdates") }], library: { label: tk("agent.libraryPage.viewUpdates"), order: 210, apart: true }, reads: () => { const read = agentLibraryReads(); return [read.catalogue(), read.avatars(), read.personas(), read.agents()]; } });
 const { t } = useI18n();
 const bar = useLibraryBar();
 const skills = useLibrary(bar.changed);
@@ -21,6 +21,6 @@ useHead({ title: () => t("agent.libraryPage.viewUpdates") });
     <BaseLibraryEmpty v-if="moved && bar.filtered.value && !moved.skills.length && !moved.avatars.length && !moved.personas.length" v-bind="bar.empty.value" v-on="bar.on" />
     <AgentLibraryUpdates v-else-if="moved" :skills="moved.skills" :avatars="moved.avatars" :personas="moved.personas" :agents="skills.agents.value" :busy="skills.busy.value"
                           @check="skills.check" @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" @replace-persona="skills.replacePersona" @keep-persona="skills.keepPersona" />
-    <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
+    <BaseEmpty v-else-if="!bar.failure.value">{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>
 </template>

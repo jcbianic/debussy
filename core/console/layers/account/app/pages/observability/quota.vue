@@ -1,5 +1,6 @@
 <script setup lang="ts">
-definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("account.quota") }], observability: { label: tk("account.quota"), order: 20 } });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("account.quota") }], observability: { label: tk("account.quota"), order: 20 },
+  reads: () => { const read = accountReads(); return [read.providers(), read.quota(), read.history("24h")]; } });
 const { t } = useI18n();
 useHead({ title: () => t("shell.titleIn", { page: t("account.quota"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();

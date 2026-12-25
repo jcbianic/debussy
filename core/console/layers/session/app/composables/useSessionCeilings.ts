@@ -3,7 +3,7 @@ import type { Period, SetCeilings } from "../utils/sessions";
 
 export function useSessionCeilings() {
   const api = useSessionsApi();
-  const { data, error, refresh } = usePolledRead("sessions-ceilings", () => api.ceilings(), { ms: 30_000 });
+  const { data, error, refresh } = usePolledRead(...readOf(sessionReads(api).ceilings()), { ms: 30_000 });
   const capacity = useSessionCapacity();
   const { busy, failure, run } = useAct();
   const ceilings = computed(() => data.value ?? undefined);

@@ -63,3 +63,10 @@ test("UX 89: the section is the steward's, by its persona and its role, never it
   assert.equal(find("h2")!.textContent, "Instance Steward");
   assert.equal(find("[data-test=instance-sessions-none]"), null);
 });
+
+test("its sessions are not read yet: not said to be none", async () => {
+  const { find, set } = await mount(Sessions, { sessions: undefined, busy: false, failure: "", clock: () => NOW, modelValue: "", files: [] });
+  assert.equal(find("[data-test=instance-sessions-none]")!.textContent, "…");
+  await set({ sessions: [] });
+  assert.equal(find("[data-test=instance-sessions-none]")!.textContent, "Aucun sujet ouvert");
+});

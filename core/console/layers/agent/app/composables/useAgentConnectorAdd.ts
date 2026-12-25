@@ -1,13 +1,13 @@
 // ticking and unticking go through the very act of the agent's own tab (`useAgentConnect`), so the file written is the same
-import type { AgentConnectors, ConnectorCatalogue } from "../utils/agentConnectors";
-import type { AgentListing } from "../utils/assignments";
+import type { AgentConnectors } from "../utils/agentConnectors";
 import { LIBRARY_KEYS } from "../utils/library";
 
 export function useAgentConnectorAdd(server: MaybeRefOrGetter<string>) {
   const api = useAssignmentsApi();
   const tongue = useTongue();
-  const catalogue = useRead<ConnectorCatalogue>(LIBRARY_KEYS.connectors, () => api.connectors(), { lazy: true, server: false });
-  const listing = useRead<AgentListing>(LIBRARY_KEYS.agents, () => api.agents(), { lazy: true, server: false });
+  const read = agentLibraryReads(api);
+  const catalogue = useRead(...readOf(read.connectors()));
+  const listing = useRead(...readOf(read.agents()));
   const entry = computed(() => catalogue.data.value?.entries.find((e) => e.server === toValue(server)) ?? null);
   const target = ref("");
   const name = ref("");

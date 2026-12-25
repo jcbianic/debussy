@@ -23,6 +23,30 @@ test("it shows the number of files of the diff", async () => {
   unmount();
 });
 
+test("until the diff is read a dash holds its place, so that the bar does not move; a card with no code, or a read that fails, has none", async () => {
+  serve();
+  let answer!: () => void;
+  gateway.on("GET /api/cards/42/diff", () => new Promise((ok) => { answer = () => ok({ card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE] }); }));
+  const { find, unmount } = await mount(DiffTallyRegion, { card: "42" });
+  await settle();
+  assert.equal(find("[data-test=card-diff-tally]")!.textContent!.trim(), "–");
+  answer();
+  await settle();
+  assert.equal(find("[data-test=card-diff-tally]")!.textContent!.trim(), "2");
+  unmount();
+  gateway.on("GET /api/cards/43", { ...card(), codes: false });
+  const none = await mount(DiffTallyRegion, { card: "43" });
+  await settle();
+  assert.equal(!!none.find("[data-test=card-diff-tally]"), false);
+  none.unmount();
+  gateway.on("GET /api/cards/44", card());
+  gateway.on("GET /api/cards/44/diff", () => { throw gateway.failure(409, "pas de branche"); });
+  const failed = await mount(DiffTallyRegion, { card: "44" });
+  await settle();
+  assert.equal(!!failed.find("[data-test=card-diff-tally]"), false);
+  failed.unmount();
+});
+
 test("a diff that does not read counts nothing: a dash, never a zero (UX 33)", async () => {
   serve([{ ...SOURCE, missing: "head", missing_from: "default", pull: 464, pull_url: "https://github.com/acme/app/pull/464" }]);
   gateway.on("GET /api/cards/42/diff", { card: 42, branch: "", files: [], sources: [{ ...SOURCE, missing: "head", missing_from: "default", pull: 464, pull_url: "u" }] });

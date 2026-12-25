@@ -24,7 +24,7 @@ const connectors = computed(() => props.tab === "connectors");
                 <b>{{ h.name }}</b><BaseRole :title="h.title" :description="h.description" />
               </NuxtLink>
             </template>
-            <code v-else class="holders-pop__unknown" data-test="holders-unknown">{{ h.id }}</code>
+            <code v-else class="holders-pop__unknown" data-test="holders-unknown">{{ listing ? h.id : "…" }}</code>
           </li>
         </ul>
         <NuxtLink v-if="skill" :to="skillPath(skill)" class="holders-pop__manage" data-test="holders-manage">{{ t("agent.skill.manage") }}</NuxtLink>

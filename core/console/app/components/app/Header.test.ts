@@ -4,7 +4,7 @@ import { inLanguage } from "../../../test/i18n.ts";
 import { mount } from "../../../test/mount.ts";
 import Header from "./Header.vue";
 
-const props = (o: Record<string, unknown> = {}) => ({ crumbs: [{ label: "Sessions" }], narrow: false, open: false, aside: false, asideOpen: false, ...o });
+const props = ({ crumbs = [{ label: "Sessions" }], ...o }: Record<string, unknown> = {}) => ({ crumbs: () => crumbs, open: false, asideOpen: false, ...o });
 
 test("the palette's button shows its shortcut, as the keymap binds it, and opens it", async () => {
   const { find, findAll, emitted } = await mount(Header, props({ paletteKeys: ["meta", "K"] }));
@@ -40,13 +40,13 @@ test("one button opens what the header says of the machine and the instance, and
   button.click();
   await set({ open: false });
   assert.deepEqual([button.getAttribute("aria-expanded"), more.hasAttribute("data-open")], ["true", true]);
-  await set({ crumbs: [{ label: "Agents" }] });
+  await set({ crumbs: () => [{ label: "Agents" }] });
   assert.equal(more.hasAttribute("data-open"), false);
 });
 
 test("in English, the labels the screen reader hears are in English", async () => {
   await inLanguage("en", async () => {
-    const { find } = await mount(Header, props({ narrow: true, aside: true }));
+    const { find } = await mount(Header, props());
     assert.equal(find("#nav-menu")!.getAttribute("aria-label"), "Open the navigation");
     assert.equal(find("nav.crumbs")!.getAttribute("aria-label"), "Breadcrumbs");
     assert.equal(find("[data-test=palette-open]")!.getAttribute("title"), "Commands and keyboard shortcuts");

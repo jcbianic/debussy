@@ -7,7 +7,7 @@ const form = defineModel<BoardArming>("form", { required: true });
 defineEmits<{ submit: []; read: [] }>();
 const group = computed(() => boardArmingGroup(props.groups, form.value));
 const chosen = computed(() => boardChosenIssue(props.armable, form.value));
-const status = computed(() => boardArmingStatus(props.groups, form.value));
+const status = computed({ get: () => boardArmingStatus(props.groups, form.value), set: (status: string) => setForm({ status }) });
 const shown = computed(() => (props.armable ? boardArmableIssues(props.armable, form.value, status.value) : []));
 const statuses = computed(() => (props.armable ? props.armable.statuses : []));
 function setForm(change: Partial<BoardArming>) { form.value = { ...form.value, ...change }; }
@@ -38,7 +38,7 @@ function choose(issue: number) { form.value = { ...form.value, issue }; }
           </div>
           <div class="board-arm__filters">
             <BaseSearch :model-value="form.query" :label="t('board.arm.searchLabel')" :placeholder="t('board.arm.searchPlaceholder')" data-test="board-arm-search" @update:model-value="(q: string) => setForm({ query: q })" />
-            <select v-if="statuses.length" :value="status" class="board-move" :aria-label="t('board.arm.statusLabel')" data-test="board-arm-status" @change="(e) => setForm({ status: (e.target as HTMLSelectElement).value })">
+            <select v-if="statuses.length" v-model="status" class="board-move" :aria-label="t('board.arm.statusLabel')" data-test="board-arm-status">
               <option value="">{{ t('board.arm.allStatuses') }}</option>
               <option v-for="s in statuses" :key="s" :value="s">{{ s }}</option>
             </select>

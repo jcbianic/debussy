@@ -29,7 +29,7 @@ const show = () => {
 /** What the strip hides, and on which side: an arrow stands where tabs are left to see. */
 const edges = ref<ScrollEdges>();
 const measure = () => { if (tabs.value) edges.value = scrollEdges(tabs.value); };
-const slide = (dir: 1 | -1) => tabs.value?.scrollBy({ left: dir * tabs.value.clientWidth * 0.8, behavior: "smooth" });
+const slide = (dir: 1 | -1) => tabs.value?.scrollBy({ left: dir * tabs.value.clientWidth * 0.8 });
 onMounted(() => {
   show();
   measure();

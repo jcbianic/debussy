@@ -40,6 +40,7 @@ from debussy.journal import Entry
 from debussy.kernel.clock import instant, stamp
 
 LONG_WAIT_S = 20 * 60  # a Director's wait over this is friction
+LATER = "9999-12-31T23:59:59Z"  # the end of what is not over, when the instant it is read at is not known yet
 FAILED = ("failed", "lost")
 
 JOB_FAILED = ("failed", "expired", "memory", "lost")  # a job that ended so is friction (a cancelled one is not)
@@ -166,7 +167,7 @@ def timeline(
     fin = min(t1, max(t0, _s(ended))) if ended else t1
     failed = bool(entries) and outcome(_last_state(entries)) == "failure"
     spent = waits(entries, awaited, end, live)
-    waited = _union([*((_s(w.start), _s(w.end)) for w in spent), *_pauses(entries, end)])
+    waited = _apart(spent, _pauses(entries, end))
     blocked = {
         s: _union([(max(t0, _s(j.requested)), min(t1, _s(j.ended) if j.ended else t1)) for j in jobs if j.owner == s and not j.detached])
         for s in {j.owner for j in jobs}
@@ -244,6 +245,27 @@ def timeline(
     )
 
 
+@dataclass(frozen=True)
+class Stay:
+    """The time a card under way has spent in the state it is in, which runs on with the clock: since when (`start`), and the stretches
+    the Director's waits and its pauses took of it (`waited`), one that is not over running to `LATER`."""
+
+    start: int
+    waited: tuple[Span, ...]
+
+    def net(self, now: str) -> int:
+        """Its net time at `now`: the `Split.net` of the phase that `timeline` leaves open."""
+        end = max(self.start, _s(now))
+        return end - self.start - _measure(self.waited, self.start, end)
+
+
+def stay(entries: Sequence[Entry], awaited: Sequence[tuple[str, ...]]) -> Stay:
+    """Where the card's open phase stands (`timeline`'s `entries` and `awaited`), read once and then told at any instant."""
+    born = entries[0].at if entries else LATER
+    start = max(_s(born), _s(next((e.at for e in reversed(entries) if e.kind == "state"), born)))
+    return Stay(start, tuple(x for x in _apart(waits(entries, awaited, LATER, True), _pauses(entries, LATER)) if x[1] > start))
+
+
 def ended_at(entries: Sequence[Entry], outcome: Callable[[str], str]) -> str:
     """When the card entered the end it rests in: the first `state` line of the last unbroken run of end states (`outcome(state)` not
     empty); empty when its last state is not an end. Reads the `state` lines alone: the whole journal or those lines only."""
@@ -318,6 +340,11 @@ def _pauses(entries: Sequence[Entry], end: str) -> list[Span]:
     return [*spans, (since, _s(end))] if since is not None else spans
 
 
+def _apart(waited: Sequence[Wait], paused: Sequence[Span]) -> list[Span]:
+    """What the net time leaves out: the Director's waits and the stretches he held the card aside, merged."""
+    return _union([*((_s(w.start), _s(w.end)) for w in waited), *paused])
+
+
 def _queue_span(j: Job, t0: int, t1: int) -> Span:
     """A job's wait in line, from asked to started (to its end when it was cancelled in line, to the timeline's end while it waits),
     within [t0, t1)."""
@@ -380,7 +407,7 @@ def _minus(xs: list[Span], ys: list[Span]) -> list[Span]:
     return out
 
 
-def _measure(spans: list[Span], a: int, b: int) -> int:
+def _measure(spans: Sequence[Span], a: int, b: int) -> int:
     """How long disjoint spans last within [a, b)."""
     return sum(max(0, min(e, b) - max(s, a)) for s, e in spans)
 

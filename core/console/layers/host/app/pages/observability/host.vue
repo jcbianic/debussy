@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { hostLevelWords, hostTone, type HostPeriod } from "../../utils/host";
 
-definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("host.title") }], observability: { label: tk("host.title"), order: 10 } });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("host.title") }], observability: { label: tk("host.title"), order: 10 },
+  reads: () => { const read = hostReads(); return [read.now(), read.history("24h")]; } });
 const { t } = useI18n();
 const tongue = useTongue();
 useHead({ title: () => t("shell.titleIn", { page: t("host.title"), section: t("shell.observability.label") }) });

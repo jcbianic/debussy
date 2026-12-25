@@ -53,11 +53,14 @@ export function isFree(port) {
   });
 }
 
+const given = new Set();
+
+/** A port nobody listens on, never one this process was given before: whoever asked for it may not listen there yet, and the system would give it again. */
 export function freePort() {
   return new Promise((resolve, reject) => {
     const server = createServer().once("error", reject).once("listening", () => {
       const { port } = server.address();
-      server.close(() => resolve(port));
+      server.close(() => { resolve(given.has(port) ? freePort() : port); given.add(port); });
     });
     server.listen(0, "127.0.0.1");
   });
@@ -90,6 +93,13 @@ export async function up(start, ...urls) {
  *  came after the first failed read would say that it is there, and no other read fails for 10 s), and before a page is left when what moves next is counted. */
 export const answered = (page) => page.waitForFunction(() => Object.values(window.useNuxtApp()._asyncData).every((read) => read?.status.value !== "pending"));
 
+/** What the page just loaded declares it reads (`reads`, in its meta), by key: whether a composable of the page holds it, and whether the server handed it, which waits for a moment only: a busy machine may pass it. */
+export const declared = (page) => page.evaluate(() => {
+  const app = window.useNuxtApp(), to = app.$router.currentRoute.value;
+  const given = JSON.parse(document.getElementById("__NUXT_DATA__").textContent);   // the page's own words: what it was handed, before it read anything itself
+  return app.runWithContext(() => to.meta.reads?.(to) ?? []).map(({ key }) => ({ key, held: (app._asyncData[key]?._deps ?? 0) > 0, given: given.some((said) => said?.[key] >= 0) }));
+});
+
 /** Resolves once every one of `procs` has ended, after `most` ms at the latest. Their end is heard when the loop turns: read right after a synchronous command, `exitCode` still says that they run. */
 export function ended(procs, most = 3000) {
   const ends = procs.map((p) => p.exitCode !== null || p.signalCode !== null || new Promise((done) => p.once("exit", done)));
@@ -109,6 +119,14 @@ export function onKilled(teardown) {
       tidying ??= Promise.resolve().then(teardown).catch((e) => console.error(e));
       tidying.then(() => process.exit(128 + n));
     });
+  }
+}
+
+/** Removes the folder of an instance that is stopped, though a run may still write in it: a run outlives its gateway, and its supervisor writes how it ended among the logs. Node's own `maxRetries` lists the folder once, and never gets past a file born since. */
+export async function putAway(dir, remove = rmSync) {
+  for (let left = 50; ; left -= 1) {
+    try { return remove(dir, { recursive: true, force: true }); } catch (e) { if (e.code !== "ENOTEMPTY" || !left) throw e; }
+    await new Promise((r) => setTimeout(r, 100));
   }
 }
 

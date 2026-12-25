@@ -19,6 +19,7 @@ another brick, an extension):
     plans.take(TakeIssue(board="p", group="backlog", number=12), caller)   # an issue taken in: a raw intake, offered no more
     plans.arming("intake:3")  PlanArming: the load of the board a ready intake would be armed on, its addressee, their runner (name, absent), the handoffs its brief will receive (asked when the arming opens)
     plans.read(cut, caller).yours   the frontier's intakes (views) addressed to the caller's login (a named Director's: the console filters nothing)
+    plans.counts(caller)    PlanCounts: how many of those there are, and how many intakes are still raw (what the console says on every page)
     plans.arm("intake:3", caller)   the Director's alone (DIRECTOR for a session): the intake born as a card by Card's common creation (`NewCard` for an idea, `Arm` for an issue), once: CardView;
                             an armed intake reads its card's state (`IntakeView.progress`), and sits in the read's `live` column
     plans.set("intake:3", PlanChange.blocked_by("intake:2"))   # waits for these, all of them replaced; refused: itself, a cycle (CYCLE), an armed one (ARMED)
@@ -65,6 +66,7 @@ from debussy.plan.views import (
     NewRelease,
     PlanAddressee,
     PlanArming,
+    PlanCounts,
     PlanIssues,
     PlanRecruit,
     PlanView,
@@ -105,6 +107,7 @@ __all__ = [
     "PlanAddressee",
     "PlanArming",
     "PlanChange",
+    "PlanCounts",
     "PlanIssues",
     "PlanRecruit",
     "PlanView",

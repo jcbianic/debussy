@@ -1,6 +1,6 @@
 export function useInstanceShortcuts(o: { follow?: boolean } = {}) {
   const api = useInstanceApi();
-  const asyncData = useRead("instance-shortcuts", () => api.shortcuts());
+  const asyncData = useRead(...readOf(instanceReads(api).shortcuts()));
   const { data: shortcuts, refresh, status } = asyncData;
   if (o.follow) {
     const route = useRoute();

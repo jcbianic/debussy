@@ -31,7 +31,7 @@ test("the cards that await are grouped by board and counted with what the instan
 test("nothing awaits and both reads said so: calm, and the band says so", async () => {
   const { result, unmount } = await open(reads());
   assert.equal(result.calm.value, true);
-  assert.equal(result.health.value.level, "ok");
+  assert.equal(result.health.value!.level, "ok");
   assert.equal(result.band.value.calm, true);
   assert.equal(result.fresh.value, false, "a board exists");
   await unmount();
@@ -65,7 +65,7 @@ test("the title says the hand, the number of the sidebar and of the tile, and th
   await none.unmount();
 });
 
-test("until the cards and the attention are read the band is loading, and a failed read is not loading", async () => {
+test("until the cards are read the band is loading, and a failed read is not loading", async () => {
   const loading = await open(reads({ cards: ref(undefined) }));
   assert.equal(loading.result.loading.value, true);
   assert.equal(loading.result.band.value.counts[0]!.n, null);
@@ -86,7 +86,7 @@ test("an instance with no board, no card and nothing to attend to is new, once i
   const failed = await open(reads({ boards: ref([]), lines: ref(undefined), linesError: ref(new Error("500")) }));
   assert.equal(failed.result.fresh.value, false, "a failed read is not « nothing »");
   await failed.unmount();
-  const requests = await open(reads({ boards: ref([{ ...board("k7m2qx"), model: "poste" }]), lines: ref([]), cardThreads: ref([{ board: "k7m2qx", failed: false, listing: { cards: [], total: 0, activity: {} } }]) }));
+  const requests = await open(reads({ boards: ref([{ ...board("k7m2qx"), model: "poste" }]), lines: ref([]), cardThreads: ref([{ board: "k7m2qx", failed: false, cards: [] }]) }));
   assert.equal(requests.result.fresh.value, true, "the board of the Instance Steward's requests is the core's: the instance still has none");
   await requests.unmount();
   const own = await open(reads({ boards: ref([{ ...board("k7m2qx"), is_self: true }]), lines: ref([]) }));
@@ -110,6 +110,32 @@ test("a failed read of the cards is never « nothing waits »: the Home is not c
   await unmount();
 });
 
+test("the health is said once its four parts have answered or failed, and holds neither the counters nor the threads", async () => {
+  const parts = { capacity: ref<unknown>(undefined), host: ref<unknown>(undefined), quota: ref<unknown>(undefined), upkeep: ref<unknown>(undefined) };
+  const { result, unmount } = await open(reads({ ...parts, cards: ref([wait(1, "site", "2026-11-17T10:00:00Z")]), conversations: ref([thread("a", "director")]) }));
+  assert.equal(result.health.value, null, "nothing said of it: neither fine nor unknown");
+  assert.deepEqual([result.loading.value, result.listRead.value, result.band.value.counts[0]!.n], [false, "ok", 2]);
+  assert.equal(result.band.value.quota.state, "loading");
+  parts.capacity.value = { running: 1, cap: 3, waiting: 0, paused: false, budget_held: false };
+  parts.host.value = { level: "ok" };
+  parts.quota.value = null;   // it failed
+  assert.equal(result.health.value, null, "the instance's upkeep, the slowest, is still read");
+  parts.upkeep.value = { attention: [] };
+  assert.equal(result.health.value!.level, "unknown", "the quota could not be read");
+  await unmount();
+});
+
+test("the instance's attention not read yet is never « nothing waits », and does not hide that the instance is new", async () => {
+  const upkeep = ref<unknown>(undefined);
+  const { result, unmount } = await open(reads({ boards: ref([]), lines: ref([]), upkeep }));
+  assert.deepEqual([result.attention.value, result.calm.value, result.fresh.value], ["loading", false, true]);
+  upkeep.value = { attention: [attention("behind")] };
+  assert.deepEqual([result.calm.value, result.fresh.value], [false, false], "what it says to attend to is shown");
+  upkeep.value = null;
+  assert.equal(result.fresh.value, false, "not read: it may hide something to attend to");
+  await unmount();
+});
+
 test("cards not read yet are loading, not nothing", async () => {
   const { result, unmount } = await open(reads({ cards: ref(undefined) }));
   assert.equal(result.cards.value, "loading");
@@ -121,14 +147,14 @@ test("a failed read of the instance's attention is not « nothing waits » eithe
   const { result, unmount } = await open(reads({ upkeep: ref(null) }));
   assert.equal(result.attention.value, "failed");
   assert.equal(result.calm.value, false);
-  assert.equal(result.health.value.level, "unknown");
+  assert.equal(result.health.value!.level, "unknown");
   await unmount();
 });
 
 test("the light is the worst of capacity, machine, quota and the line: a line held is a warning, a machine saturated is bad", async () => {
   assert.equal((await openLevel(reads({ upkeep: ref({ attention: [{ ...attention("queue_held"), why: "machine saturée" }] }) }))), "warn");
   const { result, unmount } = await open(reads({ upkeep: ref({ attention: [{ ...attention("queue_held"), why: "file en pause" }] }) }));
-  assert.equal(result.health.value.parts.find((p) => p.id === "queue")?.said, "file en pause");
+  assert.equal(result.health.value!.parts.find((p) => p.id === "queue")?.said, "file en pause");
   await unmount();
   assert.equal((await openLevel(reads({ host: ref({ level: "bad" }) }))), "bad");
 });
@@ -141,7 +167,7 @@ test("a machine, a capacity or a quota that cannot be read makes the light unkno
 
 async function openLevel(r: HomeReads) {
   const { result, unmount } = await open(r);
-  const level = result.health.value.level;
+  const level = result.health.value!.level;
   await unmount();
   return level;
 }
@@ -218,7 +244,7 @@ test("a failed read of the lines tells the boards apart and nothing else disappe
   assert.equal(result.boardsRead.value, "failed");
   assert.deepEqual(result.groups.value.map((g) => g.board.id), ["site"]);
   assert.equal(result.cards.value, "ok");
-  assert.equal(result.health.value.level, "ok");
+  assert.equal(result.health.value!.level, "ok");
   await unmount();
 });
 
@@ -435,7 +461,7 @@ test("563:C6 a card that was answered leaves its group, the group that empties i
 const own = { ...board("self"), is_self: true, model: "", states: [{ id: "cadrage", label: "Cadrage", end: "" }, { id: "merged", label: "Fusionnée", end: "success" }] };
 const post = { ...board("post-hr"), name: "Équipe RH", model: "poste", states: [{ id: "ask", label: "Demande", end: "" }, { id: "done", label: "Faite", end: "success" }] };
 const listed = (b: string, id: number, o: Record<string, unknown> = {}) => ({
-  board: b, failed: false, listing: { cards: [{ id, board: b, title: `Carte ${id}`, state: b === "self" ? "cadrage" : "ask", state_at: "2026-11-27T11:00:00Z", created_at: "2026-11-27T11:00:00Z", learns: b === "self" ? "a1" : "", learns_name: "Ravel" }], total: 1, activity: { [id]: { word: "idle", since: "2026-11-27T11:00:00Z" } } }, ...o,
+  board: b, failed: false, cards: [{ id, title: `Carte ${id}`, state: b === "self" ? "cadrage" : "ask", state_at: "2026-11-27T11:00:00Z", created_at: "2026-11-27T11:00:00Z", learns: b === "self" ? "a1" : "", learns_name: "Ravel", word: "idle", since: "2026-11-27T11:00:00Z", handler_name: "" }], ...o,
 });
 
 test("the learnings and the requests are threads, and a card that awaits the Director is counted once, in the hand, as a thread", async () => {
@@ -455,7 +481,7 @@ test("the learnings and the requests are threads, and a card that awaits the Dir
 test("a post board that cannot be read gives the « requêtes » notice and the learnings stay; its waiting cards stay in a group, never lost", async () => {
   const { result, unmount } = await open(reads({
     boards: ref([own, post]), cards: ref([wait(9, "post-hr", "2026-11-27T11:30:00Z")]),
-    cardThreads: ref([listed("self", 5), { board: "post-hr", failed: true, listing: null }]),
+    cardThreads: ref([listed("self", 5), { board: "post-hr", failed: true, cards: [] }]),
   }));
   assert.deepEqual(result.notices.value, ["requests"]);
   assert.deepEqual(result.threadView.value.rows.map((t) => t.key), ["card:5"]);
@@ -466,7 +492,7 @@ test("a post board that cannot be read gives the « requêtes » notice and the 
 });
 
 test("the own board that cannot be read gives the « apprentissages » notice; the conversations' failure gives its own", async () => {
-  const a = await open(reads({ boards: ref([own, post]), cardThreads: ref([{ board: "self", failed: true, listing: null }, listed("post-hr", 9)]) }));
+  const a = await open(reads({ boards: ref([own, post]), cardThreads: ref([{ board: "self", failed: true, cards: [] }, listed("post-hr", 9)]) }));
   assert.deepEqual(a.result.notices.value, ["learnings"]);
   await a.unmount();
   const b = await open(reads({ conversationsError: ref(new Error("500")), conversations: ref(undefined) }));
@@ -835,5 +861,21 @@ test("631:C9 a conversation is read here, a card opens on its page, and a row ju
   assert.equal(result.openThread(result.threads.value[0]!), true);
   assert.equal(result.openThread({ card: 7 } as never), false);
   assert.equal(nuxt.navigations.at(-1), "/cards/7");
+  await unmount();
+});
+
+test("a second that moves no age leaves the list, the counts and the band as they are; one that moves an age makes that row again, and those of its neighbours stay", async () => {
+  const since = (key: string, seconds: number) => { const c = thread(key, "director") as { assignment: { hand: { since: string } } }; c.assignment.hand.since = new Date(Date.now() - seconds * 1000).toISOString(); return c; };
+  const { result, unmount } = await open(reads({ conversations: ref([since("a", 90), since("b", 3600)]), cards: ref([wait(1, "site", new Date(Date.now() - 7200_000).toISOString())]) }));
+  const drawn = () => ({ view: result.threadView.value, threads: result.threads.value, band: result.band.value, rows: new Map(result.threadView.value.groups.flatMap((g) => g.rows).map((r) => [r.key, r])) });
+  const first = drawn();
+  await tick(5000);
+  const rested = drawn();
+  assert.ok(rested.view === first.view && rested.threads === first.threads && rested.band === first.band, "five ticks, and nothing the page draws was made again");
+  await tick(26_000);   // the first one's 1 min becomes 2 min
+  const aged = drawn();
+  assert.equal(aged.rows.get("a")!.minutes, 2);
+  assert.deepEqual([...first.rows].filter(([key, row]) => aged.rows.get(key) !== row).map(([key]) => key), ["a"]);
+  assert.equal(aged.band, first.band, "an age is no count");
   await unmount();
 });

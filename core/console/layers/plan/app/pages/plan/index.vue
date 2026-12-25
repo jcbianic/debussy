@@ -1,5 +1,9 @@
 <script setup lang="ts">
-definePageMeta({ crumbs: [{ label: tk("plan.title") }], commands: PLAN_COMMANDS });
+definePageMeta({
+  crumbs: [{ label: tk("plan.title") }],
+  commands: PLAN_COMMANDS,
+  reads: ({ query }) => { const cut = planCut(query), read = planReads(); return [read.at(planTriageCut(cut)), read.at(cut), read.team(), read.addressees()]; },
+});
 const { t } = useI18n();
 const tongue = useTongue();
 const route = useRoute();
@@ -11,7 +15,7 @@ await triage.ready;
 const tab = computed(() => planTab(route.query));
 const road = usePlanRoadmap(cut);
 await road.ready;   // read on the server too: the road is drawn as the browser will
-const team = usePlanTeam();
+const team = usePlanTeam(), teamOpen = team.open;
 await team.ready;   // the team is read on the server too: the rail is drawn as the browser will
 const router = useRouter();
 const recruit = computed({
@@ -61,7 +65,9 @@ useCommands(() => ({
       <PlanRoadmapRegion :cut="cut" />
     </template>
     <template #rail>
-      <PlanTeamRegion v-model:recruit="recruit" />
+      <BaseFold v-model:open="teamOpen" name="plan-team" :title="t('plan.team.title')" icon="i-lucide-users" :count="team.count.value">
+        <PlanTeamRegion v-model:recruit="recruit" />
+      </BaseFold>
       <BaseFold v-if="recruit" name="plan-talk" :title="t('plan.talk.fold')" icon="i-lucide-message-square">
         <PlanTalkRegion v-model:recruit="recruit" />
       </BaseFold>

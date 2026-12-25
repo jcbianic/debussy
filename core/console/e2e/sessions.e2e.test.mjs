@@ -7,12 +7,13 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import http from "node:http";
 import zlib from "node:zlib";
-import { appendFileSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { answered, cleanEnv, e2ePorts, ended, freePort, launched, metaKey, onKilled, pressed, up } from "./env.mjs";
+import { answered, cleanEnv, e2ePorts, ended, freePort, launched, metaKey, onKilled, pressed, putAway, up } from "./env.mjs";
+import { consoleOf, drawsHome } from "./instance.mjs";
 import { warm } from "./warm.mjs";
 
 // Each test's own limit, given in place so that node keeps its line: `scripts/e2e.mjs` bounds a whole file, or a whole part of this one; `before` has its own.
@@ -139,16 +140,27 @@ beforeEach(async (t) => { running = t.name; if (begun++ % 4 === 0) await page.re
 let tidying;
 const teardown = () => (tidying ??= (async () => {
   await browser?.close();
+  for (const c of consoles) c.stop();
   for (const p of procs) if (p.exitCode === null) p.kill("SIGINT");   // Ctrl-C: the start command stops what it started
   // `debussy stop`, in the e2e's environment, for what the Ctrl-C did not reach: bounded to 3 s, the supervisor's grace being 5 s
   if (env) spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, timeout: 3000, stdio: "ignore" });
   await ended(procs);
   // E2E_KEEP=1 keeps the instance's folders, to read the gateway's log and the runs' after a failure
   if (process.env.E2E_KEEP) console.log(`kept: ${tmp} ${aside}`);
-  else for (const dir of [tmp, aside]) if (dir) rmSync(dir, { recursive: true, force: true });
+  else for (const dir of [tmp, aside]) if (dir) await putAway(dir);
 })());
 onKilled(teardown);
 after(teardown);
+
+// The server draws `/` as it draws the other pages, unless the console has just started or its gateway does not answer: then the browser draws it, behind the curtain
+// (server/utils/warm.ts). A test of that cold start has a console of its own, on the same build, beside the instance's.
+const consoles = [];
+const ownConsole = async (gatewayUrl) => { const own = await consoleOf(gatewayUrl); consoles.push(own); return own.url; };
+/** A console that has just started: the first `/` asked of it is a cold start's, the next ones may not be. */
+const justStarted = () => ownConsole(`http://127.0.0.1:${GATEWAY}`);
+let silent;
+/** A console whose gateway does not answer: each `/` is a cold start's. */
+const unanswered = () => (silent ??= ownConsole("http://127.0.0.1:9"));
 
 const unfold = async () => { await page.locator("[data-test=preamble] summary").first().click(); };   // what a start told before the text is folded above it
 const said = (text) => page.locator("[data-test=chat]").getByText(text);
@@ -456,7 +468,7 @@ const rawHeaders = (path, headers) => new Promise((resolve, reject) => {
 
 test("the console's assets travel compressed as the browser accepts, and are kept for good", EACH, async () => {
   const html = await (await fetch(`${BASE}/`)).text();
-  const assets = [html.match(/href="(\/_nuxt\/entry\.[^"]+\.css)"/)[1], html.match(/<script[^>]* src="(\/_nuxt\/[^"]+\.js)"/)[1]];
+  const assets = [html.match(/href="(\/_nuxt\/entry\.[^"]+\.css)"/)[1], html.match(/import\("(\/_nuxt\/[^"]+\.js)"\)/)[1]];   // its script, which starts once the page is painted
   for (const asset of assets) {
     for (const [accepted, encoding] of [["gzip, deflate, br", "br"], ["gzip", "gzip"], ["identity", undefined]]) {
       const answer = await rawHeaders(asset, { "accept-encoding": accepted });
@@ -492,9 +504,10 @@ test("the console's faces cover what French and English write, and no other scri
 test("the catalogue a browser reads is kept for a year: its address changes with its content", EACH, async () => {
   const context = await browser.newContext();
   const visit = await context.newPage();
+  const cold = await justStarted();
   const [catalogue] = await Promise.all([
     visit.waitForResponse((r) => /^\/_i18n\/\w+\/\w+\/messages\.json$/.test(new URL(r.url()).pathname)),
-    visit.goto(`${BASE}/`),   // drawn in the browser: it asks for its catalogue
+    visit.goto(cold),   // drawn in the browser: it asks for its catalogue
   ]);
   assert.match(catalogue.headers()["cache-control"], /\bmax-age=31536000\b/);
   await context.close();
@@ -532,7 +545,7 @@ test("the door with no gateway behind it: the scene says it does not answer, nev
   const visit = await context.newPage();
   const refuse = (route) => route.abort("connectionrefused");
   await visit.route("**/api/director", refuse);
-  await visit.goto(`${BASE}/`);   // drawn in the browser, which cannot ask whether it has a session: the page draws itself
+  await visit.goto(await justStarted());   // drawn in the browser, which cannot ask whether it has a session: the page draws itself
   await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   await visit.evaluate(() => window.useNuxtApp().$router.push("/login?then=%2Fobservability%2Fsessions"));   // the door was never read here: the browser asks, and no one answers
   await visit.locator("[data-test=curtain-failed]").waitFor();
@@ -866,7 +879,7 @@ for (const group of [...new Set(ENGLISH_PAGES.map((p) => p.group))]) {
         await walk.goto(`${BASE}${p.path}`);
         await walk.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
         await walk.locator("main, [role=main], body").first().waitFor();
-        await walk.waitForFunction(() => document.documentElement.lang === "en").catch(() => {});   // `/` is drawn in the browser (no server render): the tag follows the language a moment after hydration
+        await walk.waitForFunction(() => document.documentElement.lang === "en").catch(() => {});   // on a page drawn in the browser (`/`, cold start), the tag follows the language a moment after hydration
         assert.equal(await walk.locator("html").getAttribute("lang"), "en", p.path);
         const text = await walk.locator("body").innerText();
         assert.match(text, p.says, `${p.path} says what it shows in English`);
@@ -945,10 +958,12 @@ test("the old address of the agents, /organisation, is permanent: its query and 
   await page.waitForURL(`${BASE}/agents?view=list#bas`);
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
+  const before = errors.length;
   await page.evaluate(() => window.useNuxtApp().$router.push("/organisation/card-handler?view=costs#x"));
   await page.waitForURL(`${BASE}/agents/card-handler?view=costs#x`);
-  await expected(404, "/api/agents/card-handler");   // no agent has that id yet: its page reads it and is told so, which may land after the address
+  await page.getByText("Agent introuvable : card-handler").waitFor();   // no agent has that id yet: asked ahead of its page, and once more by it if the ledger moved meanwhile
   await expected(404, "/api/agents/card-handler/costs");
+  errors.splice(before).forEach((e) => assert.match(e, /404.*\/api\/agents\/card-handler\)$/));
 });
 
 test("the home page is the Director's: it redirects nowhere, shows the health band, and the brand leads back to it", EACH, async () => {
@@ -1010,7 +1025,7 @@ test("creating a session lands on its page and the answer comes", EACH, async ()
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Observabilité\s+Sessions\s+Demo/);
 });
 
-test("a page left lets its reads go and keeps their answers: seen again, it draws them at once and reads them again behind", EACH, async () => {
+test("a page left lets its reads go and keeps their answers: seen again once the ledger has moved, it draws them at once and reads them again behind", EACH, async () => {
   const id = new URL(page.url()).pathname.split("/").pop();
   const before = errors.length;
   await hydrated();
@@ -1018,14 +1033,24 @@ test("a page left lets its reads go and keeps their answers: seen again, it draw
   await page.waitForURL((u) => u.pathname === "/observability/sessions");
   // its read (Nuxt's entry, which holds the page it drew) is let go, its answer kept
   await page.waitForFunction((k) => !(k in window.useNuxtApp()._asyncData) && window.useNuxtApp().payload.data[k] !== undefined, `session-${id}`);
+  // The mark moves and nothing the page says does: a file of the instance it stamps is touched. The tab heard it once an answer it asked for says the new one.
+  const heard = new Set(), hear = (r) => heard.add(r.headers()["x-debussy-mark"]);
+  const mark = async () => (await gateway("/health")).headers.get("x-debussy-mark");
+  const was = await mark();
+  page.on("response", hear);
+  utimesSync(join(instance, "debussy.toml"), new Date(), new Date());
+  for (let i = 0; i < 100 && ((await mark()) === was || ![...heard].some((m) => m && m !== was)); i++) await new Promise((r) => setTimeout(r, 100));
+  page.off("response", hear);
+  assert.ok([...heard].some((m) => m && m !== was), "the tab never heard that the mark moved");
   let release;
   const held = new Promise((r) => { release = r; });
   const reads = `**/api/sessions/${id}**`;   // its detail and its trace, held until the page has drawn
   await page.route(reads, async (r) => { await held; await r.continue(); });
-  await page.goBack();
-  await said("Réponse à : bonjour la session").waitFor();
-  assert.equal(await page.evaluate((k) => window.useNuxtApp()._asyncData[k].status.value, `session-${id}`), "pending", "its read again is under way");
-  release();
+  try {
+    await page.goBack();
+    await said("Réponse à : bonjour la session").waitFor();
+    assert.equal(await page.evaluate((k) => window.useNuxtApp()._asyncData[k].status.value, `session-${id}`), "pending", "its read again is under way");
+  } finally { release(); }   // held after a failure, they would starve this session's page in every test after this one
   await page.waitForFunction((k) => window.useNuxtApp()._asyncData[k].status.value === "success", `session-${id}`);
   await page.unroute(reads);
   assert.deepEqual(errors.slice(before), []);
@@ -1084,13 +1109,13 @@ test("folded, the sidebar keeps its section headers in the page, drawn as a rule
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.getByRole("button", { name: "Replier la barre" }).click();
-  await page.waitForSelector("#rail[data-collapsed]");
+  await page.waitForSelector("#rail[data-slim]");
   const h = page.locator("[data-test=nav-section-operation]");
   assert.equal(await h.count(), 1);
   assert.equal(await h.textContent(), "Opération");   // for a screen reader
   assert.equal(await h.evaluate((e) => getComputedStyle(e).height), "1px");
   await page.getByRole("button", { name: "Déplier la barre" }).click();   // unfolded again: what the next cases expect
-  await page.waitForSelector("#rail:not([data-collapsed])");
+  await page.waitForSelector("#rail:not([data-slim])");
 });
 
 test("the index shows the session's characteristics: thread, whom it is for, model, cost; its row, chosen, shows the rest in the rail", EACH, async () => {
@@ -1203,9 +1228,15 @@ test("the thread opens on the latest message, and the run bar jumps between runs
   await page.goto(`${BASE}/observability/sessions/demo`);
   await page.locator("[data-test=runnav]").waitFor();
   await hydrated();
-  const gap = () => page.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
+  const gap = (of = page) => of.evaluate(() => { const e = document.querySelector("[data-test=chat]"); return e.scrollHeight - e.scrollTop - e.clientHeight; });
   await page.waitForFunction(() => document.querySelector("[data-test=runnav] .runnav__now b")?.textContent === "run 3");
   assert.ok(await gap() < 40, "the latest message is at the bottom");
+  const { context, page: bare } = await visitor();
+  try {
+    await bare.route("**/_nuxt/**/*.js", (route) => route.abort());
+    await bare.goto(`${BASE}/observability/sessions/demo`, { waitUntil: "load" });
+    assert.ok(await gap(bare) < 40, "and it was before the page lived: it does not jump there under the reader's eyes");
+  } finally { await context.close(); }
   await page.locator("[data-test=runnav] .runnav__now").click();
   await page.locator("[data-test=runnav] [role=option]").last().click();   // the list is newest first: the last is run 1
   await page.waitForFunction(() => document.querySelector("[data-test=runnav] .runnav__now b")?.textContent === "run 1");
@@ -1382,12 +1413,12 @@ test("a file joined to a message is drawn in the conversation, and the run is to
 
 test("the sidebar folds and remembers it", EACH, async () => {
   await page.getByRole("button", { name: "Replier la barre" }).click();
-  await page.waitForSelector(".shell[data-collapsed]");
+  await page.waitForSelector(".shell[data-slim]");
   await page.reload();
-  await page.waitForSelector(".shell[data-collapsed]");
+  await page.waitForSelector(".shell[data-slim]");
   await hydrated();   // before, the button is only what the server drew: the click would be lost
   await page.getByRole("button", { name: "Déplier la barre" }).click();
-  await page.waitForSelector(".shell:not([data-collapsed])");
+  await page.waitForSelector(".shell:not([data-slim])");
 });
 
 test("above 1100 px the rail folds into a gutter: its button, and an icon per section that opens it alone in a popover; every page remembers it", EACH, async () => {
@@ -1411,7 +1442,7 @@ test("above 1100 px the rail folds into a gutter: its button, and an icon per se
       await page.goto(`${BASE}/observability/sessions/demo`);
       await page.locator("[data-test=chat]").waitFor();
       await rail.getByText("Environnement").waitFor();
-      assert.equal(await page.locator("[data-test=aside-open]").count(), 0);
+      assert.equal(await page.locator("[data-test=aside-open]").isVisible(), false);
       assert.equal(await gutter.first().isVisible(), false);
       assert.deepEqual(await clear(), CLEAR, `${w} px, unfolded`);
       await rail.getByRole("button", { name: "Métriques" }).click();
@@ -1502,7 +1533,7 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
   }
   await page.goto(`${BASE}/observability/sessions/demo`);
   await rail.waitFor({ state: "visible" });
-  assert.equal(await open.count(), 0);
+  assert.equal(await open.isVisible(), false);
 });
 
 test("the palette, the style and the mode are chosen at the foot of the sidebar, not in the header, and remembered; a browser with no choice has Orbite, dark", EACH, async () => {
@@ -1729,10 +1760,9 @@ test("the instance's page says which instance runs, on which Debussy, and what w
 });
 
 test("the keyboard goes everywhere: g and a letter, u a level up, / to the search, ⌘K or ? the palette; the instance chooses its keys", EACH, async () => {
-  const chosen = page.waitForResponse((r) => r.url().endsWith("/api/instance/shortcuts"));
   await page.goto(`${BASE}/observability/queue`);   // not the page « g o » goes to: its address says when it got there
-  await (await chosen).finished();   // the keys are the default ones until the instance's are read
   await hydrated();
+  await answered(page);   // the keys are the default ones until the instance's are read, which come with the page unless they are late
   await keys("g", "o");
   await page.waitForURL(/\/observability\/sessions$/);
   await keys("g", "i");   // the instance gave its page « g d »: « g i » no longer goes there
@@ -1772,9 +1802,9 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   assert.equal(await search.inputValue(), "go");
   await search.fill("");
   await keys(`${metaKey()}+b`);
-  await page.waitForSelector(".shell[data-collapsed]");
+  await page.waitForSelector(".shell[data-slim]");
   await keys(`${metaKey()}+b`);
-  await page.waitForSelector(".shell:not([data-collapsed])");
+  await page.waitForSelector(".shell:not([data-slim])");
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await page.locator("nav[aria-label=\"Fil d'Ariane\"] a", { hasText: "Boards" }).waitFor({ state: "attached" });   // squeezed by a long name, it is there
   await hydrated();
@@ -3733,9 +3763,8 @@ test("the header leads to the next card that awaits the Director, and so does a 
   const first = await open("Première à décider");
   const second = await open("Seconde à décider");
   await page.goto(`${BASE}/boards/livraison/cards/${second}`);
-  const link = page.locator("[data-test=card-awaiting]");
+  const link = page.locator("[data-test=card-awaiting]", { hasText: "À vous : 2" });   // what the terminal has just done, the page may say a moment after it is drawn (ADR 0126, D4)
   await link.waitFor();
-  assert.match(await link.innerText(), /À vous : 2/);
   assert.equal(await link.getAttribute("href"), `/cards/${first}`);
   await page.click("[data-test=card-option-validation-ok]");
   await page.waitForURL(`**/cards/${first}`);
@@ -3823,6 +3852,8 @@ test("the boards a Director hides leave their own sidebar alone, drawn by the se
 
     assert.deepEqual(await seen(clara, "/instance/boards"), { served: true, hydrated: true });
     assert.deepEqual(await seen(other, "/instance/boards"), { served: false, hydrated: false });
+    await drawsHome(BASE, cookie);
+    assert.deepEqual(await seen(clara, "/"), { served: true, hydrated: true });
     assert.deepEqual(await seen(other, "/"), { served: false, hydrated: false });
 
     // The list is read under one key (`boards:`) for every Director, and each is shown their own choice, never the other's: the table's « Dans ma barre » for X, in the HTML the server writes (the three Directors' browsers interleaved, so that a shared payload would show), then in the page once hydrated.
@@ -4295,7 +4326,7 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   await page.waitForFunction(() => document.querySelectorAll("[data-test=instance-session-row]").length === 2);
   assert.match(await rows.first().innerText(), /Écris le README\./);
   assert.match(await rows.nth(1).innerText(), /L'instance Démo[\s\S]*steward/);
-  // The header's pill, on a page loaded cold with subjects: the browser reads the steward after its first draw (ADR 0104 D1).
+  // The header's pill, on a page loaded cold with subjects.
   await page.reload();
   const steward = page.locator("[data-test=steward-name]");
   await steward.waitFor({ state: "attached" });   // its name is hidden below 1320 px: read it, do not wait for it to be seen
@@ -4328,7 +4359,8 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   assert.equal(await field("go.home").getAttribute("placeholder"), "g h");
   assert.match(await row("board.steward").innerText(), /Parler au Steward du board\s*S/);
   assert.match(await row("board.team").innerText(), /Équipe du board\s*E/);
-  // UX 95: a command two pages declare has one row, its pages said, and no id is read in the table.
+  // UX 95: a command two pages declare has one row, its pages said, and no id is read in the table, taken whole: its rows below the first thirty come once the browser rests, or for the key End.
+  await keys("End");
   assert.equal(await row("card.focus").count(), 1);
   assert.match(await row("card.focus").innerText(), /Page Artefact, Page Carte[\s\S]*F sur la page Carte, prise par .+ sur la page Artefact/);
   assert.doesNotMatch(await page.locator("[data-test=shortcuts]").innerText(), /\b(go|card|board|session)\.\w/);
@@ -4515,7 +4547,7 @@ test("a restart asked from the terminal draws the curtain on a page left open, w
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
-// The cold start: `/` is drawn in the browser behind the curtain (routeRules `ssr: false`, the template of nuxt.config.ts), the other pages on the server.
+// The cold start: `/` is drawn in the browser, behind the curtain (the template of nuxt.config.ts).
 async function visitor({ login = true, cookies = [], ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, ...options });
   const own = login ? [{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }] : [];
@@ -4526,22 +4558,24 @@ async function visitor({ login = true, cookies = [], ...options } = {}) {
 test("cold start: the curtain stands from the first byte until the Accueil is drawn, with no bare page in between", EACH, async () => {
   const { context, page: cold } = await visitor();
   try {
+    const url = await justStarted();
     // The reads held until the curtain has been looked at: the layout waits for them (`steward.ready`, `settledReads`), so that the curtain has a wait to cover.
     let answer;
     const looked = new Promise((r) => { answer = r; });
     await cold.route("**/api/**", async (route) => { await looked; await route.continue().catch(() => {}); });   // the page may have left in the meantime
-    // Watch each frame: is the curtain there, is the title there? Neither at once would be a bare page.
+    // Watch each frame: is the curtain there, is the title there? Neither at once would be a bare page. Is a list still being read? Without the curtain, half a page.
     await cold.addInitScript(() => {
       window.__frames = [];
       const look = () => {
         const curtain = !!document.querySelector("[data-test=curtain]"), title = /^Accueil$/.test(document.querySelector("h1.page-title")?.textContent?.trim() ?? "");
+        const reading = document.querySelector("#main")?.textContent.includes("Lecture en cours…") ?? false;
         const last = window.__frames.at(-1);
-        if (!last || last.curtain !== curtain || last.title !== title) window.__frames.push({ curtain, title, at: Math.round(performance.now()) });
+        if (!last || last.curtain !== curtain || last.title !== title || last.reading !== reading) window.__frames.push({ curtain, title, reading, at: Math.round(performance.now()) });
         requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
     });
-    await cold.goto(BASE, { waitUntil: "commit" });
+    await cold.goto(url, { waitUntil: "commit" });
     await cold.locator("[data-test=curtain]").waitFor({ state: "attached" });   // it is there before any read answered
     await cold.waitForTimeout(900);
     assert.equal(await cold.locator("[data-test=curtain]").count(), 1, "still there while the layout waits");
@@ -4552,6 +4586,7 @@ test("cold start: the curtain stands from the first byte until the Accueil is dr
     const frames = await cold.evaluate(() => window.__frames);
     assert.ok(frames.every((f) => f.curtain || f.title), `a frame had neither the curtain nor the title: ${JSON.stringify(frames)}`);
     assert.ok(frames.some((f) => f.curtain && !f.title), "the curtain was seen alone");
+    assert.ok(frames.every((f) => f.curtain || !f.reading), `the curtain left a page whose lists were still being read: ${JSON.stringify(frames)}`);
     assert.equal(await cold.locator("body > [data-test=curtain]").count() + await cold.locator("#__nuxt [data-test=curtain]").count(), 0, "and it is gone, template included");
   } finally {
     await context.close();
@@ -4562,7 +4597,7 @@ test("cold start without the scripts: the curtain is drawn by the template alone
   const { context, page: bare } = await visitor();
   try {
     await bare.route("**/_nuxt/**/*.js", (route) => route.abort());   // the console never starts: only the template is there
-    await bare.goto(BASE, { waitUntil: "load" });
+    await bare.goto(await unanswered(), { waitUntil: "load" });
     await bare.waitForFunction(() => { const el = document.querySelector("[data-test=curtain]"), fade = el?.getAnimations()[0]; return el && (!fade || fade.currentTime >= 400); });   // on the fade's own clock: it starts with the first frame, which a slow machine draws late
     const curtain = bare.locator("[data-test=curtain]");
     assert.equal(await curtain.isVisible(), true);
@@ -4578,7 +4613,7 @@ test("cold start without the scripts: the curtain is drawn by the template alone
   const still = await visitor({ reducedMotion: "reduce" });
   try {
     await still.page.route("**/_nuxt/**/*.js", (route) => route.abort());
-    await still.page.goto(BASE, { waitUntil: "load" });
+    await still.page.goto(await unanswered(), { waitUntil: "load" });
     await still.page.locator("[data-test=curtain]").waitFor();
     await still.page.waitForTimeout(400);
     const names = await still.page.locator(".curtain__layer").evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName));
@@ -4595,7 +4630,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
     const { context, page: p } = await visitor(setup);
     try {
       await p.route("**/_nuxt/**/*.js", (route) => route.abort());
-      await p.goto(`${BASE}${target}`, { waitUntil: "load" });
+      await p.goto(`${await unanswered()}${target}`, { waitUntil: "load" });
       await p.locator("[data-test=curtain]").waitFor();
       const read = (selector, property) => p.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], property);
       return {
@@ -4620,7 +4655,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
   try {
     await light.addInitScript(() => localStorage.setItem("nuxt-color-mode", "system"));
     await light.route("**/_nuxt/**/*.js", (route) => route.abort());
-    await light.goto(BASE, { waitUntil: "load" });
+    await light.goto(await unanswered(), { waitUntil: "load" });
     await light.locator("[data-test=curtain]").waitFor();
     assert.equal(await light.evaluate(() => document.documentElement.classList.contains("dark")), false);
     assert.notEqual(await light.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), none.ground, "the light mode's ground");
@@ -4630,7 +4665,7 @@ test("cold start without the scripts: the curtain takes the palette and the styl
   // And the console itself, with the same cookies, has the template's ground: no jump when it takes over.
   const { context: real, page: full } = await visitor({ cookies: [{ name: "debussy-palette", value: "contraste" }, { name: "debussy-style", value: "orbite" }] });
   try {
-    await full.goto(BASE);
+    await full.goto(await justStarted());
     await full.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
     assert.equal(await full.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), chosen.ground);
   } finally {
@@ -4644,7 +4679,7 @@ test("the curtain fills any window at a whole scale, the moon and its reflection
     const { context, page: p } = await visitor({ viewport: { width: vw, height: vh }, reducedMotion: "reduce" });
     try {
       await p.route("**/_nuxt/**/*.js", (route) => route.abort());
-      await p.goto(BASE, { waitUntil: "load" });
+      await p.goto(await unanswered(), { waitUntil: "load" });
       await p.locator("[data-test=curtain]").waitFor();
       const box = (selector) => p.locator(selector).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width }; });
       const world = await box(".curtain__world"), at = `${vw}x${vh}`;
@@ -4667,7 +4702,7 @@ test("the curtain fills any window at a whole scale, the moon and its reflection
 test("651:C1 cold start: `/` without a session leads to the door, and the login brings back to the Accueil", EACH, async () => {
   const { context, page: door } = await visitor({ login: false });
   try {
-    await door.goto(BASE);
+    await door.goto(await justStarted());
     await door.waitForURL((u) => u.pathname === "/login");
     await door.locator("[data-test=director-door]").waitFor();
     await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
@@ -4773,6 +4808,7 @@ test("651:C2, 651:C4 the door on /observability opens the lake too, and its sign
 test("cold start without a session: the scene stands from the template to the door, and the moon never starts again", EACH, async () => {
   const { context, page: door } = await visitor({ login: false });
   try {
+    const url = await justStarted();
     await door.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue().catch(() => {}); });   // the page may have left in the meantime
     // Each frame: is a scene there (the template's or Vue's), how far has the moon got (the oldest of them), is the door there?
     await door.addInitScript(() => {
@@ -4785,7 +4821,7 @@ test("cold start without a session: the scene stands from the template to the do
       };
       requestAnimationFrame(look);
     });
-    await door.goto(BASE, { waitUntil: "commit" });
+    await door.goto(url, { waitUntil: "commit" });
     await door.waitForURL((u) => u.pathname === "/login");
     await door.locator("[data-test=director-door]").waitFor();
     await door.waitForFunction(() => window.__frames.filter((f) => f.form).length >= 30);   // half a second of frames with the door there: a page that stalls as it comes has drawn none yet
@@ -4805,7 +4841,7 @@ test("cold start without a session: the scene stands from the template to the do
 test("cold start without a session, under reduced motion: the door is readable on a scene that does not move", EACH, async () => {
   const { context, page: door } = await visitor({ login: false, reducedMotion: "reduce" });
   try {
-    await door.goto(BASE);
+    await door.goto(await justStarted());
     await door.waitForURL((u) => u.pathname === "/login");
     await door.locator("[data-test=director-door]").waitFor();
     assert.equal(await door.locator("[data-test=director-login]").isVisible(), true);
@@ -4815,13 +4851,20 @@ test("cold start without a session, under reduced motion: the door is readable o
   }
 });
 
-test("the other pages stay drawn by the server: `/instance` carries its title in the HTML, with no curtain", EACH, async () => {
+test("the pages are drawn by the server: `/instance` carries its title in the HTML, with no curtain, and `/` its band, its threads and its boards once the console is warm", EACH, async () => {
   const html = await (await fetch(`${BASE}/instance`, { headers: { cookie } })).text();
   assert.match(html, /<h1[^>]*page-title[^>]*>[\s\S]*Démo/, "its title is in the first bytes");
   assert.doesNotMatch(html, /data-test="curtain"/);
-  const home = await (await fetch(`${BASE}/`, { headers: { cookie } })).text();
-  assert.match(home, /data-test="curtain"/, "while `/` is the browser's, behind the curtain");
-  assert.doesNotMatch(home, /home-health/);
+  await drawsHome(BASE, cookie);
+  const home = await (await fetch(BASE, { headers: { cookie } })).text();
+  for (const part of ["home-band", "home-threads", "home-boards"]) assert.ok(home.includes(`data-test="${part}"`), part);
+  assert.doesNotMatch(home, /data-test="curtain"/);
+  assert.match((await fetch(BASE, { redirect: "manual" })).headers.get("location") ?? "", /^\/login/, "and it sends a visitor with no session to the door");
+  for (const url of [await justStarted(), await unanswered()]) {
+    const cold = await (await fetch(url, { headers: { cookie } })).text();
+    assert.match(cold, /data-test="curtain"/, "a console that has just started, or whose gateway does not answer, leaves it to the browser, behind the curtain");
+    assert.doesNotMatch(cold, /home-band/);
+  }
 });
 
 test("the Agents page, reached from the sidebar, draws the team as one table, the place chosen kept in the address, the former views leading to it", EACH, async () => {
@@ -5773,6 +5816,7 @@ test("measure: the header is a line of 56 px at the bar on every tab, at rest an
     assert.equal((above.match(/\bv3\b/g) ?? []).length, 1, `v3 is said ${(above.match(/\bv3\b/g) ?? []).length} times: ${above}`);
     assert.doesNotMatch(above, /Version 3\b/);
     assert.equal(await page.locator("[data-test=card-meta]", { hasText: /board/ }).count(), 0);
+    await openFold("Description");
     assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les issues\./);
     assert.equal(await head.locator("[data-test=card-brief-toggle]").count(), 0);
     await openFold("Réglages");
@@ -7622,7 +7666,7 @@ test("476:C1 C2 C6 C8 a board's clone is the fourth tab of its page: a click ope
   assert.ok(await page.locator("[data-test=board-capacity]").isVisible(), "the header stays");
   assert.doesNotMatch(await crumbs().innerText(), /Clone/);
   assert.match(await crumbs().innerText(), /Tab476/);
-  // A direct load of the tab: the server draws the clone, and the browser hydrates it without a warning.
+  // A direct load of the tab: the server draws the clone, or its place when git is late, which the browser hydrates without a warning.
   await page.goto(`${BASE}/boards/tab476?view=clone`);
   await hydrated();
   await page.locator("[data-test=clone]").waitFor();
@@ -7674,6 +7718,8 @@ test("476:C4 C6 a worktree whose folder is gone puts the alert dot on the Clone 
   await dot("board-tab").waitFor();
   assert.match(await page.locator("[data-test=board-tab]").innerText(), /Clone\s*,?\s*le clone demande un regard/);
   assert.equal(await dot("board-tab").count(), 1, "the dot is on one tab alone");
+  await page.goto(`${BASE}/boards/dot476?view=clone`);   // the server reads the clone, after it has drawn the tabs: they hydrate without a warning, then say it
+  await dot("board-tab").waitFor();
   await page.setViewportSize({ width: 390, height: 800 });
   await page.evaluate(() => document.querySelector(".page").setAttribute("data-compact", ""));
   await dot("board-tab-compact").waitFor();
@@ -8015,8 +8061,7 @@ test("a split is read on its board: its band above the columns, a halo in each c
   await shot("decoupe-1-bureau");
   move(render, "done");
   await page.reload();
-  await halo("build").waitFor();
-  assert.match(await halo("build").getAttribute("aria-label"), /: 1 sur 3 dans cette colonne$/);
+  await page.locator("[data-test=board-column-build] [data-test=split-group][aria-label$=': 1 sur 3 dans cette colonne']").waitFor();   // the page is drawn on the board of a moment ago, then corrected (ADR 0126): moved from a terminal, the card is no act of the Director's at the console
   assert.equal(await page.locator("[data-test=board-column-done] [data-test=split-group]").count(), 0);
   assert.equal(await page.locator("[data-test=board-column-done] [data-test=board-card]", { hasText: "Le rendu" }).count(), 1);
   assert.equal(await page.locator("[data-test=split-band] [data-test=split-count]").innerText(), "1/3");
@@ -8263,11 +8308,16 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
   }, selector);
   const seen = {};
   const aborted = errors.length;
-  // a note is not read by lines: its page never gets the source of its lines, and draws the markdown as it is (the other path)
+  // a note is not read by lines: its page never gets the source of its lines, and draws the markdown as it is (the other path). The server reads
+  // them as the browser does: the page is reached from the console, whose browser is refused them.
+  const at = `/boards/lecture/cards/${id}/artifacts/framing/1`;
   for (const type of ["framing", "notes"]) {
-    if (type === "notes") await page.route("**/artifacts/*/source", (route) => route.abort());
-    await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
+    await page.goto(`${BASE}${type === "notes" ? "/boards/lecture" : at}`);
     await hydrated();
+    if (type === "notes") {
+      await page.route("**/artifacts/*/source", (route) => route.abort());
+      await page.evaluate((to) => window.useNuxtApp().$router.push(to), at);
+    }
     await page.locator(type === "notes" ? ".card-doc--md h3" : "[data-view=formatted] h3").first().waitFor();   // the path it takes: the text is drawn as it is until the source of its lines answers
     const rows = await lines(".md--page p");
     assert.ok(rows.length >= 3, `${type}: the paragraph runs over several lines`);
@@ -9066,11 +9116,11 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   assert.equal(await page.locator("[data-test=source-composer]").count(), 0, "a selection alone opens no field");
   await page.click("[data-test=source-ask]");
   await comment("Cette liste.");
+  await unfoldRail();   // what the rail holds is made once it is shown
   assert.equal(await page.locator("[data-test=card-buffered]").count(), 3);
   assert.equal(posts.length, 0, "nothing is sent by itself");
   await page.click(".page-head [data-test=review-finish]");
   await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
-  await unfoldRail();
   await page.locator("[data-test=card-buffer-none]").waitFor();
   assert.equal(posts.length, 1, "one send, one request");
   const journal = debussy("journal", "--scope", `card:${id}`);
@@ -9332,17 +9382,24 @@ test("one bar on the nine views of the Library: the current tab, the old address
 });
 
 test("the Library reads its eight lists once, on the arrival: none when a tab is clicked", EACH, async () => {
-  const LISTS = ["/api/skills", "/api/skills/sources", "/api/avatars", "/api/personas/offered", "/api/templates", "/api/library/boards", "/api/palettes", "/api/styles"];
+  // The lists of the view opened come with the page, read by the server; the browser asks for the others, which its tabs count.
+  const OTHERS = ["/api/avatars", "/api/personas/offered", "/api/templates", "/api/palettes", "/api/styles"];
+  const LISTS = ["/api/skills", "/api/skills/sources", "/api/library/boards", ...OTHERS];
   await page.context().addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
   const reads = [];
   const onRead = (r) => { const u = new URL(r.url()); if (r.method() === "GET" && LISTS.includes(u.pathname)) reads.push(u.pathname); };
+  /** What the browser asks as it arrives on `path`, whose server read `given`; again where that took more than the moment a page waits for, which a busy machine may pass. */
+  const arrival = async (path, given) => {
+    for (let i = 0; ; i++) {
+      reads.length = 0;
+      await page.goto(`${BASE}${path}`);
+      for (const tab of ["Boards", "Skins"]) await page.locator(`[data-test=tab-count-${tab}]`).filter({ hasNotText: "–" }).waitFor();
+      if (i === 4 || !given.some((list) => reads.includes(list))) return [...reads].sort();
+    }
+  };
   page.on("request", onRead);
   try {
-    await page.goto(`${BASE}/library/skills`);
-    await hydrated();
-    await page.locator("[data-test=tab-count-Boards]").filter({ hasNotText: "–" }).waitFor();
-    await page.locator("[data-test=tab-count-Skins]").filter({ hasNotText: "–" }).waitFor();
-    assert.deepEqual([...reads].sort(), [...LISTS].sort(), "one read of each of the eight lists on the arrival");
+    assert.deepEqual(await arrival("/library/skills", ["/api/skills", "/api/skills/sources"]), ["/api/library/boards", ...OTHERS].sort(), "one read of each list the server has not read, on the arrival");
     reads.length = 0;
     for (const tab of ["Boards", "Skins", "Sources", "Skills"]) {
       await page.locator(`[data-test=tab-${tab}]`).click();
@@ -9353,12 +9410,7 @@ test("the Library reads its eight lists once, on the arrival: none when a tab is
     await page.waitForTimeout(500);   // a read a click would start has begun by now
     assert.deepEqual(reads, [], "a tab's click reads no list again");
     await page.goto(`${BASE}/instance`);   // out of the Library, and back: the next arrival reads again
-    await hydrated();
-    reads.length = 0;
-    await page.goto(`${BASE}/library/boards`);
-    await hydrated();
-    await page.locator("[data-test=tab-count-Boards]").filter({ hasNotText: "–" }).waitFor();
-    assert.deepEqual([...reads].sort(), [...LISTS].sort(), "the arrival after a visit elsewhere reads the eight again");
+    assert.deepEqual(await arrival("/library/boards", ["/api/library/boards"]), ["/api/skills", "/api/skills/sources", ...OTHERS].sort(), "the arrival after a visit elsewhere reads them again");
   } finally {
     page.off("request", onRead);
   }
@@ -9813,6 +9865,7 @@ test("a reply written in place under a conversation at the Director's hand sends
   await row.waitFor();
   assert.ok((await row.locator("[data-test=thread-said]").innerText()).length > 0, "what the agent said is shown above the composer");
   const run = heldRun("thread");
+  await row.scrollIntoViewIfNeeded();   // far from the screen, a row has no field yet
   await row.locator("textarea").fill(`Continue. ${run.words}`);
   await row.locator("textarea").press("Control+Enter");
   await page.locator("[data-test=thread][data-state=agent]", { hasText: "Ouvre le fil de réponse." }).waitFor();
@@ -9829,6 +9882,7 @@ test("631:C6 ✓ on the row of a thread closes a conversation as done: it says �
   await page.goto(BASE);
   const row = page.locator("[data-test=thread]", { hasText: "Un fil à clore." });
   await page.locator("[data-test=thread][data-state=director]", { hasText: "Un fil à clore." }).waitFor();
+  await row.scrollIntoViewIfNeeded();   // far from the screen, a row has no closing yet
   await row.locator("[data-act=close-done]").click();
   await page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." }).waitFor();
   const closed = page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil à clore." });

@@ -130,7 +130,7 @@ from debussy.card.journal import Words
 from debussy.card.merges import Merges
 from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, GitHub, Job, Known, Lent, Reply
 from debussy.card.pass_ import ASIDE, MAX_DELEGATION_DEPTH, Pass
-from debussy.card.reading import UNLINKED, _busy, _every_placed, _Reach
+from debussy.card.reading import _busy, _every_placed, _Reach
 from debussy.card.reads import BoardReads
 from debussy.card.servers import Servers
 from debussy.card.store import CardStore
@@ -148,7 +148,6 @@ from debussy.card.views import (
     Born,
     Branch,
     Branched,
-    CardActivity,
     CardAgent,
     CardChange,
     CardCost,
@@ -205,6 +204,7 @@ from debussy.card.views import (
 from debussy.cycle import (
     DIRECTOR_ONLY,
     ArtifactTypeView,
+    Blocker,
     CardTypeView,
     Cycles,
     Facts,
@@ -284,8 +284,8 @@ Awake = Callable[[str, str], Callable[[str, Caller], bool] | None]
 
 
 class Cards:
-    AWAITING_AGE_S = 15.0  # how long `awaiting` may say again what it said, and `waiting`, `lines` and `awaiting` share a board's
-    # reading in progress, while the ledger has not moved (the console polls at 30 s at most)
+    AWAITING_AGE_S = 15.0  # how long `waiting`, `lines`, `awaiting`, `doing` and `served` share a board's reading in progress, while
+    # nothing it reads has moved (the console polls at 30 s at most)
     ENDED_SHOWN = 10
 
     def __init__(
@@ -311,6 +311,7 @@ class Cards:
         runners: Runners | None = None,
         copy_url: Callable[[str], str] | None = None,
         benches: Path | None = None,
+        mark: Callable[[], str] | None = None,
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
         D10); `post_of`: the post a steward holds by the thread it was born with (`Boards`' rule, handed by the composition root: Card composes no name and cuts none), read for the route of an answer and for who worked on a card; `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
@@ -319,7 +320,8 @@ class Cards:
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
         is launched with (`Work.apart`, ADR 0097); `copies`: where the seat keeps its copies of the repositories it reads (`<runtime>/copies`,
         card 226), `where`: the atelier a card's key works at, empty for the seat (a test's; else `runners`' say: its handler's, else its Director's: ADR 0106), `runners`: the register where a card's Director has its atelier (`Runners.of`) and the orders of its folder are written, `copy_url`: where a copy comes from
-        (default: GitHub's); `benches`: where each card has its bench (`<runtime>/benches`, card 333; None: none)."""
+        (default: GitHub's); `benches`: where each card has its bench (`<runtime>/benches`, card 333; None: none); `mark`: where the ledger
+        and the files that name the agents stand (`Debussy.mark`), at which the readings in progress are kept (None: the ledger alone)."""
         self._wake, self._cycle_for, self._history = wake, cycle_for, history
         self._post_of = post_of
         self._confined = confined  # Board's rule: a thread whose conversation writes a card's lot and message alone (card 598)
@@ -428,7 +430,7 @@ class Cards:
             boards,
             self._pass,
             self._worksite,
-            ledger,
+            mark=mark or ledger.mark,
             cycle_for=cycle_for,
             clock=clock,
             awaiting_age_s=self.AWAITING_AGE_S,
@@ -984,12 +986,6 @@ class Cards:
             if cycles is not None:
                 self._hand(c, rules, cycles, caller)
         return [self._reading.card(c, self._reading.names([caller, *rd.parties([c])])) for c, _ in born]
-
-    def served(self, board: str) -> dict[str, tuple[builtins.list[int], bool]]:
-        """What each agent serves on the board (card 42): the cards neither archived nor at an end state that it handles (its
-        assignments of the card, archived ones too) or that it serves by a delegation, at any depth; each card once, and whether a
-        session of those assignments runs. One walk of the registry, shared with `agent_work`."""
-        return self._reading.served(board)
 
     def agent_work(self, board: str, agent: str) -> AgentWork:
         """What `agent` does on the board (card 171): the cards it serves (exactly `served`'s, in the order of the first line that cites
@@ -1907,7 +1903,7 @@ class Cards:
         asking = {w.id for w in asked}
         working = handler is not None and handler.status in ("starting", "running")
         labels = {x.id: x.label for x in cycles.cards.states} if cycles else {}
-        figures = self._reading.figures(c, cycles, doing.cost_usd, now)
+        figures = j.figures(c, read.judged[c.id], cycles, doing.cost_usd, read.at)
         last = _last_measured(journal)
         measure = j.card_measure(last, cycles.cards.targets if cycles else None) if last else None
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)
@@ -1954,7 +1950,7 @@ class Cards:
             demands=cycle_rules.demands(facts) if cycle_rules else [],
             moves=cycle_rules.moves(facts) if cycle_rules else [],
             gates=cycle_rules.gates(facts) if cycle_rules else [],
-            artifacts_first=list(self._boards.artifacts_seen(c.board)) if cycles else [],
+            artifacts_first=list(self._boards.artifacts_first(c.board)) if cycles else [],
             awaited=j.awaiting(awaited, journal, held, w, names, now),
             held=held_,
             waiting=j.waiting(asked, journal, names, self._reading.personas(e.actor for e in journal if e.id in asking)),
@@ -2273,6 +2269,7 @@ class Cards:
         asked_from: str = "",
         routine: str = "",
         open: bool = False,
+        paused: bool = False,
         limit: int = 0,
         offset: int = 0,
         activity: bool = False,
@@ -2283,8 +2280,8 @@ class Cards:
         counts, which asks for a board; `asked_from`: only the requests asked from that place, a key (ADR 0101), refused (ORIGIN) when its form is wrong;
         `lot`: only the cards that carry that lot of the `board` (BOARD without one);
         `routine`: only the cards that routine of the `board` opened, which asks for a board (BOARD), a routine the file no longer declares still lists its cards;
-        `open`: only the cards neither archived nor at an end state of their board, what `_is_open` says; it reads every matching card before it paginates). A page:
-        `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page. With `activity`, what each card
+        `open`: only the cards neither archived nor at an end state of their board, what `_is_open` says; it reads every matching card before it paginates;
+        `paused`: of the open ones, only those the Director put aside, whose activity says `paused`). A page: `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page. With `activity`, what each card
         of the page is doing (`CardListing.activity`), read as its board reads it (`on_board`); an archived card, one without a board
         or whose board no longer reads has none."""
         if limit < 0 or offset < 0:
@@ -2309,9 +2306,17 @@ class Cards:
                 pass
         whole: Sequence[CardEntry] | None = None
         with self._lock:
-            if open:  # the end states are the boards', so the page is cut here, after the cards that are open are known
+            if open or paused:  # the end states are the boards', so the page is cut here, after the cards that are open are known
                 every = self._store.listed(
-                    board=board, state=state, query=query, archived=False, ids=ids, asked_from=asked_from, routine=routine, by=by
+                    board=board,
+                    state=state,
+                    query=query,
+                    archived=False,
+                    ids=ids,
+                    asked_from=asked_from,
+                    routine=routine,
+                    paused=paused,
+                    by=by,
                 )
                 read: dict[str, Cycles | None] = {}  # each board's cycles once, not each card's
                 every = [c for c in every if self._is_open(c, read)]
@@ -2342,16 +2347,15 @@ class Cards:
                 with self._lock:
                     whole = (
                         found
-                        if not (limit or offset)
+                        if len(found) == total
                         else self._store.listed(
                             board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, routine=routine, by=by
                         )
                     )
-            outs = self._reading.outs(whole)
+            shown.activity, outs = self._reading.doing(found, whole)
             shown.outs = {c.id: outs[c.id] for c in found if outs.get(c.id)}
             shown.out = sum(1 for n in outs.values() if n)
             shown.has_out = shown.out > 0
-            shown.activity = self._activities(found)
         return shown
 
     def search(self, text: str, limit: int = 8) -> FoundCards:
@@ -2378,23 +2382,6 @@ class Cards:
                 for c in found
             ]
         )
-
-    def _activities(self, found: Sequence[CardEntry]) -> dict[int, CardActivity]:
-        """What each of `found` is doing, by number: the one reading of activity (`Reading.activity`), board by board, of these cards
-        alone; their rank is counted on their board's line all the same, so each says what its board says (`on_board`). A board that
-        does not read, or goes while it is read, gives its cards no activity: the others' are listed all the same."""
-        by_board: dict[str, list[CardEntry]] = {}
-        for c in found:
-            if c.board and not c.archived_at:
-                by_board.setdefault(c.board, []).append(c)
-        doing: dict[int, CardActivity] = {}
-        with self._agents.naming():  # the agents' names on one `stat` of their files, whatever the number of boards
-            for board, cards in by_board.items():
-                try:
-                    doing |= self._reading.activity(board, self._cycle_for(board), cards).activity
-                except DomainError:
-                    continue
-        return doing
 
     def armable(self, board: str, group: str = "", fresh: bool = False) -> ArmableIssues:
         """The issues of one of the board's groups ("" its first), read on GitHub now with the lock released (`_issues`: a read
@@ -2454,30 +2441,24 @@ class Cards:
     def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]], tuple[int, ...]]]:
         """The live cards of the board (not at an end) with a sub-card not archived or a card that blocks them, each with the gates open now
         that read those (`CycleRules.reunion`); a gate that reads no sub-card only when the blockers opened it (`_opened`), and the blockers
-        it has lost (`CycleRules.lost`). The links read
-        in one place (`Reading.families`), the journals of these cards in one read."""
+        it has lost (`CycleRules.lost`). What each says is `Reading.due`'s: a card that did not move is not read again."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends, ids=self._store.linked(board))
-            family = self._reading.families(live, cycles)
-            mothers = [c for c in live if c.id in family]
-            owners = [d.owner(c.id) for c in mothers]
-            weighed = self._journals.of_each(owners, (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed)) if owners else {}
-            held = self._artifacts.of_each(owners) if owners else {}
+        due = self._reading.due(cycles, live) if live else {}
         out = []
-        for c in mothers:
-            facts = self._reading.facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family[c.id], cycles)
+        for c in live:
+            read = due[c.id]
             gates = [
                 (s + link, label, what)
-                for s, label, what, named in cycles.cards.reunion(facts)
-                if (link := self._opened(c, facts, named, cycles)) is not None
+                for s, label, what, named in read.gates
+                if (link := self._opened(c, read.linked.blockers, named, cycles)) is not None
             ]
-            lost = cycles.cards.lost(facts)
-            if gates or lost:
-                out.append((c, gates, lost))
+            if gates or read.lost:
+                out.append((c, gates, read.lost))
         return out
 
-    def _opened(self, c: CardEntry, facts: Facts, named: Sequence[str], cycles: Cycles) -> str | None:
+    def _opened(self, c: CardEntry, blockers: Sequence[Blocker], named: Sequence[str], cycles: Cycles) -> str | None:
         """Whether an open gate of `c` is to be told (None: not): always for one that reads its sub-cards (`named` empty), else only when
         the cards that block it arrived after its last own line (`arrived_since`). What it answers marks the gate told: the line of the last
         link posed on the card, at its birth or later (`""` without one), so a gate a later link closed again is told again."""
@@ -2486,7 +2467,7 @@ class Cards:
         owner = d.owner(c.id)
         with self._lock:
             own = self._journals.of_each([owner], ("state", "decision", "reply", "artifact", "block"))[owner]
-            theirs = self._journals.of_each([d.owner(b.number) for b in facts.blockers], ("state",))
+            theirs = self._journals.of_each([d.owner(b.number) for b in blockers], ("state",))
 
         def lifts(x: str) -> Callable[[str], bool]:
             return lambda state: x in cycles.cards.blockers([(0, state, False)])[0].reached
@@ -2501,19 +2482,10 @@ class Cards:
     ) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, int]]]]:
         """The cards among `cards` that owe a piece (`CycleRules.owed`), are not put aside nor told it already at its key (`owed_key`), and
         are at rest (`idle`, by the one reading of activity), each with what it owes: what a handler at rest is told once (card 461). What
-        is owed reads the journal and the deposits alone, so it is read first for every card; the activity, for the cards left (at rest:
-        none). A piece never deposited (line 0) is not told: nothing of the journal made it stale, and a card that never started would be
-        woken beyond its board's capacity."""
-        owners = {c.id: d.owner(c.id) for c in cards}
-        with self._lock:
-            weighed = self._journals.of_each([*owners.values()], (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed))
-            held = self._artifacts.of_each([*owners.values()])
-            family = self._reading.families(cards, cycles, weighed)
-        owes: dict[int, builtins.list[tuple[str, str, int]]] = {}
-        for c in cards:
-            facts = self._reading.facts(c, weighed[owners[c.id]], held[owners[c.id]], family.get(c.id, UNLINKED), cycles)
-            if owed := [o for o in cycles.cards.owed(facts) if o[2]]:
-                owes[c.id] = owed
+        is owed reads the journal and the deposits alone (`Reading.due`: of the cards that moved), so it is read first for every card; the
+        activity, for the cards left (at rest: none). A piece never deposited (line 0) is not told: nothing of the journal made it stale, and a
+        card that never started would be woken beyond its board's capacity."""
+        owes = {n: [*x.owed] for n, x in self._reading.due(cycles, cards).items() if x.owed}
         if not owes:
             return []
         with self._lock:
@@ -2787,7 +2759,7 @@ class Cards:
         cycles = self._cycles(c)
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
         missions = self._missions(reach)
-        ignored = {s.id for s in reach.direct} | set(self._below(reach))
+        ignored = {s.id for s in reach.direct} | self._below(reach).keys()
         ours = ignored | {x for m in missions for x in m.sessions}
         told: dict[str, builtins.list[rel.Sent]] = {}
         heard: dict[str, builtins.list[rel.Said]] = {}
@@ -2892,12 +2864,31 @@ class Cards:
         found = [replace(m, owner_name=names.get(m.owner, m.owner_name)) for m in found]
         return sorted(found, key=lambda m: (m.depth, m.born_at, m.key))
 
-    def _below(self, reach: _Reach) -> builtins.list[str]:
-        """The ids of the sub-sessions of the sessions that work for the card, read from the registry alone, every tree in one read: sessions
-        created by hand under one (a ledger of before card 131). They are no party; their cost is their session's (`tree_cost_usd`)."""
+    def _below(self, reach: _Reach) -> dict[str, SessionView]:
+        """The sub-sessions of the sessions that work for the card, by id, a level of them all in a read: sessions created by hand under one
+        (a ledger of before card 131). They are no party; their cost is their session's (`tree_cost_usd`)."""
         held = {s.id for s in reach.sessions}
-        trees = self._sessions.trees(held)
-        return builtins.list(dict.fromkeys(n.id for s in reach.sessions for n in trees[s.id].sessions if n.id not in held))
+        found: dict[str, SessionView] = {}
+        level: Collection[str] = held
+        while level:
+            under = self._sessions.find(owners=[f"session:{id}" for id in sorted(level)], archived=None)
+            fresh = {s.id: s for s in under if s.id not in held and s.id not in found}
+            found |= fresh
+            level = fresh.keys()
+        return found
+
+    def _writers(self, ids: Collection[str]) -> dict[str, SessionView]:
+        """Each of these sessions that wrote on a card without working for it, by the id its lines carry, one that is gone left out: an
+        agent's is found among those of its assignment, all in one read, as `Sessions.get` reads every run and message of a session, and
+        a steward's are hundreds."""
+        states = self._sessions.states(ids) if ids else {}
+        owners = sorted({s.owner for s in states.values() if s.owner.startswith("assignment:")})
+        found = {s.id: s for s in self._sessions.find(owners=owners, archived=None) if s.id in ids} if owners else {}
+        for id in ids:
+            if id not in found:
+                with suppress(DomainError):
+                    found[id] = self._sessions.get(id).session
+        return found
 
     def instruments(self, key: str, party: str = "") -> CardInstruments:
         """What a party used on the card (`CardInstruments`): the tools (`Bash` by command), the skills and the connectors of its
@@ -3012,14 +3003,8 @@ class Cards:
         below them) and those whose session wrote a line of its journal (a steward, an archivist), each with its sessions there, the newest
         first, its handler (`handler`, an agent id) at the head whenever it came after another. The sessions of no agent make a last entry,
         "Sans agent" (its id is empty)."""
-        seen = {s.id: s for s in reach.sessions}
-        for sid in self._below(reach):  # a sub-session has no agent: "Sans agent"
-            seen[sid] = self._sessions.get(sid).session
-        for ref in dict.fromkeys(e.actor.ref for e in journal if e.actor.kind == "session" and e.actor.ref not in seen):
-            try:
-                seen[ref] = self._sessions.get(ref).session
-            except DomainError:
-                continue
+        seen = {s.id: s for s in reach.sessions} | self._below(reach)  # a sub-session has no agent: "Sans agent"
+        seen |= self._writers(dict.fromkeys(e.actor.ref for e in journal if e.actor.kind == "session" and e.actor.ref not in seen))
         served, persona = [], {}
         mine: dict[str, builtins.list[SessionView]] = {}
         loose: builtins.list[SessionView] = []
@@ -3396,8 +3381,9 @@ class Cards:
     def _runners_of(self, ids: Sequence[int], director: Callable[[int], str]) -> dict[int, str]:
         """The runner each card of `ids` works at (empty: the Hub): the one its handler's session works at, else its Director's live one
         (`Runners.of`; a shared card has none), `director` asked only for a card whose handler says none. One read of the handlers for all,
-        one of the register per Director. The only thing Card reads of the register (ADR 0106, D8)."""
-        if self._runners is None:
+        one of the register per Director; none of either while the register, which forgets no runner, has the Hub's alone. The only thing
+        Card reads of the register (ADR 0106, D8)."""
+        if self._runners is None or not any(r.id for r in self._runners.list()):
             return dict.fromkeys(ids, "")
         owned = self._agents.owned_by([d.owner(i) for i in ids])
         of_director: dict[str, str] = {}
@@ -3501,46 +3487,10 @@ class _Reader:
         with c._lock:
             asked = None if isinstance(owners, Every) else [int(o.removeprefix("card:")) for o in owners]
             wanted = set(moved) | {d.owner(x.id) for x in c._store.listed(archived=False, ids=asked)}
-            cards = c._store.cards(int(o.removeprefix("card:")) for o in sorted(wanted))
-            owners = [d.owner(n) for n in cards]
-            journals, deposits = c._journals.of_each(owners), c._artifacts.of_each(owners)
+            cards = [x for _, x in sorted(c._store.cards(int(o.removeprefix("card:")) for o in wanted).items())]
         known: dict[str, Cycles] = {}
-        for b in sorted({x.board for x in cards.values() if x.board}):
+        for b in sorted({x.board for x in cards if x.board}):
             with suppress(DomainError):
                 known[b] = c._cycle_for(b)
-        said = c._words(cards.values(), known)
-        found: builtins.list[Wait] = []
-        for n, card in sorted(cards.items()):
-            journal, held = journals[d.owner(n)], deposits[d.owner(n)]
-            cycles = known.get(card.board)
-            words = said.get((card.board, card.type), Words())
-            end, going = card.archived_at or at, card.archived_at is None
-            found += [
-                Wait(owner=d.owner(n), owner_name=card.title, start=w.start, end=w.end, open=w.open, what=list(w.decisions))
-                for w in tl.waits(journal, c._reading.awaits(card, journal, held, cycles), end, going)
-            ]
-            found += _asked(card, journal, words, end, going)
+        found = c._reading.waits(cards, known, c._words(cards, known), at)
         return sorted((w for w in found if w.start < until and (w.open or w.end > since)), key=lambda w: (w.start, w.owner))
-
-
-def _asked(card: CardEntry, journal: Sequence[Entry], words: Words, end: str, live: bool) -> builtins.list[Wait]:
-    """The lines of a kind the Director may answer, each waiting from its line to the line that answers it, else to `end` (open while the
-    card goes on)."""
-    replied = {j.answered(e): e for e in journal if e.kind in words.answers and j.answered(e)}
-    out: builtins.list[Wait] = []
-    for e in journal:
-        if e.kind in words.director_asks:
-            answer = replied.get(e.id or 0)
-            if answer is not None and words.answers[answer.kind] != e.kind:
-                answer = None
-            out.append(
-                Wait(
-                    owner=d.owner(card.id),
-                    owner_name=card.title,
-                    start=e.at,
-                    end=answer.at if answer else end,
-                    open=answer is None and live,
-                    what=[e.text],
-                )
-            )
-    return out

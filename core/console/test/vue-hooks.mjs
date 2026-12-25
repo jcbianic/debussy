@@ -24,8 +24,8 @@ const fs = { fileExists: (path) => statSync(path, { throwIfNoEntry: false })?.is
 const parse = (source, filename) => sfc().parse(source, { filename, sourceMap: false }).descriptor;
 const compileScript = (descriptor, options) => sfc().compileScript(descriptor, { id: descriptor.filename, sourceMap: false, fs, ...options });
 
-/* The composables a presenter may call, which have no effect: they read the locale, the keymap the layout provides (none: empty), the shell's state (`useNav`, `useDraftLink`; `useSidebarClaim` and `useAsideClaim` only write it, and a test reads it in test/nuxt.ts's `states`), the browser's selection, an IntersectionObserver, the size of an element they draw (`useWidth`) or the videos they are given. */
-export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "useKeyboard", "emitConsoleEvent", "useDraftLink", "useSidebarClaim", "useAsideClaim", "asideFolded", "useAside", "useNav", "trackCardTextSelection", "trackCardSpotDrag", "trackCardWalkStory", "useReading", "useWidth", "cardZoneDraft", "cardClips"]);
+/* The composables a presenter may call, which have no effect: they read the locale, the keymap the layout provides (none: empty), the shell's state (`useNav`, `useDraftLink`; `useSidebarClaim` and `useAsideClaim` only write it, and a test reads it in test/nuxt.ts's `states`; `usePageThere` and `useCrumbsDrawn` are the server's, and do nothing here), the browser's selection, an IntersectionObserver, the size of an element they draw (`useWidth`) or the videos they are given. */
+export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "useKeyboard", "emitConsoleEvent", "useDraftLink", "useSidebarClaim", "useAsideClaim", "useRailIcons", "usePageThere", "useCrumbsDrawn", "asideFolded", "useAside", "useNav", "trackCardTextSelection", "trackCardSpotDrag", "trackCardWalkStory", "useReading", "useWidth", "cardZoneDraft", "cardClips"]);
 
 /* A region (ADR 0104 D3) may also call the composables of its layer and of the shell (`layer-calls` keeps it from another layer's). A file outside layers/ and app/ (a test fixture) has the composables kept beside it, in `composables/`. */
 const isRegion = (filename) => /Region\.vue$/.test(filename);
@@ -67,7 +67,7 @@ function autoImports() {
   for (const [name, path] of componentLines())
     components.set(name, pathToFileURL(resolvePath(NUXT, path)).href);
   const stubs = exported(resolvePath(ROOT, "test/stubs.mjs"));
-  const nuxt = new Set([...exported(resolvePath(ROOT, "test/nuxt.ts"))].filter((n) => /^(use|navigate|refresh|reload)[A-Z]/.test(n)));
+  const nuxt = new Set([...exported(resolvePath(ROOT, "test/nuxt.ts"))].filter((n) => /^(use|on|navigate|refresh|reload)[A-Z]/.test(n)));
   return (maps = { values, composables, nuxt, components, stubs });
 }
 
@@ -110,7 +110,7 @@ function compile(raw, filename, names) {
 
 function composable(raw, { values, composables, nuxt }) {
   const declared = new Set([...raw.matchAll(/^(?:export )?(?:async )?(?:function|const|let|type|interface) (\w+)/gm)].map((m) => m[1]));
-  for (const [, names] of raw.matchAll(/^import \{([^}]+)\}/gm)) for (const name of names.split(",")) declared.add(name.trim().split(" ").pop());
+  for (const [, names] of raw.matchAll(/^import (?:type )?\{([^}]+)\}/gm)) for (const name of names.split(",")) declared.add(name.trim().split(" ").pop());
   const named = new Map();
   for (const word of new Set(raw.match(/[A-Za-z_$][\w$]*/g))) {
     if (declared.has(word)) continue;
@@ -133,8 +133,21 @@ function load(href, context, next) {
   return { format: "module", shortCircuit: true, source: kept.keep(filename, [raw, ...Object.values(names).map((map) => [...map])], () => compile(raw, filename, names)) };
 }
 
+/* What the build finds for the files of Nuxt UI, which a test draws beside the console's own: what Nuxt gives them (test/nuxt-ui.ts), its themes (`#build/ui/…`), a file by its bare path, and the
+   console's icon (modules/icons), which has none it would fetch. */
+function built(specifier, from) {
+  if (specifier === "#imports" || specifier === "#build/app.config") return url("test/nuxt-ui.ts");
+  if (specifier === "./Icon.vue") return url("app/components/UIcon.ts");
+  if (specifier === "@nuxt/ui/components/Icon.vue") return "data:text/javascript,export default {}";
+  const path = specifier.startsWith("#build/") ? resolvePath(NUXT, specifier.slice(7)) : specifier.startsWith(".") && from?.includes("/@nuxt/ui/") ? fileURLToPath(new URL(specifier, from)) : null;
+  const file = path && ["", ".ts", ".js", "/index.js"].map((end) => path + end).find((f) => statSync(f, { throwIfNoEntry: false })?.isFile());
+  return file ? pathToFileURL(file).href : null;
+}
+
 /* A package the console depends on (vue…), imported by a layer that lives outside it (an extension's, ADR 0057): looked for from the console. */
 function resolve(specifier, context, next) {
+  const file = built(specifier, context.parentURL);
+  if (file) return next(file, context);
   try { return next(specifier, context); } catch (error) {
     if (error?.code !== "ERR_MODULE_NOT_FOUND" || /^[./]|^node:|^file:/.test(specifier)) throw error;
     return next(specifier, { ...context, parentURL: pathToFileURL(`${ROOT}/`).href });

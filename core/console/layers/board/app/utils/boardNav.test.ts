@@ -26,7 +26,7 @@ const COUNTED = { todo: 2, doing: 0 };
 test("a board's cards are spread by state in its columns' order, empty states included, each placed along the flow", () => {
   assert.deepEqual(boardPipeline(BOARD, COUNTED), [{ id: "todo", label: "À faire", n: 2, progress: 0 }, { id: "doing", label: "doing", n: 0, progress: 100 }]);
   assert.deepEqual(boardPipeline({ ...BOARD, columns: [] }, COUNTED), []);
-  assert.deepEqual(boardPipeline({ ...BOARD, columns: [{ id: "x", label: "X", states: ["todo"], drain: false }] }, {}), [{ id: "todo", label: "À faire", n: 0, progress: 0 }]);
+  assert.deepEqual(boardPipeline({ ...BOARD, columns: [{ states: ["todo"] }] }, {}), [{ id: "todo", label: "À faire", n: 0, progress: 0 }]);
 });
 
 test("a board's entry says its cards and those still open, the ended ones apart, in both languages", () => {
@@ -116,13 +116,11 @@ test("hidden and paused are two things: a shown paused board keeps `paused`, a h
   assert.deepEqual([...items, ...apart].map((i) => i.id).filter((id) => id === "board-p"), []);
 });
 
-test("596:N3 a live board keeps the room of its hint and its bar until the counts come; the frame's hints stay the server's", () => {
+test("596:N3 a live board keeps the room of its hint and its bar until the counts come", () => {
   const [live] = boardNavItems([BOARD], null, FR_TONGUE);
-  assert.deepEqual([live!.room, live!.framed], [true, undefined]);
+  assert.equal(live!.room, true);
   const [paused] = boardNavItems([{ ...BOARD, paused: true }], null, FR_TONGUE);
-  assert.deepEqual([paused!.room, paused!.framed], [undefined, undefined]);   // one line, no hint, no bar: nothing to keep
+  assert.equal(paused!.room, undefined);   // one line, no hint, no bar: nothing to keep
   const [broken] = boardNavItems([UNREADABLE], null, FR_TONGUE);
-  assert.deepEqual([broken!.room, broken!.framed, broken!.hint], [undefined, true, "définition illisible"]);
-  const manage = boardNav([BOARD, { ...BOARD, id: "b", hidden: true }], null, FR_TONGUE).items.at(-1)!;
-  assert.deepEqual([manage.framed, manage.hint], [true, "1 masqué"]);
+  assert.deepEqual([broken!.room, broken!.hint], [undefined, "définition illisible"]);
 });

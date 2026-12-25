@@ -17,7 +17,7 @@ type Reading<T> = Readonly<Ref<T>>;
 
 export interface HomeReads {
   cards: Reading<Schemas["AwaitingCard"][] | undefined>; cardsError: Reading<unknown>;
-  boards: Reading<readonly (Pick<Schemas["BoardView"], "id" | "name" | "color" | "icon"> & Partial<Pick<Schemas["BoardView"], "is_self" | "model" | "states">>)[]>;
+  boards: Reading<readonly (Pick<Schemas["ListedBoard"], "id" | "name" | "color" | "icon"> & Partial<Pick<Schemas["ListedBoard"], "is_self" | "model" | "states">>)[]>;
   cardThreads?: Reading<readonly HomeCardRead[] | undefined>;
   upkeep: Reading<Pick<Schemas["UpkeepState"], "attention"> | null | undefined>;
   lines?: Reading<readonly Line[] | undefined>; linesError?: Reading<unknown>; resumeBoard?: (id: string) => Promise<unknown>;
@@ -31,6 +31,8 @@ export interface HomeReads {
   refreshThreads?: () => Promise<unknown>;
   openDemand?: () => void; fresh?: Reading<{ session: string; card: number } | null>;
   relaunch?: () => void; relaunching?: Reading<boolean>; refusedAt?: Reading<string>;
+  /** What the page waits for when it is reached from another, a moment at most (`readSoon`): it is drawn once, whole. */
+  arrived?: () => Promise<unknown>;
   /** The setup region of the instance (ADR 0117): a component the layout hands over, so that the shell names no brick; it takes `mode` and draws nothing when the setup is not open. */
   setup?: Component;
   /** The session layer's conversation region, handed over the same way: the Home reads a conversation in it. */
@@ -188,7 +190,8 @@ export interface HomeDoor { kind: Conversation["kind"]; agent: string; board: st
 
 const TYPE_OF: Record<Conversation["kind"], ThreadType> = { talk: "conversation", recruit: "conversation", steward: "board", instance: "instance", about: "instance" };
 const DAY = 24 * 60;
-const WEEK = 7 * DAY;
+/** A closed thread is shown that many days; an open one, however old, is still the Director's to see. */
+export const CLOSED_THREAD_DAYS = 7;
 
 export function homeThreads(conversations: readonly Conversation[], now: number): HomeThread[] {
   const seen = new Set<string>();
@@ -228,9 +231,8 @@ export function homeDirectThreads(sessions: readonly Direct[], now: number): Hom
 /** Where a thread is held, unless its title already says it: a board is named once per row. */
 export const homePlaceSaid = (th: Pick<HomeThread, "place" | "title">): string => (th.title.toLowerCase().includes(th.place.toLowerCase()) ? "" : th.place);
 
-type CardListing = Schemas["CardListing"];
 export interface HomeCardBoard { id: string; name: string; is_self: boolean; states: readonly { id: string; label: string; end: "" | "success" | "failure" }[] }
-export interface HomeCardRead { board: string; listing?: CardListing | null; failed: boolean }
+export interface HomeCardRead { board: string; cards: readonly Schemas["CardDoing"][]; failed: boolean }
 
 const WORD_STATE: Record<string, ThreadState> = {
   asks: "director", awaits: "director", running: "agent", handed: "agent", queued: "queued", failed: "failed", done: "closed",
@@ -245,18 +247,16 @@ export function homeCardThreads(reads: readonly HomeCardRead[], boards: readonly
   const threads: HomeThread[] = [];
   for (const read of reads) {
     const board = known.get(read.board);
-    if (read.failed || !read.listing || !board) continue;
+    if (read.failed || !board) continue;
     const course = board.states.filter((s) => s.end !== "failure");
-    for (const c of read.listing.cards) {
-      const activity = read.listing.activity[String(c.id)];
-      const word = activity?.word ?? "idle";
-      const state: ThreadState = mine.has(c.id) ? "director" : (WORD_STATE[word] ?? "idle");
+    for (const c of read.cards) {
+      const state: ThreadState = mine.has(c.id) ? "director" : (WORD_STATE[c.word] ?? "idle");
       const at = course.findIndex((s) => s.id === c.state);
       const ended = board.states.find((s) => s.id === c.state)?.end ?? "";
-      const since = state === "closed" ? c.state_at : activity?.since || c.state_at || c.created_at;
+      const since = state === "closed" ? c.state_at : c.since || c.state_at || c.created_at;
       const learning = !!c.learns;
       threads.push({
-        key: `card:${c.id}`, type: learning ? "learning" : "request", state, agent: learning ? c.learns_name : activity?.handler_name ?? "", title: c.title, place: board.name,
+        key: `card:${c.id}`, type: learning ? "learning" : "request", state, agent: learning ? c.learns_name : c.handler_name, title: c.title, place: board.name,
         since, minutes: Math.max(0, Math.floor((now - (Date.parse(since) || now)) / 60_000)), session: "", card: c.id,
         step: at < 0 ? null : { at, of: course.length, label: course[at]!.label }, outcome: state === "closed" ? ended || "success" : "",
         ...(waiting.get(c.id)?.length ? { waiting: waiting.get(c.id) } : {}),
@@ -284,14 +284,12 @@ export function homeThreadCounts(threads: readonly HomeThread[], cards: number):
 export const homeIsFresh = (th: Pick<HomeThread, "session" | "card">, fresh: { session: string; card: number } | null): boolean =>
   !!fresh && ((!!fresh.session && th.session === fresh.session) || (!!fresh.card && th.card === fresh.card));
 
-export const homeHandOff = (cards: number, conversations: readonly Conversation[] | undefined, now: number): number => homeThreadCounts(homeThreads(conversations ?? [], now), cards).hand;
-
 export interface HomeThreadView { rows: HomeThread[]; counts: Record<HomeFilter, number>; hiddenClosed: number; typesOff: boolean }
 
 const byTurn = (a: HomeThread, b: HomeThread): number => STATE_RANK[a.state] - STATE_RANK[b.state] || served(a) - served(b) || (a.state === "closed" ? a.minutes - b.minutes : b.minutes - a.minutes);
 
 export function homeThreadView(threads: readonly HomeThread[], scope: HomeScope, types: readonly ThreadType[]): HomeThreadView {
-  const kept = threads.filter((t) => types.includes(t.type) && (t.state !== "closed" || t.minutes < WEEK));   // a closed thread is kept 7 days; an open one, however old, is still the Director's to see
+  const kept = threads.filter((t) => types.includes(t.type) && (t.state !== "closed" || t.minutes < CLOSED_THREAD_DAYS * DAY));
   const shown = kept.filter((t) => (scope === "" ? t.state !== "closed" || t.minutes < DAY : scope === "closed" ? t.state === "closed" : t.state === SCOPE_STATE[scope]));
   const rows = [...shown].sort(byTurn);
   const hiddenClosed = scope === "" ? kept.filter((t) => t.state === "closed" && t.minutes >= DAY).length : 0;

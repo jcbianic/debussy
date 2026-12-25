@@ -71,7 +71,7 @@
 .agent-dbar--given { grid-area: g; justify-content: flex-end; }
 .agent-dbar--received { grid-area: r; justify-content: flex-start; }
 .agent-dbar:disabled { cursor: default; }
-.agent-dfill { display: block; height: 12px; width: calc(var(--sk-fill) * (100% - 4.5ch)); min-width: 3px; transition: opacity 0.12s, width 0.22s ease-out; }
+.agent-dfill { display: block; height: 12px; width: calc(var(--sk-fill) * (100% - 4.5ch)); min-width: 3px; transition: opacity 0.12s, width 0.14s ease-out; }
 .agent-dbar--given .agent-dfill { border-radius: 4px 1px 1px 4px; background: var(--sk-family); }
 .agent-dbar--received .agent-dfill { border-radius: 1px 4px 4px 1px; background: var(--sk-family-2); }
 .agent-dnum { min-width: 3ch; color: var(--sk-ink); font: 600 12.5px/1 var(--sk-font-mono); font-variant-numeric: tabular-nums; }
@@ -286,7 +286,7 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
   .mcp-table thead { display: none; }
   .mcp-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "server calls" "state run" "act act"; align-items: center; gap: 6px 12px; padding: 12px 14px; border-bottom: var(--sk-stroke) solid var(--sk-line); }
   .mcp-table tbody tr:last-child { border-bottom: 0; }
-  .mcp-table td { padding: 0; border: 0; }
+  .mcp-table td { max-width: none; padding: 0; border: 0; }
   .mcp-table td:nth-child(1) { grid-area: server; } .mcp-table td:nth-child(2) { grid-area: state; }
   .mcp-table td:nth-child(3) { grid-area: run; text-align: right; } .mcp-table td:nth-child(4) { grid-area: calls; }
   .mcp-table td:nth-child(5) { grid-area: act; justify-self: end; }
@@ -471,7 +471,7 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
   .roster__table thead, .roster__table td:not(:first-child, .num) { display: none; }
   .roster__table, .roster__table tbody, .roster__table tfoot { display: block; }
   .roster__table tr { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
-  .roster__table td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .roster__table td { min-width: 0; max-width: none; padding: 0; border: 0; overflow-wrap: anywhere; }
   .roster__table td.num { flex: none; }
   .roster__table tfoot tr > * { border: 0; }
   .roster__department th { flex: 1; padding: 4px 0; border: 0; white-space: normal; }

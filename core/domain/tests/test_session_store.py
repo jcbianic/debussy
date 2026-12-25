@@ -7,8 +7,8 @@ import pytest
 from debussy.kernel.caller import Caller, Owner, engine
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session.model import Event, Message, Run, SessionEntry
-from debussy.session.store import SessionStore
+from debussy.session.model import Event, Message, Run, RunStatus, SessionEntry
+from debussy.session.store import SORTS, SessionStore
 
 
 def sess(i, name=None, **kw):
@@ -283,6 +283,25 @@ def test_listed_pages_with_an_offset_and_counted_says_how_many_match(store):
     assert names(statuses=("running",)) == ["s4", "s2"]
 
 
+def test_a_page_shows_what_the_whole_list_shows_at_its_place_in_every_order(store):
+    statuses: tuple[RunStatus, ...] = ("done", "failed", "running")
+    for i in range(1, 8):  # two by two of one second, of one cost and of one status: the last saved comes first among equals
+        owner = Owner("session", sid(1)) if i > 4 else Owner("ticket", "12")
+        at, status = f"2026-11-08T10:00:{i // 2:02d}Z", statuses[i % 3]
+        store.save_session(sess(i, started_at=at, status=status, cost_usd=float(i // 3), owner=owner))
+        store.save_run(Run(f"r{i}", sid(i), 1, status, at, result=f"rapport {i}"))
+        store.add_message(Message(sid(i), "t", "un", by=Caller("session", sid(1)), state="delivered" if i % 2 else "pending"))
+    for sort in SORTS:
+        for asc in (False, True):
+            for query in ("", "s1"):  # what a session of `s1` is found by, its owner's name, is read by a search alone
+                whole = store.listed(sort=sort, asc=asc, query=query)
+                assert len(whole) == store.counted(query=query) == (4 if query else 7)
+                pages = [x for at in range(0, 8, 3) for x in store.listed(sort=sort, asc=asc, query=query, limit=3, offset=at)]
+                assert pages == whole, (sort, asc, query)
+    assert [x.entry.name for x in store.listed()] == ["s7", "s6", "s5", "s4", "s3", "s2", "s1"]
+    assert [x.entry.name for x in store.listed(asc=True)] == ["s1", "s3", "s2", "s5", "s4", "s7", "s6"]
+
+
 def test_listed_searches_name_id_role_thread_folder_and_owner_ignoring_case(store):
     store.save_session(sess(1, name="alpha", thread="fil-Compta", cwd="/work/garden"))
     store.save_session(sess(2, name="beta", role="Checker", owner=Owner("ticket", "12")))
@@ -308,6 +327,19 @@ def test_spent_sums_the_cost_of_the_runs_started_since_a_moment(store):
         and store.spent("2026-10-01T00:00:00Z") == 5.0
         and store.spent("2027-01-01T00:00:00Z") == 0.0
     )
+
+
+def test_what_the_hub_spent_leaves_out_the_sessions_given_to_another_runner(store):
+    def ran(i, runner, cost):
+        store.save_session(sess(i, runner=runner))
+        store.save_run(Run(id=f"r{i}", session=sid(i), n=1, status="done", started_at="2026-11-08T09:00:00Z", cost_usd=cost))
+
+    since = "2026-11-08T00:00:00Z"
+    ran(1, "", 1.0)
+    ran(2, "", 0.5)
+    assert (store.spent(since), store.spent(since, "r-1")) == (1.5, 0.0)
+    ran(3, "r-1", 4.0)
+    assert (store.spent(since), store.spent(since, "r-1")) == (1.5, 4.0)
 
 
 def test_by_status_counts_the_sessions_not_archived(store):

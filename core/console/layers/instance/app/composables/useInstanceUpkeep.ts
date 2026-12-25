@@ -2,8 +2,10 @@ import { instanceRefusal, nextInstanceTransition } from "../utils/instance";
 
 export function useInstanceUpkeep() {
   const api = useInstanceApi();
-  const asyncData = useRead("instance-upkeep", () => api.upkeep());
-  const { data: upkeep } = asyncData;
+  const tongue = useTongue();
+  const asyncData = useRead(...readOf(instanceReads(api).upkeep()));
+  const { data: upkeep, error } = asyncData;
+  const unreadable = computed(() => (error.value && !upkeep.value ? errorText(error.value, tongue.value) : ""));   // what was read once stays shown while a restart is awaited
   const transition = useInstanceTransition();
   async function poll() {
     const u = await api.upkeep().catch(() => null);
@@ -25,7 +27,6 @@ export function useInstanceUpkeep() {
   const files = ref<File[]>([]);
   const opening = useAct();
   const start = () => opening.run(async () => { const t = await api.start(draft.value, await Promise.all(files.value.map(toUpload))); draft.value = ""; files.value = []; await navigateTo(sessionPath({ id: t.session })); });
-  const tongue = useTongue();
   const again = useAct();
   const restart = () => again.run(async () => {
     try { await api.restart(); } catch (e) {
@@ -44,7 +45,7 @@ export function useInstanceUpkeep() {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
   return {
-    ready, upkeep, transition, dismiss: () => { transition.value = null; },
+    ready, upkeep, error, unreadable, transition, dismiss: () => { transition.value = null; },
     draft, files, start, starting: opening.busy, startFailure: opening.failure,
     restart, restarting: again.busy, restartFailure: again.failure,
     setIcon, settingIcon: drawing.busy, iconFailure: drawing.failure,

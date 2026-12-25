@@ -9,7 +9,7 @@ startEach(import.meta.url);
 
 test("470:C4 the region asks GET /api/cards?board&routine&all=true&limit=10 and hands its slot the cards and the total", async () => {
   gateway.on("GET /api/cards", { cards: [{ id: 51 }], total: 47, activity: {} });
-  const { find } = await mount(RoutineCardsRegion, { board: "flux", routine: "hygiene" }, { default: (s: { cards: { id: number }[]; total: number }) => h("p", { "data-test": "got" }, JSON.stringify([s.cards.map((c) => c.id), s.total])) } as never);
+  const { find } = await mount(RoutineCardsRegion, { board: "flux", routine: "hygiene" }, { default: (s: { cards: { id: number }[] | null; total: number }) => h("p", { "data-test": "got" }, JSON.stringify([s.cards?.map((c) => c.id), s.total])) } as never);
   await settle();
   assert.deepEqual(gateway.to("GET /api/cards").map((c) => c.query), [{ board: "flux", routine: "hygiene", all: true, limit: 10 }]);
   assert.equal(find("[data-test=got]")!.textContent, "[[51],47]");

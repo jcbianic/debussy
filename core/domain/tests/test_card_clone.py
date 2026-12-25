@@ -590,6 +590,39 @@ def test_a_worktree_in_the_local_folder_of_a_card_placed_elsewhere_is_not_its_ow
     assert t.spent == [] and [(b.name, b.side) for b in t.branches] == [("odd-name", "work")]
 
 
+def test_a_worktree_in_the_local_folder_of_a_card_at_a_runner_is_not_its_own_even_once_the_runner_is_retired(sites, two):
+    app = Path(two.clone("act").path)
+    two.runners.join("alice", "laptop")
+    hers = two.cards.create(NewCard(title="À Alice", board="act"), director("alice")).id
+    shared = card(two)
+    branches(app, ["hers", "shared"])
+    (sites / "sites").mkdir(parents=True, exist_ok=True)
+    for n, name in ((hers, "hers"), (shared, "shared")):
+        worktree(app, sites / "sites" / str(n), name)
+        rest(two, n)
+        finish(two, n)
+    two.runners.join("alice", "desk")  # her other machine: the first is retired, where her handler was born for good
+    t = two.cards.clone("act")
+    assert [b.name for b in t.spent] == ["shared"] and [(b.name, b.side) for b in t.branches] == [("hers", "work")]
+
+
+def test_with_no_runner_but_the_hubs_no_session_is_read_to_say_where_the_cards_work(two, monkeypatch):
+    two.clone("act")
+    delivered(two)
+    asked, read = [], two.assignments.owned_by
+
+    def owned_by(owners, **how):
+        asked.append(owners)
+        return read(owners, **how)
+
+    monkeypatch.setattr(two.assignments, "owned_by", owned_by)
+    two.cards.clone("act")
+    assert asked == []
+    two.runners.join("alice", "laptop")
+    two.cards.clone("act")
+    assert len(asked) == 1  # one read for every card of the board
+
+
 def test_the_head_wins_over_the_name_for_the_card_that_owns_a_branch(two):
     app = Path(two.clone("act").path)
     a = card(two, "feature-x")

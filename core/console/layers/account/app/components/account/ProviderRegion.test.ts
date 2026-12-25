@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { gateway, settle, startEach, tick } from "../../../../../test/composable.ts";
 import Region from "./ProviderRegion.vue";
+import Providers from "./ProvidersRegion.vue";
 
 startEach(import.meta.url);
 
@@ -28,6 +29,58 @@ const shown = async (account: object, quota: object = READ) => {
 };
 const steps = (findAll: (s: string) => Element[]) => findAll("[data-test^=provider-step-]").map((s) => s.getAttribute("data-state"));
 const pill = (find: (s: string) => Element | null) => find("[data-test=provider-state]")!.textContent!.trim();
+
+/** The page's region while the CLI, a process, has not answered yet: `last`, what it said before; `answer`, what it says at last, a failure included. */
+const unanswered = async (last: object | null) => {
+  let say!: (account: object | Promise<object>) => void;
+  gateway.on("GET /api/account/providers", [{ harness: "claude", name: "Claude Code", added: true, last }]);
+  gateway.on("GET /api/account", () => new Promise((said) => { say = said; }));
+  gateway.on("GET /api/account/found", OUT);
+  quotaIs(READ);
+  const m = await mount(Providers, {});
+  await settle();
+  return { ...m, answer: async (account: object | Error) => { say(account instanceof Error ? Promise.reject(account) : account); await settle(); } };
+};
+
+test("a provider is drawn at once on what its CLI last said of its account, which is asked again", async () => {
+  const { find, answer } = await unanswered(IN);
+  assert.equal(pill(find), "Connecté");
+  assert.match(find("[data-test=provider-who]")!.textContent!, /marie@example\.org[\s\S]*Claude Max[\s\S]*Atelier/);
+  assert.match(find("[data-test=quota-five_hour]")!.textContent!, /12 %/);
+  assert.equal(gateway.to("GET /api/account").length, 1);
+  assert.equal(gateway.to("GET /api/account/found").length, 0, "logged in, nothing is looked for on the machine");
+  await answer(OUT);
+  assert.equal(pill(find), "Non connecté");
+  assert.equal(gateway.to("GET /api/account/found").length, 1);
+});
+
+test("a provider whose CLI never said anything is said unread, neither connected nor not, until it answers", async () => {
+  const { find, answer } = await unanswered(null);
+  assert.match(find("[data-test=provider-head]")!.textContent!, /Claude Code/);
+  assert.equal(pill(find), "…");
+  assert.deepEqual(["provider-steps", "provider-who", "provider-foot", "account-login-start"].filter((id) => find(`[data-test=${id}]`)), []);
+  assert.equal(gateway.to("GET /api/account/found").length, 0);
+  await answer(IN);
+  assert.equal(pill(find), "Connecté");
+  assert.equal(gateway.to("GET /api/account/found").length, 0);
+});
+
+test("a provider whose CLI does not answer says why, whatever it last said, and is neither connected nor not", async () => {
+  const { find, answer } = await unanswered(IN);
+  await answer(gateway.failure(502, "Claude Code n'a rien répondu"));
+  assert.match(find("[data-test=provider-region] [role=alert]")!.textContent!, /Claude Code n'a rien répondu/);
+  assert.equal(pill(find), "Compte non lu");
+  assert.equal(find("[data-test=provider-who]"), null);
+});
+
+test("a provider its CLI now says connected, where it was not, was not connected here: nothing is verified for it", async () => {
+  const { find, answer } = await unanswered(OUT);
+  assert.equal(pill(find), "Non connecté");
+  await answer(IN);
+  assert.equal(pill(find), "Connecté");
+  assert.equal(forced().length, 0);
+  assert.doesNotMatch(find("[data-test=provider-who]")!.textContent!, /Connecté à l'instant/);
+});
 
 test("463:C6 a provider logged out has its head, its three steps to come, and no check or logout in its foot", async () => {
   const { find, findAll } = await shown(OUT);
@@ -207,10 +260,12 @@ test("463:C8 a refused key puts its notice under step 2, the page keeps no key, 
 
 test("463:C10 a key given is never drawn back: only its last four characters and where it is read from; the plan is said in words", async () => {
   const text = async (plan: string) => {
-    const { find } = await vshown({ ...VIN, plan });
+    const { find, unmount } = await vshown({ ...VIN, plan });
     assert.match(find("[data-test=provider-who]")!.textContent!, /…abcd/);
     await click(find(".disclosure__head"));
-    return find("[data-test=provider-region]")!.textContent!;
+    const said = find("[data-test=provider-region]")!.textContent!;
+    unmount();
+    return said;
   };
   const chat = await text("chat");
   assert.match(chat, /…abcd/);
@@ -381,7 +436,12 @@ test("463:C14 Mistral not connected speaks of the plan; « Utiliser une clé API
 });
 
 test("463:C14 the title of a connected Mistral comes from the type Vibe read: forfait, clé API, or the other type as said", async () => {
-  const who = async (plan: string) => (await vshown({ ...VIN, plan })).find("[data-test=provider-who] .who__name")!.textContent!.trim();
+  const who = async (plan: string) => {
+    const { find, unmount } = await vshown({ ...VIN, plan });
+    const name = find("[data-test=provider-who] .who__name")!.textContent!.trim();
+    unmount();
+    return name;
+  };
   assert.equal(await who("chat"), "Forfait Mistral");
   assert.equal(await who("api"), "Clé API Mistral");
   assert.equal(await who("team"), "team");

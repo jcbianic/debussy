@@ -33,9 +33,10 @@ test("the chart is doubled by a table a screen reader reads, a row per session",
 });
 
 test("the delegations and the runs to solve are in a fold, closed", async () => {
-  const { find } = await mount(Costs, { clock: () => Date.parse("2026-11-12T18:30:00Z"), costs: costs(4) });
+  const { find, unfold } = await mount(Costs, { clock: () => Date.parse("2026-11-12T18:30:00Z"), costs: costs(4) });
   const fold = find("[data-test=agent-costs-detail]")!;
   assert.equal(fold.getAttribute("data-open"), null);
+  await unfold();
   assert.ok(fold.querySelector("[data-test=agent-delegations]") && fold.querySelector("[data-test=agent-runs]"));
   assert.ok(!find("[data-test=agent-costs] > [data-test=agent-delegations]"));
 });

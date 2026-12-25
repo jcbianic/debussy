@@ -22,7 +22,7 @@ GET  /instance/repository?fresh=
                         fetched_at, checked_at, failed, read_at}: where the instance's folder stands against the branch it follows, read
                         now and locally (no fetch); with fresh, a fetch first, at most one a minute (the gateway also fetches at start
                         and every 10 min, card 343); `none` when Debussy runs bare
-GET  /instance/upkeep   {sessions: the instance's sessions, newest first, defined: the definition as its file
+GET  /instance/upkeep   {sessions: the instance's sessions, newest first, speaker: who speaks in the newest | null, defined: the definition as its file
                         says it now | null, problem, changed: it differs from the one Debussy runs with, changes: the fields that differ,
                         phase: where the restart and update cycle is (nothing | asked | going | done | failed, with its kind and times), paused,
                         update: the update the Director asked, composed by the server: {step: asked | publishing | aligning | preparing |
@@ -48,6 +48,8 @@ GET  /instance/conversations
                         working boards' with their steward and recruits, the instance's own subjects and discussions (never its commits);
                         the open ones and those closed for under 7 days, each `assignment` carrying its `hand` (card 205); and `direct`, the
                         sessions a Director started that nothing above owns, over for under 7 days (a named Director's own and the shared ones)
+GET  /instance/conversations/counts
+                        {director}: how many of them wait for the Director; what the console's sidebar polls on every page
 POST /instance/sessions {text}  a new session of the instance (in its folder, its first message the brief then the text, which
                         may be empty); the Director then speaks to it on its session page; 404 when Debussy runs bare
 GET  /instance/artifacts {first, problem}: the artifact types the instance's `[artifacts] first` puts first on every board (card 556), as its file
@@ -180,6 +182,7 @@ from debussy.instance import (
     About,
     Aligned,
     ConsoleCommand,
+    ConversationCounts,
     Conversations,
     CurtainView,
     InstanceRepository,
@@ -266,6 +269,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/conversations", response_model=Conversations)
     def conversations(who: Who) -> Conversations:
         return bricks().instance.conversations(who)
+
+    @r.get("/conversations/counts", response_model=ConversationCounts)
+    def conversation_counts() -> ConversationCounts:
+        return bricks().instance.conversation_counts()
 
     @r.post("/sessions", response_model=Told)
     def start(body: Say, who: Who) -> Told:

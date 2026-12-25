@@ -67,8 +67,8 @@ test("654:C4 the i18n configuration is read: an export it alone names passes, an
   assert.deepEqual(deadExports(held), [{ file: "app/utils/a.ts", name: "rules" }]);
 });
 
-test("UNUSED does not grow: 86 names are pinned, and the count falls with each one that goes", () => {
-  assert.equal(pinned(UNUSED).length, 86);
+test("UNUSED does not grow: 84 names are pinned, and the count falls with each one that goes", () => {
+  assert.equal(pinned(UNUSED).length, 84);
 });
 
 test("a name said only in a comment has no user, and each pin says why", () => {

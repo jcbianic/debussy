@@ -89,6 +89,23 @@ def test_naming_stats_each_agent_file_once_and_reads_the_cast_once(world):
     assert touched == []
 
 
+def test_a_list_of_assignments_and_an_agents_page_name_on_one_stat_of_each_file(world):
+    write_agent(world.folder.parent / "agents", "lead", 'instructions = "Tu mènes."\n', 'name = "Alma"\n')
+    born(world, "n0", TICKET, finish=True)
+    root = world.folder.parent / "personas"  # what is read to name, and for nothing else on these pages
+    world.assignments.agent_names(["lead"])
+    with statted(root) as once:
+        world.assignments.agent_names(["lead"])
+    reads = (world.assignments.list, lambda: world.assignments.agent("lead"), lambda: world.assignments.agent_assignments("lead"))
+    for read in reads:
+        with statted(root) as seen:
+            read()
+        assert once and seen == once
+    with statted(world.folder.parent) as seen:
+        world.assignments.agent_assignments("lead")  # one that an assignment plays is known: its file alone is asked for its name
+    assert seen.count(str(world.folder.parent / "agents" / "lead.toml")) == 1
+
+
 KIT = Birth(role="lead", owner=TICKET, cwd="/w", brief="Tu mènes.")
 
 

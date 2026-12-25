@@ -31,6 +31,12 @@ def test_a_line_comes_back_placed_and_is_read_back_as_it_was_written(ledger):
     assert Journal(ledger).of("ticket:12") == [placed] and Journal(ledger).of("ticket:13") == []
 
 
+def test_a_line_with_no_data_is_read_with_a_dict_of_its_own(ledger):
+    written(ledger, Entry("ticket:12", AT, BOT, "opened"), Entry("ticket:12", AT, BOT, "closed"))
+    a, b = Journal(ledger).of("ticket:12")
+    assert a.data == b.data == {} and a.data is not b.data  # who fills one changes no other
+
+
 def test_every_journal_shares_one_sequence_of_places(ledger):
     a, b, c = written(
         ledger, Entry("ticket:12", AT, DIRECTOR, "x"), Entry("note:7", AT, DIRECTOR, "y"), Entry("ticket:12", AT, DIRECTOR, "z")
@@ -145,7 +151,7 @@ def test_a_page_of_some_kinds_is_read_by_the_kind_index_at_a_scope_and_at_every_
     for owners, owner_kinds in ((["ticket:x", *(f"ticket:{n}" for n in range(1, 40))], []), (None, ["ticket", "note"])):
         sql.clear()
         Journal(ledger).lines(owners=owners, owner_kinds=owner_kinds, kinds=["incident"], limit=1)
-        [query] = [q for q in sql if q.startswith("SELECT * FROM journal")]
+        [query] = [q for q in sql if " FROM journal" in q]
         plan = " ".join(r[3] for r in ledger.db.execute("EXPLAIN QUERY PLAN " + query))
         assert "journal_kind" in plan and "SCAN journal" not in plan, plan
 

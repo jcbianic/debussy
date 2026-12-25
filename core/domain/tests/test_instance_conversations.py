@@ -1,6 +1,6 @@
 """The conversations of the instance in one read (card 205, T4a): `Keeper.conversations`, the Director's with any agent, the working
 boards' with their steward and recruits, and the Instance Steward's own subjects and discussions. Open ones, and
-those closed for less than 7 days."""
+those closed for less than 7 days. And how many wait for the Director (`Keeper.conversation_counts`)."""
 
 import pytest
 
@@ -85,6 +85,51 @@ def test_bare_there_are_the_boards_and_the_director_s_conversations_alone(world)
     world.assignments.tell(Conversation(agent="lead", text="Bonjour"), DIRECTOR)
     world.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     assert sorted(c.kind for c in world.instance.conversations().conversations) == ["recruit", "talk"]
+
+
+def test_those_that_wait_for_the_director_are_counted_wherever_they_are_held(world, keeper):
+    world.define("b", TEAM)
+    assert keeper.conversation_counts().director == 0
+    talk = world.assignments.tell(Conversation(agent="lead", text="Bonjour"), DIRECTOR)
+    recruit = world.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
+    keeper.start("Un sujet.")
+    assert keeper.conversation_counts().director == 0, "each agent is at it"
+    for told in (talk, recruit):
+        world.agent.finish(told.run, result="Voilà.")
+    world.sessions.sweep()
+    assert keeper.conversation_counts().director == 2, "those whose agent answered, not the subject still at work"
+    assert [c.assignment.hand.who for c in keeper.conversations().conversations].count("director") == 2
+    world.assignments.archive(talk.name)
+    assert keeper.conversation_counts().director == 1, "one closed waits for no one"
+
+
+def test_no_closed_conversation_is_read_to_count_those_that_wait(world, keeper, monkeypatch):
+    """An instance closes hundreds, and every page says the count."""
+    world.define("b", TEAM)
+    talk, recruit = (
+        world.assignments.tell(Conversation(agent="lead", text="Bonjour"), DIRECTOR),
+        world.boards.talk("b", "dev", "Où ?", DIRECTOR),
+    )
+    subject = keeper.start("Un sujet.")
+    for told in (talk, recruit, subject):
+        closed_at(world, told, NOW)
+    read: list[str] = []
+
+    def noted(verb):
+        ask = getattr(world.assignments, verb)
+
+        def noting(*args, **options):
+            said = ask(*args, **options)
+            read.extend(a.name for owned in (said.values() if isinstance(said, dict) else [said]) for a in owned.assignments)
+            return said
+
+        monkeypatch.setattr(world.assignments, verb, noting)
+
+    noted("list")
+    noted("owned_by")
+    assert len(keeper.conversations().conversations) == 3 and {talk.name, recruit.name, subject.name} <= {*read}
+    read.clear()
+    assert keeper.conversation_counts().director == 0 and not {talk.name, recruit.name, subject.name} & {*read}
 
 
 def start(world, name, caller=DIRECTOR, **options):

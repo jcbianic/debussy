@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { About, InstanceRepository, UpdateCheck, Upkeep } from "../../utils/instance";
 
-const props = defineProps<{ about: About; upkeep: Upkeep | null; update: UpdateCheck | null; repository: InstanceRepository | null; clock: () => number }>();
+/** `update` and `repository`: null when the gateway does not say them; while they are read, their facts keep their place, without their words. `upkeep`: null while it is not read. */
+const props = defineProps<{ about: About; upkeep: Upkeep | null; update?: UpdateCheck | null; repository?: InstanceRepository | null; clock: () => number }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const { ago } = useFormat();
 // The ages it says, from the page's clock in computeds: a tick redraws the rail only when one changes.
-const checked = computed(() => (props.update ? ago(props.update.checked_at, props.clock()) : ""));
+const checked = computed(() => (props.update ? ago(props.update.checked_at, props.clock()) : "…"));
 const fetched = computed(() => (props.repository?.fetched_at ? ago(props.repository.fetched_at, props.clock()) : t("instance.repository.never")));
 </script>
 
@@ -27,6 +28,7 @@ const fetched = computed(() => (props.repository?.fetched_at ? ago(props.reposit
         <template v-if="repository.modified"><dt>{{ t("instance.repository.modifiedLabel") }}</dt><dd>{{ t("instance.repository.files", { n: repository.modified }) }}</dd></template>
         <dt>{{ t("instance.repository.checkedLabel") }}</dt><dd>{{ fetched }}</dd>
       </template>
+      <template v-for="fact in [t('instance.repository.commit'), t('instance.repository.follows'), t('instance.repository.position'), t('instance.repository.checkedLabel')]" v-else-if="repository === undefined" :key="fact"><dt>{{ fact }}</dt><dd>…</dd></template>
     </dl>
   </BaseFold>
   <BaseFold name="instance-rail-engine" :title="t('instance.rail.engine')" icon="i-lucide-cpu">
@@ -34,13 +36,17 @@ const fetched = computed(() => (props.repository?.fetched_at ? ago(props.reposit
       <dt>{{ ENGINE_NAME }}</dt><dd class="mono">{{ debussyVersion(about, update) }}</dd>
       <dt>{{ t("instance.rail.runs") }}</dt><dd>{{ instanceEngine(about, tongue) }}</dd>
       <template v-if="about.checkout"><dt>{{ t("instance.rail.checkout") }}</dt><dd><InstancePath :path="about.checkout" /></dd></template>
-      <template v-if="update"><dt>{{ t("instance.rail.follows") }}</dt><dd><InstancePath :path="update.source" /></dd><dt>{{ t("instance.rail.channel") }}</dt><dd>{{ update.channel }}</dd><dt>{{ t("instance.rail.checked") }}</dt><dd>{{ checked }}</dd></template>
+      <template v-if="update !== null">
+        <dt>{{ t("instance.rail.follows") }}</dt><dd><InstancePath v-if="update" :path="update.source" /><template v-else>…</template></dd>
+        <dt>{{ t("instance.rail.channel") }}</dt><dd>{{ update?.channel ?? "…" }}</dd>
+        <dt>{{ t("instance.rail.checked") }}</dt><dd>{{ checked }}</dd>
+      </template>
     </dl>
   </BaseFold>
   <BaseFold name="instance-rail-state" :title="t('instance.rail.state')" icon="i-lucide-database">
     <dl class="facts" data-test="rail-state">
       <template v-if="about.runtime"><dt>{{ t("instance.rail.folder") }}</dt><dd><InstancePath :path="about.runtime" /></dd></template>
-      <dt>{{ t("instance.rail.pause") }}</dt><dd>{{ upkeep?.paused ? t("instance.rail.pauseYes") : t("instance.rail.pauseNo") }}</dd>
+      <dt>{{ t("instance.rail.pause") }}</dt><dd>{{ !upkeep ? "…" : upkeep.paused ? t("instance.rail.pauseYes") : t("instance.rail.pauseNo") }}</dd>
     </dl>
   </BaseFold>
 </template>

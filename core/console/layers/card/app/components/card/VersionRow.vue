@@ -22,7 +22,7 @@ const edges = ref<ScrollEdges>();
 const measure = () => { if (root.value) edges.value = scrollEdges(root.value); };
 const toShown = () => root.value?.querySelector<HTMLElement>(`[data-test=card-version-tab-${props.shown}]`)?.scrollIntoView({ inline: "nearest", block: "nearest" });
 function page(dir: 1 | -1) {
-  if (root.value) root.value.scrollBy({ left: dir * root.value.clientWidth, behavior: "smooth" });
+  if (root.value) root.value.scrollBy({ left: dir * root.value.clientWidth });
 }
 watch(() => props.shown, () => nextTick(toShown));
 watch(() => props.shelf, () => nextTick(measure));

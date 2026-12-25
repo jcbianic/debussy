@@ -7,6 +7,7 @@ const slots = useSlots();
 const kept = props.move && slots.rail ? useAside().squeezed.value : undefined;   // a page that arrives by `move` (a walk, ‹ ›) keeps the fold of the one it replaces: read before the claim clears it
 // `wide`: the page's room is taken from the sidebar, folded when the page arrives and left so when it goes, never remembered. `railWide`: the same, once the rail is a column (under 1100 px it is a panel).
 const aside = slots.rail ? useAsideClaim(props.focus === undefined ? props.needs : 0) : null;   // `focus` wins over `needs`: then the room is not guessed
+usePageThere();
 const mounted = ref(false);   // the layout is drawn before the page's setup runs: `railWide` folds the sidebar once mounted, so the payload never contradicts what the server drew
 useSidebarClaim(() => !!props.wide || (!!aside && !!props.railWide && mounted.value && !aside.narrow.value));
 const root = ref<HTMLElement>();
@@ -37,6 +38,7 @@ const line = props.head === "line";
 const compact = ref(line);
 let watcher: IntersectionObserver | undefined;
 const headBottom = ref(0);
+provide(HEAD_BOTTOM, headBottom);
 let sizer: ResizeObserver | undefined;
 const measure = () => {
   const el = header.value?.$el;
@@ -65,11 +67,11 @@ onBeforeUnmount(() => { clearTimeout(mover); watcher?.disconnect(); sizer?.disco
 </script>
 
 <template>
-  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-rail-wide="(aside && props.railWide) || undefined" :data-focus="(aside && props.focus !== undefined && aside.squeezed.value) || undefined" :data-compact="compact || undefined" :data-head="head" :data-move="moving" :inert="moving ? true : undefined" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
+  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-rail-wide="(aside && props.railWide) || undefined" :data-focus="(aside && props.focus !== undefined && aside.squeezed.value) || undefined" :data-compact="compact || undefined" :data-head="head" :data-move="moving" :inert="moving ? true : undefined">
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
         <div v-if="!line && !card" ref="sentinel" class="page__sentinel" aria-hidden="true" />
-        <BasePageHeader ref="header" :keep-tools="keepTools">
+        <BasePageHeader ref="header" :keep-tools="keepTools" :data-tight="compact || undefined">
           <template #title><slot name="title" /></template>
           <template #meta><slot name="meta" /></template>
           <template #description><slot name="description" /></template>

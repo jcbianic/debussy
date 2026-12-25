@@ -141,3 +141,21 @@ La session d'une carte ouverte par une routine armait librement (`debussy card a
 
 Geste : pour chaque routine dont la consigne fait armer une carte, dans `boards/<id>.toml`, donne-lui `arms = { group = "<groupe d'issues>", type = "<type de carte>" }`, et dans `debussy.toml` règle la borne (`[routines]` puis `live = <nombre>`). Sa consigne arme avec `debussy card arm --board <id> --issue N --why "…"`. Vérifie avec `debussy board routines --id <id>`.
 '''
+
+[[note]]
+version = "0.3.0-nightly.10"
+title = "La liste des boards ne dit plus un board entier (ADR 0126)"
+text = '''
+`debussy board list --json`, comme la route `GET /boards`, ne dit plus d'un board que ce qu'une liste en montre : `id`, `name`, `icon`, `color`, `is_self`, `group`, `group_rank`, `paused`, `hidden`, `model`, `post`, `start`, `states` (`id`, `label`, `end`), `columns` (`states`), `types` (`id`, `label`), `updated_at`, `problem`, et `steward`, qui est vrai ou faux et non plus son poste. Le reste n'y est plus, sans refus : `description`, `repositories`, `capacity`, `lots`, `issues`, `pulls`, `routines`, `tests`, `presets`, et ce que chaque type porte.
+
+Geste : dans les consignes, les skills et les scripts de l'instance, cherche `board list --json`. Là où on y lit un champ qui n'y est plus, lis le board entier : `debussy board show --id <id> --json`, sous la clé `board`. Vérifie en rejouant la commande.
+'''
+
+[[note]]
+version = "0.3.0-nightly.10"
+title = "Dans une extension, `<UButton>` et `<NuxtLink>` sont ceux de la console (ADR 0126)"
+text = '''
+La console dessine elle-même ses boutons et ses liens, et ces deux noms désignent les siens dans toutes ses couches, celles des extensions comprises. Ils ne prennent que ce qu'elle en demande. Un `<UButton>` dessine son `label` ou ce qu'on lui met dedans, et connaît `icon`, `trailing`, `trailing-icon`, `loading`, `disabled`, `color`, `variant`, `size`, `block`, `square`, `type`, `to`, `href`, `target`, `rel` et `class` : `leading-icon`, `avatar`, `ui`, `loading-auto` et les autres slots ne sont plus dessinés, sans refus. Un `<NuxtLink>` ne connaît plus `active-class`, et son slot ne reçoit plus rien : `v-slot="{ isActive }"` casse la page.
+
+Geste, pour une instance qui a ses propres extensions : dans leur dossier `console/`, cherche `<UButton` et `<NuxtLink`. Remplace `leading-icon` par `icon` ; pour un autre de ces réglages, prends le bouton de Nuxt UI : `import UButton from "@nuxt/ui/components/Button.vue"`. Pour `active-class` ou `isActive`, prends `<RouterLink>`. Vérifie en ouvrant la page de l'extension.
+'''

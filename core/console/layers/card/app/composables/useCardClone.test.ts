@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, nuxt, mountComposable, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, nuxt, mountComposable, shallowRef, tick, startEach } from "../../../../test/composable.ts";
 import { useCardClone, useCardCloneAlert } from "./useCardClone.ts";
 
 startEach(import.meta.url);
@@ -12,11 +12,11 @@ const hide = (hidden: boolean) => {
   document.dispatchEvent(new Event("visibilitychange"));
 };
 
-test("it reads the board's default clone, then the repository asked, under a key of its own", async () => {
+test("the board's default clone is read, then the repository asked, under a key of its own", async () => {
   gateway.on("GET /api/cards/board/flux/clone", tree("read"));
   const repository = ref("");
   const { result, unmount } = await mountComposable(() => useCardClone(ref("flux"), repository));
-  await result.ready;
+  assert.notEqual(nuxt.options.get("card-clone:flux:")?.server, false, "the server draws the tab with it, when git says it in a moment");
   assert.equal(result.tree.value?.repository, "app");
   assert.equal(gateway.to("GET /api/cards/board/flux/clone")[0]?.query?.repository, undefined, "the default repository is no query");
   gateway.on("GET /api/cards/board/flux/clone", tree("read", { repository: "api", path: "/w/api" }));
@@ -29,8 +29,7 @@ test("it reads the board's default clone, then the repository asked, under a key
 
 test("it reads again every minute, and not at all while the tab is hidden", async () => {
   gateway.on("GET /api/cards/board/flux/clone", tree("read"));
-  const { result, unmount } = await mountComposable(() => useCardClone(ref("flux"), ref("")));
-  await result.ready;
+  const { unmount } = await mountComposable(() => useCardClone(ref("flux"), ref("")));
   const first = gateway.to("GET /api/cards/board/flux/clone").length;
   await tick(30_000);
   assert.equal(gateway.to("GET /api/cards/board/flux/clone").length, first, "not before a minute");
@@ -43,10 +42,32 @@ test("it reads again every minute, and not at all while the tab is hidden", asyn
   await unmount();
 });
 
+test("drawn by the server, a reading counts from when the page is there, by the reader's clock, and stays while git is mute", async () => {
+  nuxt.hydrating = true;
+  nuxt.data.set("card-clone:flux:", { data: shallowRef(tree("read", { at_work: 2 })), error: shallowRef(undefined) });
+  nuxt.states.set("card-clone-read:flux", ref(Date.now() + 3_600_000));   // the server's clock, an hour ahead
+  gateway.on("GET /api/cards/board/flux/clone", tree("mute"));
+  const { result, unmount } = await mountComposable(() => ({ clone: useCardClone(ref("flux"), ref("")), alert: useCardCloneAlert(ref("flux")) }));
+  assert.equal(gateway.calls.length, 0, "neither the tab nor its dot asks git again");
+  assert.equal(nuxt.states.get("card-clone-read:flux")!.value, Date.now());
+  await result.clone.refresh();
+  assert.deepEqual([result.clone.tree.value?.at_work, result.clone.stale.value], [2, true]);
+  await unmount();
+});
+
+test("drawn by the server, the reading of another repository than the default stays too while git is mute", async () => {
+  nuxt.hydrating = true;
+  nuxt.data.set("card-clone:flux:api", { data: shallowRef(tree("read", { repository: "api", at_work: 2 })), error: shallowRef(undefined) });
+  gateway.on("GET /api/cards/board/flux/clone", tree("mute", { repository: "api" }));
+  const { result, unmount } = await mountComposable(() => useCardClone(ref("flux"), ref("api")));
+  await result.refresh();
+  assert.deepEqual([result.tree.value?.at_work, result.stale.value], [2, true]);
+  await unmount();
+});
+
 test("when git goes mute the last reading stays, marked stale; when it answers again the new one is shown", async () => {
   gateway.on("GET /api/cards/board/flux/clone", tree("read", { at_work: 2 }));
   const { result, unmount } = await mountComposable(() => useCardClone(ref("flux"), ref("")));
-  await result.ready;
   assert.equal(result.stale.value, false);
   gateway.on("GET /api/cards/board/flux/clone", tree("mute"));
   await result.refresh();
@@ -62,7 +83,6 @@ test("when git goes mute the last reading stays, marked stale; when it answers a
 test("a mute first reading has nothing to keep and is not marked stale", async () => {
   gateway.on("GET /api/cards/board/flux/clone", tree("mute"));
   const { result, unmount } = await mountComposable(() => useCardClone(ref("flux"), ref("")));
-  await result.ready;
   assert.deepEqual([result.state.value, result.stale.value], ["mute", false]);
   await unmount();
 });
@@ -81,6 +101,16 @@ test("476:C4 the alert is said only when the clone asks for a look", async () =>
   await warned.unmount();
 });
 
+test("the server draws the board's tabs before the region that reads the clone: the page hydrates on tabs without the dot, though that reading says it", async () => {
+  nuxt.hydrating = true;
+  nuxt.states.set("card-clone-alert:flux", ref(true));
+  nuxt.states.set("card-clone-read:flux", ref(Date.now()));
+  let drawn: string | undefined;
+  const { result, unmount } = await mountComposable(() => { const alert = useCardCloneAlert("flux"); drawn = alert.value; return alert; });
+  assert.deepEqual([drawn, result.value], ["", "le clone demande un regard"]);
+  await unmount();
+});
+
 test("476:C5 the alert reads the clone once, after the mount, and never again", async () => {
   gateway.on(CLONE, tree("read"));
   const { result, unmount } = await mountComposable(() => useCardCloneAlert("flux"));
@@ -91,10 +121,19 @@ test("476:C5 the alert reads the clone once, after the mount, and never again", 
   await unmount();
 });
 
+test("the alert waits for the reading the region has begun rather than ask git the same", async () => {
+  const git = Promise.withResolvers<unknown>();
+  gateway.on(CLONE, () => git.promise);
+  const { result, unmount } = await mountComposable(() => ({ clone: useCardClone(ref("flux"), ref("")), alert: useCardCloneAlert("flux") }));
+  git.resolve(tree("read", { alert: true }));
+  await tick(0);
+  assert.deepEqual([gateway.to(CLONE).length, result.alert.value], [1, "le clone demande un regard"]);
+  await unmount();
+});
+
 test("a reading of the region on the default repository moves the dot, and spares the alert its own", async () => {
   gateway.on(CLONE, tree("read", { alert: true }));
   const both = await mountComposable(() => ({ clone: useCardClone(ref("flux"), ref("")), alert: useCardCloneAlert("flux") }));
-  await both.result.clone.ready;
   assert.equal(both.result.alert.value, "le clone demande un regard");
   gateway.on(CLONE, tree("read", { alert: false }));
   await both.result.clone.refresh();

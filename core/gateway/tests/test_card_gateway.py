@@ -796,8 +796,8 @@ def test_counts_answer_while_the_ledger_is_held(file_world, gateway):
         assert counts.status_code == 200 and float(timing["lock-wait"]) < 50
         threading.Timer(0.3, release.set).start()
         began = time.perf_counter()  # the witness: a take of the real lock waits for the release
-        file_world.ledger.mark()
-        assert time.perf_counter() - began > 0.1
+        with file_world.ledger.lock:
+            assert time.perf_counter() - began > 0.1
     finally:
         release.set()
         t.join()

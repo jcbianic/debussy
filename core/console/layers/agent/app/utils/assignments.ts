@@ -27,7 +27,7 @@ export const agentPath = (id: string) => `${organisationPath()}/${encodeURICompo
 
 export type AgentTab = "assignments" | "delegations" | "versions" | "skills" | "connectors" | "documents" | "costs" | "instructions";
 const TABS: readonly AgentTab[] = ["assignments", "delegations", "versions", "skills", "connectors", "documents", "costs", "instructions"];
-type AgentQuery = Record<string, string | (string | null)[] | null | undefined>;
+export type AgentQuery = Record<string, string | (string | null)[] | null | undefined>;
 const first = (v: AgentQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
 
 export const agentTab = (query: AgentQuery): AgentTab => TABS.find((t) => t === first(query.view)) ?? "assignments";

@@ -62,7 +62,7 @@ watch(() => props.focus?.seq, async () => {
   for (const on of root.value.querySelectorAll("[data-flash]")) { on.removeAttribute("data-flash"); void (on as HTMLElement).offsetWidth; on.setAttribute("data-flash", ""); }
   const el = f.row === null ? root.value : root.value.querySelector(`[data-row="${f.row}"]`);
   if (!el || (f.row === null && el.getBoundingClientRect().top >= line())) return;
-  el.scrollIntoView({ block: "start", behavior: f.row !== null && !f.flash && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+  el.scrollIntoView({ block: "start" });
 }, { flush: "post" });
 function toggleFile() { filing.value = !filing.value; }
 function addFile(text: string, files: File[]) {

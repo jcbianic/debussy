@@ -1,11 +1,13 @@
 """A card's timeline: its journal told as time. The rule (`card.timeline`) on lines, runs and waits written out, to the second; then
 `Cards.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its handler played."""
 
+import random
+
 import pytest
 
 from conftest import seen_of
 from debussy.card import Change, Decide, Job, NewCard
-from debussy.card.timeline import Run, Split, ended_at, timeline
+from debussy.card.timeline import Run, Split, ended_at, stay, timeline
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import instant
@@ -500,6 +502,32 @@ def _ends(*states):
 
 
 OUTCOME = {"done": "success", "published": "success", "dropped": "failure"}.get
+
+
+def clock(minute: int) -> str:
+    return f"{9 + minute // 60:02d}:{minute % 60:02d}"
+
+
+def test_a_stay_read_once_is_at_any_instant_the_net_time_of_the_phase_left_open():
+    """The stay is read from the journal once, then told at each read (`stay`, `Stay.net`): at every instant after the last line it says
+    what a timeline drawn then says of its open phase, whatever waits and pauses came before, or run on."""
+    rnd = random.Random(7)
+    seen = set()
+    for _ in range(300):
+        lines, minute = [line(1, "09:00", "created", "Un tableau")], 0
+        awaited: list[tuple[str, ...]] = [()]
+        for n in range(2, rnd.randint(3, 12)):
+            minute += rnd.choice((0, 3, 25))
+            kind = rnd.choice(("state", "paused", "resumed", "artifact", "decision", "progress"))
+            lines.append(line(n, clock(minute), kind, "build", type="framing", decision="framing"))
+            awaited.append(rnd.choice(((), ("Verdict de cadrage",))))
+        once = stay(lines, awaited)
+        for later in (0, 1, 40, 300):
+            now = at(clock(minute + later))
+            [phase] = [p for p in timeline(lines, (), awaited, end=now, live=True).phases if p.open]
+            assert once.net(now) == phase.split.net, (lines, awaited, now)
+            seen.add((phase.split.wait > 0, phase.split.net > 0))
+    assert seen == {(False, False), (False, True), (True, False), (True, True)}
 
 
 def test_ended_at_is_empty_for_a_card_that_is_not_at_an_end():

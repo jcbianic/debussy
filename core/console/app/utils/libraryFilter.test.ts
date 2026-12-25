@@ -44,9 +44,10 @@ test("the address is written with the source, the rest of it kept, and without i
   assert.deepEqual(libraryFilterQuery({ source: "old" }, { source: "new", q: "" }), { source: "new" });
 });
 
-test("a source of the selector counts what the shelves hold from it, the views apart and those not read left out", () => {
-  const tallies = { Skills: { a: 3, b: 1 }, Boards: { a: 1 }, Sources: { a: 1, b: 1 }, Skins: null };
+test("a source of the selector counts what the shelves hold from it, the views apart left out, and says no count until every shelf is read", () => {
+  const tallies = { Skills: { a: 3, b: 1 }, Boards: { a: 1 }, Sources: { a: 1, b: 1 } };
   assert.deepEqual(librarySourceOptions(tallies, ["Sources"], ["a", "b", "c"]), [{ source: "a", n: 4 }, { source: "b", n: 1 }, { source: "c", n: 0 }]);
+  assert.deepEqual(librarySourceOptions({ ...tallies, Skins: null }, ["Sources"], ["a", "c"]), [{ source: "a", n: null }, { source: "c", n: null }]);
 });
 
 test("an item is from the source chosen, or from any when none is", () => {
@@ -105,7 +106,8 @@ test("the views elsewhere are the other tabs that hold something, with their fig
   assert.deepEqual(libraryElsewhere({}, tabs, "/library/skills"), []);
 });
 
-test("what answers is the sum of the tabs, those not read yet counting for nothing", () => {
+test("what answers is the sum of the tabs, not said while nothing read does and one is not read yet", () => {
   assert.equal(libraryFound({ Skills: 2, Boards: null, Personas: 1 }), 3);
-  assert.equal(libraryFound({}), 0);
+  assert.equal(libraryFound({ Skills: 0, Boards: null }), null);
+  assert.equal(libraryFound({ Skills: 0, Boards: 0 }), 0);
 });

@@ -1,7 +1,6 @@
 export function usePlanFeature(key: MaybeRefOrGetter<string>) {
   const api = usePlanApi();
-  const cut = () => ({ columns: "horizon", rows: "none", scope: toValue(key), boards: [] });
-  const { ready: planReady, data, error, refresh } = usePolledRead(() => `plan:${toValue(key)}`, () => api.read(cut()));
+  const { ready: planReady, data, error, refresh } = usePolledRead(...readOf(() => planReads(api).feature(toValue(key))));
   const boards = usePlanBoards();
   const ready = Promise.all([planReady, boards.ready]).then(() => undefined);
 

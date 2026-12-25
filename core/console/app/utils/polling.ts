@@ -8,7 +8,8 @@
 // period only while that stream is closed. A read whose tick gives its promise is never read again on top of itself, and rests in proportion
 // to what it took (`breath`): a machine under load is asked less, not more. Tested by `pnpm test`.
 
-export interface Clock { start: (tick: () => unknown, ms: number) => unknown; stop: (handle: unknown) => void }
+/** `age`: how long ago what `tick` reads was read, when the clock starts (`changing`); for ever, when the ledger moved since. */
+export interface Clock { start: (tick: () => unknown, ms: number, age?: number) => unknown; stop: (handle: unknown) => void }
 
 export type TimerKey = string | symbol;
 
@@ -25,12 +26,12 @@ export const intervals: Clock = {
 
 export function whileShown(clock: Clock, page: () => Page = () => document): Clock {
   return {
-    start(tick, ms) {
+    start(tick, ms, age) {
       const doc = page();
       let missed = false;
       const shown = () => { if (missed && !doc.hidden) { missed = false; tick(); } };
       doc.addEventListener("visibilitychange", shown);
-      return { inner: clock.start(() => { if (doc.hidden) { missed = true; return; } return tick(); }, ms), doc, shown };
+      return { inner: clock.start(() => { if (doc.hidden) { missed = true; return; } return tick(); }, ms, age), doc, shown };
     },
     stop(handle) {
       const h = handle as { inner: unknown; doc: Page; shown: () => void };
@@ -48,6 +49,9 @@ export const LEDGER_QUIET_MS = 30_000;
  *  reads what it is about every period of its own, and its surroundings at this one. On a ledger at rest a move is read at once all the same. */
 export const SHELL_MS = 10_000;
 
+/** Longest what an act of the tab wakes waits for that act to end (`acting`): one that goes on after its write (a server started, a restart) keeps no read of the console back. */
+const HELD_MS = 1_000;
+
 /** How long a read rests once it answered, in times what it took. */
 const RESTS = 4;
 
@@ -55,8 +59,8 @@ const RESTS = 4;
  *  again on its period while the last one goes cancels it, so that a gateway slower than the period never has its answer drawn, and works
  *  for nothing. A read that goes for `LEDGER_QUIET_MS` is given up: the next one is asked. One whose rest ends within `ms`, the timer's
  *  period, takes none: the period is its rest, and a turn let go would show what moved a whole period late. */
-function breath(now: () => number, ms: number) {
-  let last = now(), rest = 0, turn = 0;
+function breath(now: () => number, ms: number, age = 0) {
+  let last = now() - age, rest = 0, turn = 0;
   return {
     since: () => now() - last,
     rests: () => now() - last < rest,
@@ -91,15 +95,28 @@ export function breathing(clock: Clock, now: () => number = () => Date.now()): C
  *  mark wakes too: a read made before the stream opened (the page's own, at load) may have missed a move that came before the first mark,
  *  and nothing would say so until the quiet read of 30 s; but not when it is the mark the page's reads were made at (`seed`: the server's
  *  render, whose reads all said that one), as nothing moved since. A mark heard after the stream was lost and found again wakes when it
- *  differs (a restart of the gateway, or a move while it was lost). What moved is never said: whoever hears reads again what it shows. */
+ *  differs (a restart of the gateway, or a move while it was lost). What moved is never said: whoever hears reads again what it shows.
+ *  The gateway takes the reads one by one (ADR 0095): while an act of the tab goes (`acting`), what it reads itself is what its author looks for, and a wake waits for its end, `HELD_MS` at
+ *  most; then those who read most often, the page's, come before the shell's. */
 export function ledgerFeed() {
   let live = false;
   let mark = "";
   let acts = 0;
-  const heard = new Set<(move: boolean) => void>();
-  const wake = (move: boolean) => { for (const hear of [...heard]) hear(move); };
+  let going = 0;   // the acts under way
+  let owed: boolean | undefined;   // the wake that waits for their end
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const heard = new Map<(move: boolean) => void, number>();
+  const tell = (move: boolean) => { for (const [hear] of [...heard].sort((a, b) => a[1] - b[1])) hear(move); };
+  const pay = () => { const move = owed; clearTimeout(late); owed = undefined; if (move !== undefined) tell(move); };
+  const wake = (move: boolean) => {
+    if (!going) return tell(move);
+    if (owed === undefined) late = setTimeout(pay, HELD_MS);
+    owed ||= move;
+  };
   return {
     get live() { return live; },
+    /** The last mark said: a read asked at it says what the ledger said until another is. */
+    get mark() { return mark; },
     /** How many acts this tab made (`acted`). */
     get acts() { return acts; },
     said(now: string) {
@@ -108,14 +125,35 @@ export function ledgerFeed() {
       mark = now;
       if (moved) wake(true);
     },
-    /** This tab wrote: what it moved is read at once, whatever the period of who hears (`changing`), before or after the stream says it. */
-    acted() { acts += 1; wake(false); },
+    /** This tab wrote, and left the ledger `at` that mark ("" when the gateway could not say it): what it moved is read at once, whatever
+     *  the period of who hears (`changing`), before or after the stream says it. A write that no act asked (`acting`) and that moved nothing
+     *  is none (the quota the shell looks at, at each load): nothing read before it is older for it. */
+    acted(at = "") {
+      if (!going && at && at === mark) return;
+      acts += 1;
+      const moved = !!at && at !== mark;
+      if (moved) mark = at;
+      wake(moved);
+    },
+    /** An act of the tab begins (`useAct`); the returned function ends it. */
+    acting(): () => void {
+      let given = false;
+      going += 1;
+      return () => {
+        if (given) return;
+        given = true;
+        going -= 1;
+        if (going || owed === undefined) return;
+        clearTimeout(late);
+        late = setTimeout(pay, 0);   // what its author reads right behind it, first
+      };
+    },
     lost() { live = false; },
     /** The mark the page's data was read at, before the stream said any. */
     seed(at: string) { if (!mark) mark = at; },
-    /** Hears every move (`true`) and every act of the tab (`false`) until the returned function is called. */
-    hear(f: (move: boolean) => void): () => void {
-      heard.add(f);
+    /** Hears every move (`true`) and every act of the tab (`false`), read again every `ms` at most, until the returned function is called. */
+    hear(f: (move: boolean) => void, ms = 0): () => void {
+      heard.set(f, ms);
       return () => { heard.delete(f); };
     },
   };
@@ -125,6 +163,8 @@ export type LedgerFeed = ReturnType<typeof ledgerFeed>;
 
 /** The `useState` key of the mark the server's render was read at (`renderMark`), which the browser's feed starts from (`seed`). */
 export const RENDER_MARK = "ledger-mark";
+/** The `useState` key of what the server's render drew on an answer of a moment ago (`readPast`), which the page reads again as soon as it is there. */
+export const RENDER_PAST = "ledger-past";
 
 /** The mark a server's render was read at, as its reads say it one by one (each answer's `X-Debussy-Mark`, the gateway's mark when the
  *  read came in; `""` for a read that said none): the one they all said, or none (`""`) once two differ (the ledger moved during the
@@ -175,8 +215,8 @@ export function streaming(feed: LedgerFeed, make: () => Stream, allowed: () => b
  *  comes with an act of this tab waits for no period: who acted sees what it did everywhere at once, the slow counts of the shell included. */
 export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () => Date.now(), held: () => boolean = () => false): Clock {
   return {
-    start(tick, ms) {
-      const pace = breath(now, ms);
+    start(tick, ms, age) {
+      const pace = breath(now, ms, age);
       let moved = false;
       let acts = feed.acts;   // the tab's acts this read has followed
       const read = () => { moved = false; pace.run(tick); };
@@ -186,7 +226,7 @@ export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () 
         if (!moved || held() || pace.rests() || (!mine && pace.since() < ms)) return;
         acts = feed.acts;
         read();
-      });
+      }, ms);
       const inner = clock.start(() => { if (!held() && !pace.rests() && (!feed.live || moved || pace.since() >= Math.max(ms, LEDGER_QUIET_MS))) read(); }, ms);
       return { inner, leave };
     },
@@ -266,7 +306,7 @@ export function changed(before: string | null | undefined, now: string | null | 
 export function sharedTimers(clock: Clock = whileShown(intervals)) {
   type Held = { ticks: { tick: () => unknown; ms: number }[]; ms: number; handle: unknown };
   const held = new Map<TimerKey, Held>();
-  const run = (t: Held) => clock.start(() => t.ticks.at(-1)?.tick(), t.ms);
+  const run = (t: Held, age?: number) => clock.start(() => t.ticks.at(-1)?.tick(), t.ms, age);
   function pace(t: Held): boolean {
     const ms = Math.min(...t.ticks.map((x) => x.ms));
     if (ms === t.ms) return false;
@@ -275,11 +315,11 @@ export function sharedTimers(clock: Clock = whileShown(intervals)) {
     t.handle = run(t);
     return true;
   }
-  function take(key: TimerKey, tick: () => unknown, ms: number) {
+  function take(key: TimerKey, tick: () => unknown, ms: number, age?: number) {
     const t = held.get(key);
     if (t) { t.ticks.push({ tick, ms }); pace(t); return; }
     const made: Held = { ticks: [{ tick, ms }], ms, handle: undefined };
-    made.handle = run(made);
+    made.handle = run(made, age);
     held.set(key, made);
   }
   function give(key: TimerKey, tick?: () => unknown) {
@@ -296,10 +336,10 @@ export function sharedTimers(clock: Clock = whileShown(intervals)) {
     follow(tick: () => unknown, ms: number) {
       let current: TimerKey | undefined;
       return {
-        to(key: TimerKey) {
+        to(key: TimerKey, age?: number) {
           if (key === current) return;
           if (current !== undefined) give(current, tick);
-          take(key, tick, ms);
+          take(key, tick, ms, age);
           current = key;
         },
         release() {

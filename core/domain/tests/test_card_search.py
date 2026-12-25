@@ -1,5 +1,9 @@
 """The search of cards ignores case and accents (card 99): `fold` and the filter of `list` and `on_board`, through the interface."""
 
+import time
+
+import pytest
+
 from debussy.card import Change, NewCard
 from debussy.card.model import fold
 from debussy.card.store import CardStore
@@ -135,8 +139,6 @@ def test_an_empty_text_gives_the_latest_living_cards(world):
 
 
 def test_a_limit_out_of_bounds_is_refused(world):
-    import pytest
-
     from debussy.kernel.errors import DomainError
 
     for bad in (0, 51):
@@ -154,3 +156,54 @@ def test_search_reads_no_activity(world, monkeypatch):
 
     monkeypatch.setattr(world.cards.reads, "on_board", trap)
     assert titles(world.cards.search("evolution")) == ["Évolution"]
+
+
+@pytest.mark.parametrize(
+    "typed",
+    ["tablau", "tabbleau", "tabloau", "talbeau", "atbleau", "tableua", "tableauu", "TABLÉUA", "tablx"],
+    ids=["missing", "added", "changed", "swapped", "swapped first", "swapped last", "added last", "accented", "a start"],
+)
+def test_one_typo_is_forgiven_to_a_word_of_4_to_7_letters_in_a_title_or_a_brief(world, typed):
+    world.add_board("self", "draft")
+    card(world, "Le tableau des sessions")
+    card(world, "Sans rapport")
+    card(world, "Le brief le dit", brief="Ce que l'on lit d'un Tableau, d'un coup d'œil")
+    assert titles(world.cards.search(typed)) == ["Le brief le dit", "Le tableau des sessions"]
+
+
+def test_two_typos_are_forgiven_past_7_letters_and_none_under_4(world):
+    world.add_board("self", "draft")
+    card(world, "Évolution du plan")
+    card(world, "Le dix")
+    assert titles(world.cards.search("evlutoin")) == ["Évolution du plan"]  # a letter missing, two swapped
+    assert titles(world.cards.search("evlutoim")) == []  # and one changed: three
+    assert titles(world.cards.search("evlutn")) == []  # two, for 6 letters
+    assert titles(world.cards.search("dux")) == []
+
+
+def test_the_cards_a_typo_away_come_after_the_exact_ones_the_archived_last_up_to_the_limit(world):
+    world.add_board("self", "draft")
+    gone = card(world, "Révolution rangée")
+    card(world, "Une évolution")
+    card(world, "Révolution un")
+    card(world, "Révolution deux")
+    world.cards.set(str(gone.id), Change.archived())
+    assert titles(world.cards.search("evolution")) == ["Révolution deux", "Révolution un", "Une évolution", "Révolution rangée"]
+    assert titles(world.cards.search("evolutiom")) == ["Révolution deux", "Révolution un", "Une évolution", "Révolution rangée"]
+    assert titles(world.cards.search("revolutiom", limit=2)) == ["Révolution deux", "Révolution un"]
+    assert titles(world.cards.search("une evolution", limit=2)) == ["Une évolution"]
+
+
+@pytest.mark.slow  # it times what it asserts
+def test_a_word_no_card_has_is_answered_in_a_blink(world):
+    """A search is asked at every pause of the typing, and weighs the words of every brief: 300 cards, 36 000 words, 21 500 of them apart.
+    It takes 0.03 s of CPU, and took 1.1 s when each word had its distance."""
+    world.add_board("self", "draft")
+    for n in range(300):
+        words = " ".join(f"{'aeiou'[i % 5]}{'bcdfglmnprstv'[(i * 7 + n) % 13]}{(i * n) % 97:02}{'aeiou'[n % 5]}tion" for i in range(120))
+        card(world, f"Carte {n}", brief=words)
+    started = time.process_time()
+    assert titles(world.cards.search("facturation")) == []
+    took = time.process_time() - started
+    print(f"a word that no card of 300 has: {took:.2f} s")
+    assert took < 0.5

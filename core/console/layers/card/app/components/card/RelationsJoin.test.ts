@@ -37,10 +37,14 @@ test("what is written goes to the session's messages", async () => {
 });
 
 test("an archived session says that a message wakes it; a run under way changes the composer's help", async () => {
-  assert.ok((await open({}, { archived: true })).find("[data-test=join-archived]"));
-  const idle = (await open()).find("textarea")!.getAttribute("placeholder");
-  const live = (await open({}, { status: "running" })).find("textarea")!.getAttribute("placeholder");
-  assert.notEqual(idle, live);
+  const said = async (session: object) => {
+    const { find, unmount } = await open({}, session);
+    const drawn = { archived: !!find("[data-test=join-archived]"), help: find("textarea")?.getAttribute("placeholder") };
+    unmount();
+    return drawn;
+  };
+  assert.ok((await said({ archived: true })).archived);
+  assert.notEqual((await said({})).help, (await said({ status: "running" })).help);
 });
 
 test("× asks to close", async () => {

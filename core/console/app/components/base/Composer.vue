@@ -114,7 +114,7 @@ const describedby = computed(() => [attrs["aria-describedby"], fine.value ? hint
 const root = ref<HTMLElement | null>(null);
 const focus = () => { const el = root.value?.querySelector("textarea"); if (!el) return; el.focus(); el.setSelectionRange(el.value.length, el.value.length); };
 defineExpose({ focus });
-const fine = ref(false);   // a precise pointer (a mouse, a physical keyboard): read once mounted, never on the server
+const fine = ref(true);   // a precise pointer (a mouse, a physical keyboard): so the server draws it, and the sheet hides the hint where there is none, until the page lives and says so
 onMounted(() => { fine.value = window.matchMedia?.("(pointer: fine)").matches ?? true; });
 const onKeydown = (e: KeyboardEvent) => {
   if (items.value.length && !e.isComposing) {

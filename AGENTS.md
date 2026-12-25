@@ -182,18 +182,45 @@ says why for each entry, and only shrinks.
   `test_a_polled_read_outside_the_ledger_says_so_and_only_it_does`,
   `test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_nothing`,
   `test_a_brick_above_session_never_reads_the_consoles_page_of_sessions`, and the lock guard of `core/conftest.py`.
+- **An answer is given again only while all it says stands** (ADR 0126). The gateway keeps the answer of every polled read (`KEPT`,
+  `gateway/…/kept.py`) at the ledger's mark, but of those that read outside it (`TOUCHING`) or say what no mark does (`ANEW`). So a kept
+  route looks at nothing the mark does not, and takes its path, its query and its caller, never the request.
+  A page the server draws is given the last answer though the mark moved, and of what no mark tells (`AGO`: the machine, the update) that of
+  a moment ago, and reads it again once it lives: never one of before a
+  Director's act, nor of a route its page reads `fresh` (`FRESH`). So what a page fixes for the visit (what it pins, what it marks read)
+  is read `fresh`, or waits for what the visit asked (`readAnswered`): the review.
+  `test_the_answers_given_again_are_the_polled_reads_whose_all_the_mark_says`, `test_what_a_kept_answer_looks_at_the_mark_looks_at_too`,
+  `test_a_kept_answer_says_nothing_of_its_request_but_its_path_its_query_and_the_caller_its_route_takes`,
+  `test_a_page_is_drawn_on_no_former_answer_of_what_it_reads_fresh`, `test_kept_gateway.py`.
 - **The browser hydrates onto what the server drew.** The console reads through `useRead` (`usePolledRead` builds on it), never
   `useAsyncData` or `useFetch`: on the server, a key read once in a request is not read again in it, so the layout's header and a page
   that read the same key draw one answer, and the payload says it. `debussy/one-read`, `useRead.test.ts`.
+- **What the server drew is the page alive** (ADR 0126). Nothing comes, goes, moves or says another thing once a page lives: what the
+  window's size or its pointer decides is the sheet's, never a measure the script takes; a `<select>` says its choice by `v-model`, since
+  Vue draws no `:value` of one on the server; what the browser alone can read has its place kept, but the issues of the plan's triage, which
+  come when GitHub says them. `debussy/select-model`, the e2e « a page alive is what the server drew » (`console/e2e/ssr-reads.e2e.test.mjs`).
+- **A page declares what it reads first.** The reads its first screen is drawn from are in its meta (`reads`), each written once, key and
+  fetch, in its layer's `<name>Reads.ts`, where the composable that holds it takes it too: the server asks them, behind the layout's, as
+  soon as it knows the page (`plugins/first.server.ts`), the browser as soon as the reader rests on a link to it, and one that still holds
+  when he arrives is not asked again by a reader that polls. So a key says all that its fetch asks, a key declared is held by a composable
+  of the page, and its route costs what a polled one may, or the read says `outside: true` and is asked only of a reader who goes there.
+  What stands around every page (the header, the sidebar) holds it for a moment only: the page whose matter it is declares it. And what came
+  too late is said to be read (« … »), never to be absent nor refused.
+  `useRead.test.ts`, the e2e « what a page declares it reads » and « what comes too late for a page » (`console/e2e/ssr-reads.e2e.test.mjs`),
+  `core/tests/test_polled.py`.
 - **One voice for a toast.** A toast goes through `useNotify` (`said`, `held`, `failed`, `copy`), which alone calls `useToast` and
   decides how long it stays and how it looks. `debussy/one-toast`, `useNotify.test.ts`.
 - **The console rests when nothing changes.** A state that lasts is drawn still and an animation plays a bounded number of times (the
   curtain's scene alone loops); a hidden tab reads and ticks nothing, and a read that answers the same draws nothing again (`whileShown`,
   `keepSame` in `app/utils/polling.ts`). The long lists (`BaseColumns` and its tiles, `BaseJournal`, `BaseJournalToday`, `BaseJournalRhythm`),
-  the layout's header and the presenters the board, instance and card pages draw themselves (not their regions) read the page's clock
+  the layout's header and the presenters the Home, board, instance and card pages draw themselves (not their regions) read the page's clock
   through its getter (`clock`, the page's `() => now.value`) in computeds, so a tick of `useNow` that changes no word draws them not
   again; a presenter drawn only while open (a popover, a panel) may take `now`. Stylelint, `usePolledRead.test.ts`, `useNow.test.ts` (the templates of the layout and of those
-  three pages read no `now`), the rests of `Columns.test.ts`, `Journal.test.ts` and `CardTile.test.ts`.
+  four pages read no `now`), the rests of `Columns.test.ts`, `Journal.test.ts`, `CardTile.test.ts` and `useHome.test.ts` (its threads).
+- **A gesture is settled within .2 s** (ADR 0126). What it opens, folds or moves is in its place by then: no transition lasts longer, nor the
+  move of a page (`--sk-move`), nor an animation that brings a thing or takes it away; a longer one plays only on what is whole meanwhile (a
+  flash, a beat). A scroll it asks for lands at once: a smooth one takes .3 to 1.5 s, by how far it goes. Stylelint for the transitions and the
+  sheets' scrolls, `debussy/scroll-at-once` for the scripts'; the animations, the review.
 - **Exit codes** of the CLI: 0 done; 1 not found (or what it needs is missing: the instance, the checkout), and `debussy start|stop`
   failing; 2 invalid, fixing the request fixes it; 3 refused by the current state or the caller's rights. A brick raises a `DomainError`
   of that kind (`kernel/errors.py`), which `EXIT` (`cli/…/common.py`) and `STATUS` (`gateway/…/app.py`) alone translate.
@@ -291,8 +318,8 @@ e2e. From a checkout it runs on a temporary runtime of its own and measures noth
 - `pnpm e2e` needs `uv sync`, `pnpm install` and Playwright's Chromium and WebKit (`pnpm exec playwright install chromium webkit`), and runs `debussy start` of the checkout `DEBUSSY_HOME` names: in a session of an
   instance, set it to the worktree under test. It runs several files at once, an instance each (`scripts/e2e.mjs`, `E2E_PROCESSES`), and `sessions.e2e.test.mjs` in parts: a test there builds on its own part alone.
   Neither its browsers (`launched`) nor its gateways (`cleanEnv`, both in `e2e/env.mjs`) ask anything outside the machine: a service that fails now and then would fail a test with it. And a test never counts
-  on the machine's pace: a load returns once the console listens (`launched`), a run is held until the test has seen what it looks for (`[tenu:<path>]`, `e2e/fake-claude.py`), and a wait on a page gives no limit
-  of its own but those that prove something (`LIMITS`, `e2e/env.unit.test.mjs`).
+  on the machine's pace: a load returns once the console listens (`launched`), a run is held until the test has seen what it looks for (`[tenu:<path>]`, `e2e/fake-claude.py`), a long list, whose rows come by
+  slices (`fromTop`), is whole once the key End is pressed, and a wait on a page gives no limit of its own but those that prove something (`LIMITS`, `e2e/env.unit.test.mjs`).
 - `pnpm test` needs Node 22.15 or later: `core/console/test/vue-hooks.mjs` loads the components through `module.registerHooks`. On a fresh clone, run `pnpm gen:gateway` first: `lint/icons.test.mjs` reads what it writes.
 - To run Debussy by hand, start a dev instance outside the checkout: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project
   ../debussy/core debussy instance init --dev`, then `uv sync && uv run debussy start`, and `uv run debussy stop` from the same folder.

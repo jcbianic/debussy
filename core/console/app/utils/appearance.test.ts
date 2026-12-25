@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
-import { CURTAINS, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
+import { latinFiles } from "../../modules/fonts/latin.mjs";
+import { READING_FONT, CURTAINS, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, fontLinks, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
-const READ_FONT = "Source Serif 4";
 const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
 
 const declared = (body: string) =>
@@ -439,6 +439,7 @@ test("the curtain's field and alert read in both modes: the alert on the night a
   assert.equal(curtainRoles("dark").alert, "#ffc96b");
 });
 
+const ORBITE = ["Space Grotesk", "Unbounded", "JetBrains Mono"];
 const pulledStyle = (word: string, values: Record<string, unknown> = {}, extra: Partial<PulledStyle> = {}): PulledStyle =>
   ({ word, name: "", state: "pulled", problem: "", base: "orbite", values, ...extra }) as PulledStyle;
 
@@ -463,8 +464,8 @@ test("a pulled style is chosen as library:<word>; one that vanished, was only of
 });
 
 test("a style of the console is dressed by its own file alone: its id on <html>, no variable", () => {
-  assert.deepEqual(styleHead("orbite", []), { style: "orbite", vars: "" });
-  assert.deepEqual(styleHead("library:disparu", [pulledStyle("sobre")]), { style: DEFAULT_STYLE, vars: "" });
+  assert.deepEqual(styleHead("orbite", []), { style: "orbite", vars: "", fonts: ORBITE });
+  assert.deepEqual(styleHead("library:disparu", [pulledStyle("sobre")]), { style: DEFAULT_STYLE, vars: "", fonts: ORBITE });
 });
 
 test("a pulled style puts its base on <html> and its values as the style's tokens: a radius of 4 is --sk-radius:4px, flat is no elevation", () => {
@@ -505,7 +506,7 @@ test("a value the console does not know, of another type or out of its bounds, i
     "font-label": 'x";}', stroke: "2px;background:url(x)", round: 100, "label-tracking": -0.1, "title-tracking": 0.2, elevation: "3px" };
   for (const [key, value] of Object.entries({ ...hostile, radius: 999 })) {
     const head = styleHead("library:sobre", [pulledStyle("sobre", { [key]: value })]);
-    assert.deepEqual(head, { style: "orbite", vars: "" }, `${key} = ${JSON.stringify(value)}`);
+    assert.deepEqual(head, { style: "orbite", vars: "", fonts: ORBITE }, `${key} = ${JSON.stringify(value)}`);
   }
   const head = styleHead("library:sobre", [pulledStyle("sobre", { ...hostile, "title-size": 20 })]);
   assert.doesNotMatch(head.vars, /url|background|x";|body|999/);
@@ -516,14 +517,32 @@ test("a value the console does not know, of another type or out of its bounds, i
 test("the families a style may name are those the console declares (nuxt.config.ts), as the domain's FONTS", () => {
   const config = readFileSync(new URL("../../nuxt.config.ts", import.meta.url), "utf8");
   const declared = [...config.matchAll(/\{ name: "([^"]+)", provider: "google"/g)].map(([, name]) => name);
-  assert.deepEqual([...FONTS], declared.filter((name) => name !== READ_FONT));
+  assert.deepEqual([...FONTS], declared.filter((name) => name !== READING_FONT));
+});
+
+test("a style says the families its page is drawn with: those its file names, a pulled one's own in their place, each once", () => {
+  const first = (stack = "") => stack.match(/^"([^"]+)"/)?.[1];
+  for (const { id, fonts } of STYLES) assert.deepEqual([...fonts], ["ui", "display", "mono"].map((k) => first(styleTokens(id)[`--sk-font-${k}`])), id);
+  const fonts = (values: Record<string, unknown>) => styleHead("library:sobre", [pulledStyle("sobre", values)]).fonts;
+  assert.deepEqual(fonts({ radius: 4 }), ORBITE);
+  assert.deepEqual(fonts({ "font-ui": "Rubik" }), ["Rubik", "Unbounded", "JetBrains Mono"]);
+  assert.deepEqual(fonts({ "font-ui": "JetBrains Mono", "font-display": "JetBrains Mono" }), ["JetBrains Mono"]);
+});
+
+test("a page's head names the file of each family it is drawn with: the one of its Latin letters, upright, and nothing for a family the build does not know", () => {
+  const face = (name: string, file: string, range: string, style = "normal") => `@font-face {\n  font-family: '${name}';\n  src: url("/_fonts/${file}.woff2") format(woff2);\n  font-display: swap;\n  unicode-range: ${range};\n  font-weight: 400;\n  font-style: ${style};\n}\n`;
+  const latin = "U+0000-00FF,U+0131,U+0152-0153", more = "U+0100-02BA,U+02BD-02C5";
+  const files = latinFiles(face("Rubik", "rubik-more", more) + face("Rubik", "rubik", latin) + face("Newsreader", "slanted", latin, "italic") + face("Newsreader", "news", latin) + face("Source Serif 4", "serif", latin));
+  assert.deepEqual(files, { Rubik: "/_fonts/rubik.woff2", Newsreader: "/_fonts/news.woff2", "Source Serif 4": "/_fonts/serif.woff2" });
+  assert.deepEqual(fontLinks(["Newsreader", "Archivo"], files), [{ rel: "preload", as: "font", type: "font/woff2", crossorigin: "", href: "/_fonts/news.woff2" }]);
+  assert.deepEqual(latinFiles(""), {}, "`nuxt prepare` makes no sheet of the fonts");
 });
 
 test("the reading face is declared by the console, and named by a global token no style may set", () => {
   const config = readFileSync(new URL("../../nuxt.config.ts", import.meta.url), "utf8");
   const read = css("theme/base.css").match(/:root\s*\{[^}]*--sk-font-read:\s*"([^"]+)"/)?.[1];
-  assert.equal(read, READ_FONT);
-  assert.match(config, new RegExp(`\\{ name: "${READ_FONT}", provider: "google", global: true, weights: \\[400, 600\\], styles: \\["normal", "italic"\\] \\}`));
+  assert.equal(read, READING_FONT);
+  assert.match(config, new RegExp(`\\{ name: "${READING_FONT}", provider: "google", global: true, weights: \\[400, 600\\], styles: \\["normal", "italic"\\] \\}`));
 });
 
 test("the grain a style may lay is a token of the theme", () => {
@@ -692,11 +711,10 @@ test("a pull request's state carries one accent: open is green, draft, merged an
 });
 
 /** The custom properties the code sets on an element for the stylesheet to read, whose names it composes, so that no file writes them
- *  out: each says who sets it. A name the code writes out (`"--sk-fill": …`, `style="--sk-x:…"`) needs no entry. Only shrinks. */
+ *  out: each says who sets it. A name the code writes out (`"--sk-fill": …`, `style="--sk-x:…"`, `setProperty("--sk-x", …)`) needs no entry. Only shrinks. */
 const SET_BY_CODE: Record<string, string> = {
   "--sk-lib-": "a pulled palette's colours, which paletteHead puts on <html> (app/utils/appearance.ts)",
   "--sk-swatch-": "a palette's swatches, which LibraryPalettes binds to its sample (layers/instance)",
-  "--sk-read-h": "the height of the Home's reading, which followHeight measures (app/utils/threadsReframe.ts)",
   "--sk-dag-": "a box's place in a card's DAG, which DagMap binds for each layout (layers/card)",
   "--sk-x": "a layer of the curtain's scene, which the domain writes into its SVG (debussy/instance/curtain.py)",
   "--sk-y": "the same", "--sk-w": "the same", "--sk-h": "the same", "--sk-period": "the same", "--sk-at": "the same",
@@ -712,7 +730,7 @@ test("every token the stylesheets read is declared, or set by the code that draw
   const theme = named(sheets.filter(([path]) => path.includes("/theme/")).map(([, text]) => text).join("\n"));
   const setByCode = (name: string) =>
     Object.keys(SET_BY_CODE).some((k) => (k.endsWith("-") ? name.startsWith(k) : name === k)) ||
-    new RegExp(`["'\`]${name}["'\`]\\s*:|[;"'\`{\\s]${name}\\s*:`).test(code);
+    new RegExp(`["'\`]${name}["'\`]\\s*:|[;"'\`{\\s]${name}\\s*:|setProperty\\("${name}",`).test(code);
   const used = new Set<string>();
   for (const [path, text] of sheets) {
     for (const [, name = "", fallback] of text.matchAll(/var\((--sk-[a-z0-9-]+)\s*(,)?/g)) {

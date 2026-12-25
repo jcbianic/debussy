@@ -153,7 +153,9 @@ test("the usage is read only on demand, then again after an act", async () => {
   assert.equal(gateway.to("GET /api/skills/sources/usage").length, 0);
   await result.pull(["tdd"]);
   assert.equal(gateway.to("GET /api/skills/sources/usage").length, 0);
-  await result.readUsage();
+  assert.equal(result.reading.value, true, "« Utilisés » is not said to have no figure before it was asked");
+  await Promise.all([result.readUsage(), result.readUsage()]);
+  assert.equal(result.reading.value, false);
   assert.equal(result.usage.value?.[0]?.used, 1);
   assert.equal(gateway.to("GET /api/skills/sources/usage").length, 1);
   await result.pull(["tdd"]);

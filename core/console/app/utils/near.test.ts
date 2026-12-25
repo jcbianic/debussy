@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { whenNear } from "./near.ts";
+import { whenNear, wholeAtOnce } from "./near.ts";
 
 test("without an observer, everything is near at once", () => {
   const before = globalThis.IntersectionObserver;
@@ -23,4 +23,11 @@ test("one observer for all: each told once, and it is let go when nothing waits"
   assert.deepEqual([near, made, gone], [["a"], 1, 0]);
   stop();
   assert.deepEqual([near, made, gone], [["a"], 1, 1]);
+});
+
+test("a column's tiles are whole from its head down to a tall screen's height, an open one in the place of several folded ones", () => {
+  const tiles = Array.from({ length: 40 }, (_, i) => i);
+  const last = (folded: (i: number) => boolean) => wholeAtOnce(tiles, folded).at(-1)! + 1;
+  assert.deepEqual([last(() => true), last(() => false), last((i) => i > 0)], [30, 6, 26]);
+  assert.deepEqual(wholeAtOnce([], () => true), []);
 });

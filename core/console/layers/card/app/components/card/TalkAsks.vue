@@ -66,7 +66,7 @@ onMounted(() => {
 });
 watch(signature, () => nextTick(watchAsks));
 onBeforeUnmount(() => observer?.disconnect());
-const scrollToFirst = () => root.value?.querySelector("[data-ask][data-state=pending]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+const scrollToFirst = () => root.value?.querySelector("[data-ask][data-state=pending]")?.scrollIntoView({ block: "center" });
 </script>
 
 <template>

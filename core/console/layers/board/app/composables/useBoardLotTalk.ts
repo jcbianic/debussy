@@ -3,7 +3,8 @@
 // The conversation itself is the Session layer's region (it reads the session, keeps the draft). A refusal of a message is thrown to the sender, which keeps the draft.
 export function useBoardLotTalk(board: MaybeRefOrGetter<string>, lot: MaybeRefOrGetter<string>) {
   const api = useBoardsApi();
-  const read = usePolledRead(() => `board-lot-talk-${toValue(board)}-${toValue(lot)}`, () => api.lotTalk(toValue(board), toValue(lot)), { watch: [() => toValue(board), () => toValue(lot)] });
+  const reads = boardReads(api);
+  const read = usePolledRead(...readOf(() => reads.lotTalk(toValue(board), toValue(lot))), { watch: [() => toValue(board), () => toValue(lot)] });
   const talk = read.data;
   const lots = useBoardLots(board);
   const there = computed(() => boardLotNamed(lots.lots.value, toValue(lot)));
@@ -44,7 +45,7 @@ export function useBoardLotTalk(board: MaybeRefOrGetter<string>, lot: MaybeRefOr
     await read.refresh();
   });
   return {
-    reopen: () => lots.reopen(toValue(lot)), busy: lots.acting.busy, unknown, loaded: computed(() => !!talk.value), steward, stewardName, state, locked,
+    ready: read.ready, reopen: () => lots.reopen(toValue(lot)), busy: lots.acting.busy, unknown, loaded: computed(() => !!talk.value), steward, stewardName, state, locked,
     conversations, tally, selected, archived, closing, close, tell,
     fresh: choice.fresh, begin: choice.begin, pick: choice.pick,
     session: computed(() => choice.session.value ?? null), closed: computed(() => !!row.value?.archived),

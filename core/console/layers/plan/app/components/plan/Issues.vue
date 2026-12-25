@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PlanIssue } from "../../utils/plan";
 
-defineProps<{ issues: PlanIssue[]; failure: string; busy: boolean }>();
+defineProps<{ issues: PlanIssue[] | undefined; failure: string; busy: boolean }>();   // undefined: not read yet
 defineEmits<{ take: [issue: PlanIssue]; reread: [] }>();
 const { t } = useI18n();
 </script>
@@ -9,7 +9,7 @@ const { t } = useI18n();
 <template>
   <section class="plan-issues" :aria-label="t('plan.issues.label')" data-test="plan-issues">
     <h3 class="plan-list__group">
-      <UIcon name="i-lucide-circle-dot" />{{ t("plan.issues.title") }}<span>{{ issues.length }}</span>
+      <UIcon name="i-lucide-circle-dot" />{{ t("plan.issues.title") }}<span v-if="issues?.length || !failure">{{ issues ? issues.length : "…" }}</span>
       <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" :label="t('plan.issues.reread')" :disabled="busy" data-test="plan-issues-reread" @click="$emit('reread')" />
     </h3>
     <BaseNotice v-if="failure" tone="warn" icon="i-lucide-unplug" data-test="plan-issues-failure">{{ t("plan.issues.failure", { why: failure }) }}</BaseNotice>

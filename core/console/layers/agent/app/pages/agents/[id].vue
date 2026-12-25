@@ -6,7 +6,11 @@ const { usd } = useFormat();
 
 const { copy } = useNotify();
 const owners = useOwners();
-definePageMeta({ crumbs: [{ label: tk("agent.agents"), to: organisationPath() }, { param: "id" }], commands: AGENT_COMMANDS });
+definePageMeta({
+  crumbs: [{ label: tk("agent.agents"), to: organisationPath() }, { param: "id" }],
+  commands: AGENT_COMMANDS,
+  reads: ({ params, query }) => agentPageReads(String(params.id), query),
+});
 const tongue = useTongue();
 const windows = computed(() => costWindows(tongue.value));
 const route = useRoute();
@@ -52,7 +56,7 @@ const ask = (text: string, path: string, files: File[]) => asking.run(async () =
 const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
 useCrumbName(id, () => data.value?.agent.shown);   // the crumb says the agent's name, never its id
 const now = useNow();
-await Promise.all([ready, missions.ready, delegations.ready, versionMissions.ready]);
+await Promise.all([ready, missions.ready, delegations.ready, versionMissions.ready, skills.ready, documents.ready, costs.ready]);
 useCommands(() => agentActs(showTab, () => { learning.open.value = true; }, showWindow, editInstructions));
 const tabs = computed(() =>
   agentTabs({

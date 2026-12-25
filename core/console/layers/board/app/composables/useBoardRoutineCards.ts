@@ -2,7 +2,7 @@ export function useBoardRoutineCards(board: MaybeRefOrGetter<string>, routine: M
   const api = useBoardsApi();
   const on = () => !!toValue(routine);
   const read = usePolledRead(() => `board-routine-cards-${toValue(board)}-${toValue(routine)}`, () => (on() ? api.routineCards(toValue(board), toValue(routine)) : Promise.resolve(null)), { when: on, watch: [() => toValue(routine)] });
-  const cards = computed(() => (on() ? read.data.value?.cards ?? [] : []));
+  const cards = computed(() => (on() ? read.data.value?.cards ?? null : []));   // null: not read yet
   const total = computed(() => (on() ? read.data.value?.total ?? 0 : 0));
   const activity = computed(() => (on() ? read.data.value?.activity ?? {} : {}));
   const failure = computed(() => (read.error.value ? String(read.error.value) : ""));

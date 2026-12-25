@@ -1,8 +1,11 @@
 """What the runs said of each MCP server, kept once a run has ended (`run_servers`, V20) and aggregated over a role's last 30 days
 (`servers_seen`). Through `Sessions`, on a FakeAgent and an in-memory ledger; the pure reading of a trace on its own."""
 
+import contextlib
+import sqlite3
+
 from conftest import touching
-from debussy.session import Kit, McpServer, Start, Tell
+from debussy.session import Kit, McpServer, Sessions, Start, Tell
 from debussy.session.trace import Call, Init, RunTrace, seen_servers, server_key
 
 GITHUB = McpServer(command="npx")
@@ -89,6 +92,17 @@ def test_the_verdict_is_the_last_run_that_has_one(world):
     (x,) = world.sessions.servers_seen(["lead"])["lead"]
     assert (x.verdict, x.status) == ("failed", "failed")
     assert x.session == world.sessions.get("two").session.id  # the last run that said anything, not the one that judged
+
+
+def test_among_the_runs_of_one_second_the_first_that_ended_speaks_for_all(world):
+    one, two = run_of(world, "one", mcp=["github"]), run_of(world, "two", mcp=["github"], owner="ticket:2")
+    for run, status in ((two, "failed"), (one, "connected")):
+        world.agent.init(run, servers=(("github", status),))
+        end(world, run)
+    with world.ledger.lock:
+        world.ledger.db.execute("UPDATE runs SET started_at='2026-11-08T10:00:00Z'")
+    (x,) = world.sessions.servers_seen(["lead"], 36500)["lead"]
+    assert (x.session, x.verdict, x.status) == (world.sessions.get("two").session.id, "failed", "failed")
 
 
 def test_needs_auth_is_a_failure_and_a_failed_call_alone_judges_nothing(world):
@@ -265,7 +279,10 @@ def test_many_roles_are_read_in_one_statement_each_with_its_own_last_runs(world)
     end(world, other)
     with world.ledger.metered() as took:
         got = world.sessions.servers_seen(["lead", "review", "idle"])
-    assert took.statements == 1
+    assert took.statements == 2  # the mark, then the rows, whatever the number of roles
+    with world.ledger.metered() as took:
+        assert world.sessions.servers_seen(["lead", "review", "idle"]) == got
+    assert took.statements == 1  # nothing moved: the mark alone
     assert got == {"lead": list(seen(world).values()), "review": list(seen(world, "review").values()), "idle": []}
     assert {(x.server, x.given, x.latest, x.last_given) for x in got["lead"]} == {
         ("github", True, False, True),
@@ -275,3 +292,40 @@ def test_many_roles_are_read_in_one_statement_each_with_its_own_last_runs(world)
     with world.ledger.metered() as took:
         assert world.sessions.servers_seen([]) == {}
     assert took.statements == 0
+
+
+def test_a_kept_answer_never_says_the_past(file_world):
+    """What another process writes is seen as what this one does: a run that ends, one that said nothing, sessions given another role, a
+    run that leaves the window at the second it does, and one that comes back into it when the clock goes back."""
+    w = file_world
+    roles = ["lead", "review"]
+
+    def said():
+        got = {r: [(x.server, x.ok, x.last_given) for x in xs] for r, xs in w.sessions.servers_seen(roles).items()}
+        fresh = Sessions(w.ledger, w.agent, media=w.folder, clock=lambda: w.at).servers_seen(roles)  # one that never read, asked now
+        assert got == {r: [(x.server, x.ok, x.last_given) for x in xs] for r, xs in fresh.items()}
+        return got
+
+    w.at = "2026-11-08T10:00:00Z"
+    assert said() == {"lead": [], "review": []}
+    one = run_of(w, "one", mcp=["github"])
+    w.agent.call(one, "mcp__github__x", "", ok=True)
+    assert said()["lead"] == []  # it runs still
+    end(w, one)
+    assert said()["lead"] == [("github", 1, True)]
+    w.at = "2026-11-08T11:00:00Z"
+    end(w, run_of(w, "two", mcp=["linear"], owner="ticket:2"))  # it says nothing of any server, and the last run was not given this one
+    assert said()["lead"] == [("github", 1, False)]
+    with contextlib.closing(sqlite3.connect(w.ledger.path)) as other, other:  # another process
+        other.execute("UPDATE sessions SET role = 'review'")
+    assert said() == {"lead": [], "review": [("github", 1, False)]}
+    for given in (("lead", "review"), ("review", "lead"), ("review", "review")):  # two sessions that swap their roles: as many of each
+        with contextlib.closing(sqlite3.connect(w.ledger.path)) as other, other:
+            other.executemany("UPDATE sessions SET role = ? WHERE name = ?", zip(given, ("one", "two"), strict=True))
+        assert [r for r, xs in said().items() if xs] == [given[0]]
+    w.at = "2026-12-08T09:59:59Z"
+    assert said()["review"] == [("github", 1, False)]
+    w.at = "2026-12-08T10:00:00Z"  # the thirty days of the first run are over
+    assert said()["review"] == []
+    w.at = "2026-12-08T09:59:59Z"
+    assert said()["review"] == [("github", 1, False)]

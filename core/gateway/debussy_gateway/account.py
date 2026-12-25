@@ -32,9 +32,10 @@ GET  /account/found?harness=  the account this machine already has outside the i
                            characters only; `logged_in` false when nothing): read on demand, kept nowhere (card 463)
 POST /account/adopt?harness=  use it: Claude Code's own sign-in opens (the browser concludes it; poll GET /account), Mistral's key is copied and
                            tried; 422 NOTHING_FOUND when the machine has nothing, KEY_REFUSED for a key Vibe refuses
-GET  /account/providers    [{harness, name, added}]: the harnesses with an account and whether the instance added each (card 463)
+GET  /account/providers    [{harness, name, added, last}]: the harnesses with an account, whether the instance added each (card 463), and the
+                           account as Claude Code last said it, which a page is drawn on while `GET /account` asks it again (null: never asked)
 PUT  /account/providers/{harness}
-                           {harness, name, added}: the provider added; 422 HARNESS for another; 403 from a session
+                           the provider added; 422 HARNESS for another; 403 from a session
 DELETE /account/providers/{harness}
                            204: the provider logged out, its probe forgotten and taken off; 409 RUNNING while a session of it runs
 GET  /account/quota?harness=claude|vibe

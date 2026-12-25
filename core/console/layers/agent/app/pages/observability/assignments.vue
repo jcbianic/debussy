@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("agent.assignments") }], observability: { label: tk("agent.assignments"), order: 30 } });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("agent.assignments") }], observability: { label: tk("agent.assignments"), order: 30 }, reads: ({ query }) => [agentReads().assignments(pageParams(query))] });
 const { t } = useI18n();
 useHead({ title: () => t("shell.titleIn", { page: t("agent.assignments"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();

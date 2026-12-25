@@ -88,6 +88,10 @@ class FakeAgent:
         run = self._runs.get(ref.run)
         return parse_stream(run.stream, whole=True)[2] if run is not None else None
 
+    def skills(self, ref: Ref) -> Sequence[str]:
+        run = self._runs.get(ref.run)
+        return tuple(c.skill for c in parse_stream(run.stream)[2].calls if c.skill) if run is not None else ()
+
     def ready(self, harness: str, runner: str = "") -> str:
         return self._unready.get(harness, "")
 

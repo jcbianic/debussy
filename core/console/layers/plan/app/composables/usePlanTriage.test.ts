@@ -162,7 +162,7 @@ test("the issues are read once on opening, never on a tick of the ledger, and ag
   await settle();
   assert.equal(gateway.to("GET /api/plan/issues").length, 1);
   assert.deepEqual(gateway.to("GET /api/plan/issues")[0]!.query ?? {}, { fresh: false });
-  assert.deepEqual(result.issues.value.map((i) => i.title), ["Le tableau"]);
+  assert.deepEqual(result.issues.value?.map((i) => i.title), ["Le tableau"]);
   await tick(60_000);
   assert.equal(gateway.to("GET /api/plan/issues").length, 1);
   await result.reread();
@@ -179,7 +179,7 @@ test("taking an issue makes it a raw intake in front, and the issues are read ag
   const { result, unmount } = await mountComposable(() => usePlanTriage());
   await result.ready;
   await settle();
-  await result.take(result.issues.value[0]!);
+  await result.take(result.issues.value![0]!);
   assert.deepEqual(gateway.to("POST /api/plan/issues")[0]!.body, { board: "b1", group: "backlog", number: 12 });
   assert.equal(result.current.value?.title, "Le tableau");
   assert.deepEqual(result.issues.value, []);
@@ -303,6 +303,40 @@ test("491:C6 an address that changes without changing the scope leaves the form 
   address.value++;
   await settle();
   assert.equal(result.form.value.brief, "en cours de saisie");
+  await unmount();
+});
+
+/** An intake as an agent made it precise since the form was filled with it. */
+const PRECISE = { board: "b1", type: "bug", brief: "le brief précisé", feature: "feature:2", addressee: "alma" };
+const written = (result: ReturnType<typeof usePlanTriage>) => ({ ...result.form.value, feature: result.feature.value.feature, addressee: result.addressee.value });
+
+test("an intake that says something else while it is in front is followed by the form, and ranked as it is now", async () => {
+  const live = serve([idea(1, "A", { ...CHOSEN, brief: "le brief d'avant" })]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  live[0] = idea(1, "A", PRECISE);
+  await result.refresh();
+  assert.deepEqual(written(result), PRECISE);
+  await result.rank();
+  assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => c.body), [{ key: "intake:1", change: { kind: "triaged", triage: "ready", board: "b1", type: "bug", brief: "le brief précisé" } }], "neither its addressee nor its feature are given back what they were");
+  await unmount();
+});
+
+for (const [what, wrote] of Object.entries({
+  "its brief": { brief: "en cours de saisie" }, "its type": { type: "feature" }, "its board": { board: "b2", type: "page" }, "its feature": { feature: PLAN_NEW_FEATURE }, "its addressee": { addressee: "jo" },
+})) test(`what the Director wrote of an intake, ${what}, is kept when it says something else, and the rest follows`, async () => {
+  const live = serve([idea(1, "A", { board: "b1", type: "", brief: "le brief d'avant" })]);
+  const { result, unmount } = await mountComposable(() => usePlanTriage());
+  await result.ready;
+  const { feature, addressee, ...form } = { ...written(result), ...wrote };
+  result.form.value = form;
+  result.feature.value = { ...result.feature.value, feature };
+  result.addressee.value = addressee;
+  result.dropping.value = true;
+  live[0] = idea(1, "A", PRECISE);
+  await result.refresh();
+  assert.deepEqual(written(result), { ...PRECISE, ...wrote });
+  assert.equal(result.dropping.value, true, "what is open stays open");
   await unmount();
 });
 

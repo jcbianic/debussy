@@ -235,6 +235,7 @@ def test_placing_ten_jobs_of_sub_sessions_reads_the_ledger_no_more_than_placing_
         jobs.sessions.tell(Tell(name=f"aide-{n}", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
         owners.append(mine_of(jobs, f"aide-{n}"))
     first = jobs.queue.submit(["debussy", "test"], "/w", owners[0])
+    jobs.cards.get(c)  # what is judged of the card is kept from its first read (`Reading`): both reads below find it so
     with jobs.ledger.metered() as one:
         assert [j.id for j in jobs.cards.get(c).activity.jobs] == [first.id]
     rest = [jobs.queue.submit(["debussy", "test"], "/w", o).id for o in owners[1:]]

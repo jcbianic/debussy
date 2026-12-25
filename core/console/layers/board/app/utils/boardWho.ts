@@ -127,8 +127,3 @@ export function flowGate(flow: BoardFlow, s: WorkflowState, type: string): FlowG
   });
   return (["director", "handler", "children", "blockers"] as const).flatMap((hand) => { const own = rows.filter(([h]) => h === hand).map(([, r]) => r); return own.length ? [{ hand, rows: own }] : []; });
 }
-
-export function flowPersona(flow: BoardFlow | null, agent: string): { id: string; name: string; has_face: boolean } | null {
-  const a = flow?.agents.find((x) => x.agent === agent);
-  return a ? { id: a.agent, name: a.agent_name, has_face: a.has_face } : null;
-}

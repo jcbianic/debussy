@@ -1,49 +1,57 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
-import { gateway, mountComposable, settle, startEach, tick } from "../../../../test/composable.ts";
+import { ref, watch } from "vue";
+import { gateway, mountComposable, nuxt, settle, startEach, tick } from "../../../../test/composable.ts";
 import { useBoard } from "./useBoard.ts";
+import { useBoardStats } from "./useBoardStats.ts";
 
 startEach(import.meta.url);
 
 const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], splits: [{ parent: 7, title: "Mère", cards: [], done: 0, total: 2, waiting: 0, columns: [] }], total: 0, open: 0, turns: { capacity, active: [1], queue: [2], paused } });
 const wait = (card: number, reason = "start") => ({ card, title: "T", reason, rank: 0, since: "", late: false, director: "", director_name: "", for_reader: true });
 const owes = (id: number, word: string) => ({ card: { id, board: "b1", title: `Carte ${id}` }, word, since: "2026-11-19T10:00:00Z", late: false, why: "" });
-const open = async (capacity = 1, due: ReturnType<typeof owes>[] = []) => {
+const serve = (capacity = 1, due: ReturnType<typeof owes>[] = []) => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
   gateway.on("GET /api/cards/board/b1", cards(capacity));
   gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [] as ReturnType<typeof wait>[], paused: false });
   gateway.on("GET /api/cards/awaiting", { cards: due, boards: {} });
   gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
-  return mountComposable(() => useBoard(ref("b1")));
 };
+const open = (capacity = 1, due: ReturnType<typeof owes>[] = []) => { serve(capacity, due); return mountComposable(() => useBoard(ref("b1"))); };
 
-test("the figures are read apart from the cards: once, and not again when the cards are", async () => {
-  const { result, unmount } = await open();
-  assert.equal(result.stats.value?.board, "b1");
-  const reads = gateway.to("GET /api/cards/board/b1/stats").length;
+const figures = () => gateway.to("GET /api/cards/board/b1/stats").length;
+test("the figures of a section nobody saw are asked for once, after all the page reads: it finds them as it opens", async () => {
+  let answer!: (v: unknown) => void;
+  serve();
+  gateway.on("GET /api/cards/board/b1/waiting", () => new Promise((ok) => { answer = ok; }));
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  assert.equal(figures(), 0, "one of the page's reads still goes");
+  answer({ board: "b1", cards: [], paused: false });
+  await result.whole;
+  await settle();
+  assert.deepEqual([figures(), nuxt.data.get("board-stats-b1")?.data.value], [1, { board: "b1", running: 0 }]);
+  serve();
   await result.refresh();
-  assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, reads);
+  assert.equal(figures(), 1);
   await unmount();
 });
 
-test("the figures are asked once the reads the page awaits have answered: they hold none of them back", async () => {
+test("the figures are asked for neither once the page is left nor for a board whose definition cannot be read", async () => {
   let answer!: (v: unknown) => void;
-  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
-  gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
-  gateway.on("GET /api/cards/board/b1", cards(1));
-  gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
-  gateway.on("GET /api/cards/awaiting", { cards: [], boards: {} });
+  serve();
   gateway.on("GET /api/cards/board/b1/waiting", () => new Promise((ok) => { answer = ok; }));
-  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
-  assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, 0);
-  answer({ board: "b1", cards: [], paused: false });
-  await result.ready;
-  await settle();
-  assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, 1);
-  assert.equal(result.stats.value?.board, "b1");
+  const { unmount } = await mountComposable(() => useBoard(ref("b1")));
   await unmount();
+  answer({ board: "b1", cards: [], paused: false });
+  await settle();
+  serve();
+  gateway.on("GET /api/boards/b1", { board: { id: "b1", problem: "illisible", routines: [] }, definition: "" });
+  const broken = await mountComposable(() => useBoard(ref("b1")));
+  await broken.result.whole;
+  await settle();
+  assert.equal(figures(), 0);
+  await broken.unmount();
 });
 
 test("638:C3 the page is whole once the figures, asked after its reads, have answered too", async () => {
@@ -54,7 +62,7 @@ test("638:C3 the page is whole once the figures, asked after its reads, have ans
   gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [], paused: false });
   gateway.on("GET /api/cards/awaiting", { cards: [], boards: {} });
   gateway.on("GET /api/cards/board/b1/stats", () => new Promise((ok) => { answer = ok; }));
-  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  const { result, unmount } = await mountComposable(() => { const b = useBoard(ref("b1")); b.asked(useBoardStats(() => "b1").ready); return b; });
   let whole = false;
   void result.whole.then(() => { whole = true; });
   await settle();
@@ -350,6 +358,53 @@ test("532 the cards pinned are those of the first answer: a card that becomes du
   gateway.on("GET /api/cards/awaiting", { cards: [owes(9, "asks"), owes(5, "awaits")], boards: {} });
   await result.refresh();
   assert.deepEqual(result.awaiting.value, [9, 5]);
+  assert.deepEqual(result.pinned.value, [9]);
+  await unmount();
+});
+
+test("532 a board drawn on an answer of before pins what its own read says, once, however late it comes", async () => {
+  nuxt.kept = true;
+  const seen = await open(1, [owes(9, "asks")]);
+  await seen.unmount();
+  let answer!: (read: unknown) => void;
+  gateway.on("GET /api/cards/awaiting", () => new Promise((ok) => { answer = ok; }));
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  assert.deepEqual(result.pinned.value, [9], "what is drawn meanwhile");
+  answer({ cards: [owes(5, "awaits")], boards: {} });
+  await settle();
+  assert.deepEqual(result.pinned.value, [5]);
+  gateway.on("GET /api/cards/awaiting", { cards: [owes(9, "asks"), owes(5, "awaits")], boards: {} });
+  await result.refresh();
+  assert.deepEqual([result.awaiting.value, result.pinned.value], [[9, 5], [5]]);
+  await unmount();
+});
+
+test("532 the tiles hold still once the board is drawn on what this visit read, not before", async () => {
+  nuxt.kept = true;
+  const seen = await open(1, []);
+  await seen.unmount();
+  let answer!: (read: unknown) => void;
+  gateway.on("GET /api/cards/board/b1", () => new Promise((ok) => { answer = ok; }));
+  let atAnswer: boolean | undefined;
+  const { result, unmount } = await mountComposable(() => { const b = useBoard(ref("b1")); watch(() => b.turns.value.capacity, () => { atAnswer = b.steady.value; }, { flush: "post" }); return b; });
+  await settle();
+  assert.deepEqual([result.cardsRead.value, result.steady.value], [true, false], "drawn on what the tab kept");
+  answer(cards(2));
+  await settle();
+  assert.deepEqual([atAnswer, result.steady.value], [false, true], "the tiles took what it says first");
+  await unmount();
+});
+
+test("532 a first read that failed pins nothing: the first that answers does", async () => {
+  serve();
+  gateway.on("GET /api/cards/awaiting", () => { throw gateway.failure(503, "arrêtée"); });
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  assert.deepEqual(result.pinned.value, []);
+  gateway.on("GET /api/cards/awaiting", { cards: [owes(9, "asks")], boards: {} });
+  await result.refresh();
+  assert.deepEqual(result.pinned.value, [9]);
+  gateway.on("GET /api/cards/awaiting", { cards: [owes(5, "awaits")], boards: {} });
+  await result.refresh();
   assert.deepEqual(result.pinned.value, [9]);
   await unmount();
 });

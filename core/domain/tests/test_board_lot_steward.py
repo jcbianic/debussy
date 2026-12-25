@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from conftest import write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetLot
 from debussy.kernel.caller import Caller
@@ -360,7 +361,9 @@ def test_a_closed_conversation_of_the_lot_is_still_read_with_its_outcome(lots):
 
 def test_a_lot_talk_says_the_post_its_agent_and_whether_the_lot_landed(lots):
     talk = lots.boards.lot_talk("p", "1.9.0")
-    assert (talk.steward, talk.conversations) == ("gestionnaire", [])
+    assert (talk.steward, talk.steward_name, talk.conversations) == ("gestionnaire", "gestionnaire", [])
+    write_agent(lots.folder.parent / "agents", "gestionnaire", persona='name = "Satie"\n')
+    assert lots.boards.lot_talk("p", "1.9.0").steward_name == "Satie"
 
 
 def test_a_lot_talk_of_a_board_without_the_post_has_no_steward(board):

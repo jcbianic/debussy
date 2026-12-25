@@ -4,7 +4,7 @@
 // gone with the page; the journal keeps it. Renommer (card 663) changes the name in place, in the three states. A lot the board does not know is a notice, not an error. Presenter: the region acts; what is being confirmed or edited is only this screen's.
 import type { BoardLot } from "../../utils/boardLots";
 
-const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; lots: readonly BoardLot[]; meaning: string; busy: boolean; failure: string; clock: () => number; talks?: { open: number; yours: number } }>();
+const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; read: boolean; lots: readonly BoardLot[]; meaning: string; busy: boolean; failure: string; clock: () => number; talks?: { open: number; yours: number } }>();
 const emit = defineEmits<{ land: [name: string]; abandon: [name: string]; reopen: [name: string]; goal: [name: string, goal: string]; rename: [name: string, to: string] }>();
 const { t } = useI18n();
 const label = useLabel();
@@ -111,7 +111,8 @@ const open = computed(() => props.lot?.state === "open");
     </BaseNotice>
     <BaseNotice v-if="failure && !renamed" tone="bad" icon="i-lucide-circle-alert" data-test="lot-error">{{ failure }}</BaseNotice>
   </header>
-  <BaseNotice v-else tone="info" icon="i-lucide-package" data-test="lot-unknown">
+  <BaseNotice v-else-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="lot-error">{{ failure }}</BaseNotice>
+  <BaseNotice v-else-if="read" tone="info" icon="i-lucide-package" data-test="lot-unknown">
     {{ t('board.lotPage.unknown', { name }) }}
     <NuxtLink :to="boardPath(board)" data-test="lot-unknown-back">{{ t('board.lotPage.backToBoard') }}</NuxtLink>
   </BaseNotice>

@@ -353,7 +353,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined page class="source__table source__table--md" role="table">
       <template #unit="x">
         <CardTextUnit :unit="x" :margin="margin" :numbered="false" :on="{ range: inRange(x) && !drafted, noted: annotated(x), pulse: pulses(x) }" :waiting="waiting(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
-          <div class="md md--page"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
+          <div class="md md--page" :data-first="x.first || undefined" :data-last="(x.last && !shown(x.from)) || undefined"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
           <template v-if="shown(x.from)" #notes>
             <CardArtifactNotes v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" />
           </template>

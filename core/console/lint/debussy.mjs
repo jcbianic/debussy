@@ -16,13 +16,17 @@ export const RAW_TEXT = {
 export const BRICKS = readdirSync(resolve(ROOT, "layers"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 const Cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-export const EFFECTS = ["$fetch", "useRequestFetch", "useGateway", "useFetch", "useLazyFetch", "useAsyncData", "useLazyAsyncData", "useRead", "useNuxtData", "refreshNuxtData", "clearNuxtData",
+export const EFFECTS = ["$fetch", "useRequestFetch", "useServerFetch", "useGateway", "useFetch", "useLazyFetch", "useAsyncData", "useLazyAsyncData", "useRead", "useNuxtData", "refreshNuxtData", "clearNuxtData",
   "navigateTo", "useRouter", "usePolling", "useAct"];
-const BRICK_CALL = `CallExpression[callee.name=/^use(${BRICKS.map(Cap).join("|")})/]`;
+const brickCall = (names) => `CallExpression[callee.name=/^(${names})/]`;
+const USES = `use(${BRICKS.map(Cap).join("|")})`, READS = `(${BRICKS.join("|")})Reads$`;
+const BRICK_CALL = brickCall(`${USES}|${READS}`);
 const EFFECT_CALL = `CallExpression[callee.name=/^(${EFFECTS.map((e) => e.replace("$", "\\$")).join("|")})$/]`;
 
 const PRESENT = "a component presents: props in, events out; the page orchestrates (reads, acts, navigation)";
-const SHELL = "the shell names no brick: only app/layouts/default.vue composes their entries";
+const SHELL = "the shell names no brick: only app/layouts/default.vue composes their entries, and what a page needs first is asked in app/plugins/first.server.ts and in the Home's meta";
+/* What the server asks before it draws (ADR 0126 D5) is named there: a brick's `<brick>Reads`, nothing else of it. */
+export const READS_FIRST = ["app/plugins/first.server.ts", "app/pages/index.vue"];
 
 export const keymapSyntax = [{ selector: "CallExpression[callee.name='defineShortcuts']",
   message: "the keyboard is one keymap, bound by the layout (ADR 0031): declare a command (definePageMeta({ commands }) and useCommands, or NavItem.keys), bind no key" }];
@@ -46,6 +50,7 @@ export const regionSyntax = [
   ...keymapSyntax,
 ];
 export const shellSyntax = [{ selector: BRICK_CALL, message: SHELL }, ...foldSyntax];
+export const readsFirstSyntax = [{ selector: brickCall(USES), message: SHELL }, ...foldSyntax];
 
 const FRAME = "a page draws itself in <AppPage>: title, meta, actions, content and rail as slots; the shell holds its width, its header and its rail";
 export const pageSyntax = [
@@ -387,6 +392,17 @@ const oneComposer = {
   },
 };
 
+/* A server draws no `:value` on a <select>: the browser shows the first choice, a false one, until the page lives. `v-model` it draws. */
+const selectModel = {
+  meta: { type: "problem", docs: { description: "a <select> says its choice by v-model" }, schema: [],
+    messages: { bare: "the server does not draw `:value` on a <select>, which shows its first choice until the page lives: write `v-model`, on a writable computed where the choice is a prop's" } },
+  create(context) {
+    const services = context.sourceCode.parserServices;
+    if (!services?.defineTemplateBodyVisitor) return {};
+    return services.defineTemplateBodyVisitor({ "VElement[name='select'] > VStartTag > VAttribute[key.argument.name='value']"(node) { context.report({ node, messageId: "bare" }); } });
+  },
+};
+
 // Tailwind emits the theme of the Nuxt UI components the sources name (`ui.experimental.componentDetection`, nuxt.config.ts): a name
 // composed (`U${kind}`, `"U" + kind`, `u-${kind}`) escapes the detection, and its component would be drawn without its styles. What it
 // does not see: a name held whole in data and composed elsewhere, which the review holds.
@@ -409,4 +425,15 @@ const uNamedWhole = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "plain-export": plainExport, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "one-toast": oneToast, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole } };
+// A scroll a gesture asks for lands at once (ADR 0126): a smooth one took .3 to 1.5 s, by how far it went, and nothing shortens it.
+const scrollAtOnce = {
+  meta: { type: "problem", docs: { description: "a scroll lands at once" }, schema: [],
+    messages: { smooth: "scroll at once, never `smooth`: the glide takes .3 to 1.5 s, by how far it goes, and nothing shortens it" } },
+  create(context) {
+    const script = { Literal(node) { if (node.value === "smooth") context.report({ node, messageId: "smooth" }); } };
+    const services = context.sourceCode.parserServices;
+    return services?.defineTemplateBodyVisitor ? services.defineTemplateBodyVisitor(script, script) : script;
+  },
+};
+
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "plain-export": plainExport, "one-composer": oneComposer, "select-model": selectModel, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "one-toast": oneToast, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole, "scroll-at-once": scrollAtOnce } };

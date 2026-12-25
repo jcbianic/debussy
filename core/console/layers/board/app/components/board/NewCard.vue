@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { BoardCardType, BoardState, NewBoardCard } from "../../utils/boards";
 
-const props = withDefaults(defineProps<{ busy: boolean; error: string; types?: BoardCardType[]; states?: BoardState[]; born?: string; trigger?: string; title?: string; ready?: boolean }>(), { ready: true, types: () => [], states: () => [], born: "", trigger: undefined, title: undefined });
+const props = withDefaults(defineProps<{ busy: boolean; error: string; types?: (Pick<BoardCardType, "id" | "label"> & Partial<BoardCardType>)[]; states?: BoardState[]; born?: string; trigger?: string; title?: string; ready?: boolean }>(), { ready: true, types: () => [], states: () => [], born: "", trigger: undefined, title: undefined });
 const open = defineModel<boolean>("open", { required: true });
 const { t } = useI18n();
 const form = defineModel<NewBoardCard>("form", { required: true });

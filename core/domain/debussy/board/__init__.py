@@ -19,7 +19,8 @@ another brick, an extension):
     from debussy.board import Boards, NewBoard
     made = boards.create(NewBoard(name="Livraison", brief="…"), caller)   # the system emits its id (`made.board`, `k7m2qx`: ADR 0076); its Board Steward, an agent, writes boards/k7m2qx.toml
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
-    boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
+    boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them; `list` says of each board what a list draws, `get` a board whole
+    boards.issue_groups()                        # the issue groups of every board, by its id: one read of the ledger, for who asks them all
     boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that are not of its team; boards.recruit("livraison", NewRecruit(agent="ravel"))  # into the team
     boards.dismiss("livraison", "ravel")         # out of its `recruits`; refused for a holder
     boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0079): the agents that hold its posts, each once, its steward's holder first, then those its `recruits` lists: a read of the agents' files, of its own
@@ -194,15 +195,16 @@ from debussy.board.views import (
 from debussy.card import Cards, IssueGroupView
 from debussy.kernel.draft import Draft
 from debussy.kernel.errors import DomainError
-from debussy.kernel.instance import Group, artifacts_first, routines_live
+from debussy.kernel.instance import FILE, Group, artifacts_first, routines_live
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.kernel.stamp import stat_stamp
 from debussy.library import Upstream
 
 
 def _groups_of(folder: Path) -> tuple[Group, ...]:
-    """The instance's `[[groups]]` as its file says them now (read at each ask: no restart); none while the file does not read."""
+    """The instance's `[[groups]]`; none while its file does not read."""
     try:
         return read_instance(folder).groups
     except DomainError:
@@ -210,8 +212,23 @@ def _groups_of(folder: Path) -> tuple[Group, ...]:
 
 
 def _first_of(folder: Path) -> tuple[str, ...]:
-    """The instance's `[artifacts] first` as its file says it now (read at each ask: no restart); none while it does not read."""
+    """The instance's `[artifacts] first`; none while its file does not read."""
     return tuple(artifacts_first(folder).first)
+
+
+def _as_it_stands[T](folder: Path, read: Callable[[Path], T]) -> Callable[[], T]:
+    """What `read` reads in the instance's file, as the file says it now (no restart): opened once it moved, a `stat` else, since what the
+    console polls asks it."""
+    kept: tuple[str, T] | None = None
+
+    def asked() -> T:
+        nonlocal kept
+        at = stat_stamp([folder / FILE])  # before the read: a write meanwhile is read again, never missed
+        if kept is None or kept[0] != at:
+            kept = at, read(folder)
+        return kept[1]
+
+    return asked
 
 
 def wire(
@@ -247,9 +264,9 @@ def wire(
         product=inst.product or "",
         clones_at=settings.runtime / "clones",
         folders_at=settings.runtime / "boards",
-        groups=lambda: _groups_of(inst.folder),
-        first=lambda: _first_of(inst.folder),
-        bound=lambda: routines_live(inst.folder),
+        groups=_as_it_stands(inst.folder, _groups_of),
+        first=_as_it_stands(inst.folder, _first_of),
+        bound=_as_it_stands(inst.folder, routines_live),
         archive=lambda: inst.archive,
         cards=cards,
         paused=settings.paused,

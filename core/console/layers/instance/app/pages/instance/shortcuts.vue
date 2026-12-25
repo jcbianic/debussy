@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { SHORTCUTS_COMMANDS } from "../../utils/instance";
 
-definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("instance.shortcuts") }], commands: SHORTCUTS_COMMANDS });
+definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("instance.shortcuts") }], commands: SHORTCUTS_COMMANDS, reads: () => [instanceReads().shortcuts()] });
 const { t } = useI18n();
 const tongue = useTongue();
 useHead({ title: () => t("instance.shortcuts") });
@@ -16,7 +16,7 @@ const chosen = computed(() => shortcuts.value?.chosen ?? {});
 const draft = ref(instanceShortcutDraft(chosen.value));
 watch(chosen, (now, was) => { draft.value = instanceShortcutKept(draft.value, was, now); });
 const changed = computed(() => instanceShortcutsChanged(draft.value, chosen.value));
-const sections = computed(() => catalogueSections(catalogue.value, tongue.value));
+const sections = computed<ReturnType<typeof catalogueSections>>((before) => keepSame(before, catalogueSections(catalogue.value, tongue.value)));   // read again as the page opens: the same commands draw nothing again
 const reset = () => { draft.value = instanceShortcutDraft(chosen.value); };
 const save = async () => { if (await s.save(instanceShortcutChoice(draft.value))) reset(); };
 useCommands(() => ({ "shortcuts.save": changed.value ? save : undefined }));

@@ -31,6 +31,8 @@ another brick, an extension):
                                                    # INVALID `NOT_TUNABLE` when the type offers none; read once when the form opens. `NewCard(tuning=Tuning(model="sonnet"))` asks one
     cards.reads.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
     cards.reads.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
+    cards.reads.doing(["self"], ended_days=7)            # the cards of some boards in progress, and those ended these last days, each in the few words the Home's list draws
+    cards.reads.served("self")                           # what each agent serves on a board, and whether it works there (its team's)
     cards.reads.lines()                                  # every working board on one line: awaiting, running, queued, failed, delivered over 7 days (the Home's, card 205; the ledger alone)
     cards.progress(ids=[12], issues=["acme/produit#7"])    # how far each card has come, by number, in one batch: its state, column, activity word, outcome (success, failure, none), archived, its sub-cards counted; the ledger alone, an unknown one left out (the Plan brick follows its entries with it, card 265)
     cards.reads.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
@@ -177,6 +179,7 @@ from debussy.card.views import (
     Ask,
     AwaitingCards,
     BoardDelivered,
+    BoardDoing,
     BoardLines,
     BoardReleases,
     BoardStats,
@@ -261,13 +264,15 @@ def wire(
     jobs: Callable[[], Sequence[Job]] = lambda: (),
     history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
     runners: Runners | None = None,
+    mark: Callable[[], str] | None = None,
 ) -> Cards:
     """The brick on the ledger, its handler an agent of the Agent brick, its boards read through the Board brick, the
     names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `wake`: whom a card entering a state of a board is told to, if anyone (the composition root hands the posts': Card names
     none). `cycle_for`: the cycles of a board, what its cards are judged by (the composition root hands `Boards.cycles`: ADR 0065,
     D10). `post_of`: the post a steward holds by its thread (Board's rule, handed by the composition root: Card cuts no name). `jobs`: the live jobs of the queue (the composition root hands `card_jobs`: Card names no Queue), each a wait of the card its
     session belongs to. `history`: every job these sessions asked, live or ended (the composition root hands `card_history`), the
-    lines of a card's timeline. The issues a card is armed from and the state of a pull request it links are read by `gh` (DEBUSSY_GH)."""
+    lines of a card's timeline. `mark`: where the ledger and the files that name the agents stand (the composition root hands `Debussy.mark`).
+    The issues a card is armed from and the state of a pull request it links are read by `gh` (DEBUSSY_GH)."""
     gh = Gh(settings.env.get("DEBUSSY_GH", GH))
     return Cards(
         ledger,
@@ -287,6 +292,7 @@ def wire(
         env=lambda: Work.of(settings).apart(os.environ),
         copies=settings.runtime / "copies",
         runners=runners,  # a card works where its handler was born, else at its Director's atelier (ADR 0106, D8)
+        mark=mark,
     )
 
 
@@ -344,6 +350,7 @@ __all__ = [
     "Ask",
     "AwaitingCards",
     "BoardDelivered",
+    "BoardDoing",
     "BoardLines",
     "BoardReleases",
     "BoardStats",

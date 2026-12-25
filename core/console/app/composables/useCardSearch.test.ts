@@ -18,22 +18,28 @@ test("an empty term, or one character that is not a number, asks nothing; a numb
   await type(term, "a"); await tick(500);
   assert.equal(gateway.to(ROUTE).length, 0);
   assert.deepEqual(ids(), []);
-  await type(term, "7"); await tick(150);
+  await type(term, "7");
   assert.equal(gateway.to(ROUTE).length, 1);
   assert.deepEqual(ids(), [7]);
-  await type(term, "#7"); await tick(150);
+  await type(term, "#7");
   assert.equal(gateway.to(ROUTE).length, 2);
   await unmount();
 });
 
-test("three keystrokes within 150 ms make one request", async () => {
-  gateway.on(ROUTE, { cards: [found(1)] });
+test("the first letters ask at once; those typed before their answer make one request, for the word typed by then", async () => {
+  const answers: (() => void)[] = [];
+  gateway.on(ROUTE, (call: { query?: Record<string, unknown> }) => new Promise((done) => { answers.push(() => done({ cards: [found(String(call.query?.q).length)] })); }));
   const term = shallowRef("");
-  const { unmount } = await mountComposable(() => search(term));
-  await type(term, "pa"); await tick(50);
+  const { result, unmount } = await mountComposable(() => search(term));
+  await type(term, "pa");
   await type(term, "pal"); await tick(50);
-  await type(term, "pale"); await tick(150);
-  assert.deepEqual(gateway.to(ROUTE).map((c) => c.query), [{ q: "pale", limit: 8 }]);
+  await type(term, "pale"); await tick(50);
+  assert.deepEqual(gateway.to(ROUTE).map((c) => c.query), [{ q: "pa", limit: 8 }]);
+  answers[0]!(); await settle();
+  assert.deepEqual(gateway.to(ROUTE).map((c) => c.query?.q), ["pa", "pale"]);
+  assert.deepEqual([result.cards.value, result.answered.value], [[], false], "the answer to a term no longer typed is not shown");
+  answers[1]!(); await settle();
+  assert.deepEqual(result.cards.value.map((c) => c.id), [4]);
   await unmount();
 });
 
@@ -45,13 +51,13 @@ test("an older answer arriving after a newer one does not replace it; the last a
   });
   const term = shallowRef("");
   const { result, unmount } = await mountComposable(() => search(term));
-  await type(term, "aa"); await tick(150);
+  await type(term, "aa");
   await type(term, "bb"); await tick(150);
   release.bb!(); await settle();
   assert.deepEqual(result.cards.value.map((c) => c.id), [2]);
   release.aa!(); await settle();
   assert.deepEqual(result.cards.value.map((c) => c.id), [2]);
-  await type(term, "cc"); await tick(150);
+  await type(term, "cc");
   assert.deepEqual(result.cards.value.map((c) => c.id), [2]);
   release.cc!(); await settle();
   await unmount();
@@ -61,7 +67,7 @@ test("a failure gives no card and no error", async () => {
   gateway.on(ROUTE, () => { throw gateway.failure(500, "down"); });
   const term = shallowRef("");
   const { result, unmount } = await mountComposable(() => search(term));
-  await type(term, "pa"); await tick(150);
+  await type(term, "pa");
   assert.deepEqual(result.cards.value, []);
   assert.equal(result.answered.value, false);
   await unmount();
@@ -71,7 +77,7 @@ test("clearing the term empties the list at once, and says it answered once a se
   gateway.on(ROUTE, { cards: [found(3)] });
   const term = shallowRef("");
   const { result, unmount } = await mountComposable(() => search(term));
-  await type(term, "pa"); await tick(150);
+  await type(term, "pa");
   assert.equal(result.answered.value, true);
   await type(term, "");
   assert.deepEqual(result.cards.value, []);

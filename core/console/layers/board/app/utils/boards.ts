@@ -104,8 +104,8 @@ export const boardCardWord = (b: Pick<BoardView, "post">, { t }: Tongue): { new:
 
 export const BOARD_POST_MODEL_TEXT = tk("board.config.postModel");
 
-/** The cards that await the Director on every board, as the brick counts them (a paused board is left out by the brick); 0 until they are read. What the Home's badge counts away from the Home. */
-export const boardAwaitingTotal = (counts: Readonly<BoardCounts> | null): number => Object.values(counts?.awaiting ?? {}).reduce((n, k) => n + k, 0);
+/** The cards that await the Director on every board, as the brick counts them (a paused board is left out by the brick). What the Home's badge counts away from the Home. */
+export const boardAwaitingTotal = (counts: Readonly<BoardCounts>): number => Object.values(counts.awaiting).reduce((n, k) => n + k, 0);
 
 export const boardSelfTag = "self";
 

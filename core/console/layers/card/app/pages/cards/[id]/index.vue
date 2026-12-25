@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // At its one address `/cards/<n>`; its board, when it has one, is shown by the icon of its header and by its trail. It alone reads and acts (useCardPage); the components present.
-definePageMeta({ wide: true, crumbs: [{ label: tk("card.page.crumb"), param: "id" }], commands: CARD_COMMANDS });
+definePageMeta({ wide: true, crumbs: [{ label: tk("card.page.crumb"), param: "id" }], commands: CARD_COMMANDS, reads: ({ params }) => [cardReads().detail(String(params.id))] });
 const { t } = useI18n();
 const aside = useAside();   // under 1100 px the rail is a panel: the review's bar asks the rail for its review
 const { lasting } = useFormat();
@@ -8,7 +8,7 @@ const tongue = useTongue();
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { band, metricsOpen, talking, talked, talk, pausing, data, error, busy, failure, setType, renaming, rename, theming, archive, unarchive, asking, demand, answering, answer, replying, reply, telling, message, files, tell, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, news, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, reading, view, links, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, feedback, contexts, box, dagLast, dagFresh, boxDrafts, joined } = page;
+const { band, metricsOpen, talking, talked, talk, pausing, data, error, busy, failure, setType, renaming, rename, theming, archive, unarchive, asking, demand, answering, answer, replying, reply, telling, message, files, tell, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, news, journal, tab, setTab, shown, fresh, showVersion, reading, view, links, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, feedback, contexts, box, dagLast, dagFresh, boxDrafts, joined } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const { live, marked, arrive } = useCardArrival();
@@ -41,7 +41,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);
     <template #actions>
       <CardWaitPill :blockers="data.blocked_by" @open="asideShow(aside, 'card-rail-dependencies')" />
       <CardState :state="data.card.state" :label="data.card.state_label" :since="inState || undefined" />
-      <CardAwaiting :count="awaitingCount" :next="awaitingNext" />
+      <CardAwaitingRegion :card="id" />
       <CardFeedbackRegion :card="id" />
       <CardPause
         v-if="!data.card.archived_at" :paused="!!data.activity.paused_since" :reason="data.activity.paused_reason" :since="pausedFor" :busy="pausing.busy.value" :failure="pausing.failure.value"

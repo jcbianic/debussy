@@ -48,6 +48,12 @@ class Harnesses:
         runner = self._runners.get(ref.harness)
         return runner.verbatim(ref) if runner is not None else None
 
+    def skills(self, ref: Ref) -> Sequence[str]:
+        if ref.runner and self._remote is not None:
+            return self._remote.skills(ref)
+        runner = self._runners.get(ref.harness)
+        return runner.skills(ref) if runner is not None else ()
+
     def kill(self, ref: Ref) -> None:
         if ref.runner and self._remote is not None:
             self._remote.kill(ref)

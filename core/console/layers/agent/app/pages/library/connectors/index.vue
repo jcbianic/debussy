@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title") }], library: { label: tk("agent.libraryPage.viewConnectors"), order: 15 } });
+definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title") }], library: { label: tk("agent.libraryPage.viewConnectors"), order: 15 }, reads: () => [agentLibraryReads().connectors()] });
 const { t } = useI18n();
 const bar = useLibraryBar();
 const now = useNow();

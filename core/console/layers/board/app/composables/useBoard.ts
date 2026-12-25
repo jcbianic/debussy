@@ -2,20 +2,11 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const tongue = useTongue();
   const api = useBoardsApi();
   const boards = useBoardList();
-  const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
-  const cards = usePolledRead(() => `board-cards-${id.value}`, async () => {
-    const sought = !!search.value.trim() || !!lot.value; // what this answer is asked under, read before it is awaited
-    return { ...(await api.cards(id.value, search.value, agent.value, lot.value)), sought };
-  }, { watch: [id, search, agent, lot] });
-  // What waits, whatever the reason, is the brick's reading of every card of the board: the search narrows the cards, never this.
-  const waited = usePolledRead(() => `board-waiting-${id.value}`, () => api.waiting(id.value), { watch: [id] });
-  const owed = usePolledRead(() => `board-awaiting-${id.value}`, () => api.awaiting(id.value), { watch: [id] });
-  // Its figures change slowly and cost an aggregate of the ledger: a read of their own on a slow tick, not the cards' tick, not `refresh`;
-  // in the browser, asked once what the page awaits has answered: the gateway serves the reads of the ledger one by one, with a second
-  // beside one that takes over 100 ms (`lanes.py`), so a read asked here would delay those the page waits for.
-  const awaited = () => Promise.all([detail.ready, cards.ready, waited.ready, owed.ready]);
-  const statted = usePolledRead(() => `board-stats-${id.value}`, async () => { if (!import.meta.server) await awaited(); return api.stats(id.value); }, { watch: [id], ms: 60_000 });
-  const stats = computed<BoardStats | null>(() => statted.data.value ?? null);
+  const reads = boardReads(api);
+  const detail = usePolledRead(...readOf(() => reads.detail(id.value)));
+  const cards = usePolledRead(...readOf(() => reads.cards(id.value, search.value, agent.value, lot.value)));
+  const waited = usePolledRead(...readOf(() => reads.waiting(id.value)));
+  const owed = usePolledRead(...readOf(() => reads.awaiting(id.value)));
   const { data, error } = detail;
   const refresh = () => Promise.all([detail.refresh(), cards.refresh(), waited.refresh(), owed.refresh()]);
 
@@ -37,12 +28,16 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const openByLot = computed(() => cards.data.value?.open_by_lot ?? {});
   const sought = computed(() => cards.data.value?.sought ?? false);
   const awaiting = computed(() => (owed.data.value?.cards ?? []).map((a) => a.card.id));
-  /** What waits for the Director as the first answer said it, kept while the page is open; the pills and rings above follow the live read, and announce the new ones. Another board pins again. */
+  const opened = ref("");   // the board that is drawn on what this visit read: its page may be drawn first on answers of before (`readAnswered`)
+  watch(id, (board) => { void Promise.all([readAnswered(cards.ready), readAnswered(owed.ready)]).then(() => { opened.value = board; }); }, { immediate: true });
+  /** Whether the tiles hold still (TILE_STEADY). */
+  const steady = computed(() => opened.value === id.value);
+  /** What waits for the Director as he opens the board, kept while the page is open; the pills and rings above follow the live read, and announce the new ones. Another board pins again. */
   let frozen: { board: string; cards: number[] } | null = null;
   const pinned = computed(() => {
-    const read = owed.data.value;
-    if (read && frozen?.board !== id.value) frozen = { board: id.value, cards: read.cards.map((a) => a.card.id) };
-    return frozen?.board === id.value ? frozen.cards : [];
+    if (frozen?.board === id.value) return frozen.cards;
+    if (owed.data.value && steady.value) frozen = { board: id.value, cards: awaiting.value };
+    return awaiting.value;
   });
   const toDecide = computed<BoardAwaitingTally | null>(() => owed.data.value?.boards[id.value] ?? null);
   const longest = computed(() => owed.data.value?.cards.find((a) => a.card.id === toDecide.value?.verdict)?.card);
@@ -96,12 +91,20 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([awaited(), routined.ready]).then(() => undefined);
-  /** Once every read it starts has answered, the figures too, those a page seen again reads behind its kept answers included (`ready` does
+  const ready = Promise.all([detail.ready, cards.ready, waited.ready, owed.ready, routined.ready]).then(() => undefined);
+  const begun: Promise<unknown>[] = [];
+  /** Told of a read that a section of the page began as it was drawn (its figures): `whole` waits for it too. */
+  const asked = (read: Promise<unknown>) => { begun.push(read); };
+  const drawn = new Promise<void>((done) => onMounted(done));
+  /** Once every read it starts has answered, its sections' too, those a page seen again reads behind its kept answers included (`ready` does
    *  not wait for them): what a read that may come last waits for. */
-  const whole = Promise.all([detail, cards, waited, owed, routined, statted].map((read) => readAnswered(read.ready))).then(() => undefined);
+  const whole = Promise.all([drawn, ...[detail, cards, waited, owed, routined].map((read) => readAnswered(read.ready))]).then(() => Promise.all(begun.map(readAnswered))).then(() => undefined);
+  // The figures come last of all when their section was not seen (a folded rail's, a phone's): it finds them as it opens, and does not grow under the reader's eyes.
+  let left = false;
+  onScopeDispose(() => { left = true; });
+  void whole.then(() => { if (!left && data.value && !data.value.board.problem) readAhead([reads.stats(id.value)]); });
   return {
-    ready, whole, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, openByLot, sought, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, asked, whole, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, openByLot, sought, turns, awaiting, steady, pinned, toDecide, longest, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

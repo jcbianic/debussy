@@ -33,9 +33,10 @@ export function libraryFilterQuery<Q extends Readonly<Record<string, unknown>>>(
   return { ...rest, ...(source ? { source } : {}), ...(q ? { q } : {}) };
 }
 
-export function librarySourceOptions(tallies: Readonly<Record<string, Tally | null | undefined>>, apart: readonly string[], sources: readonly string[]): { source: string; n: number }[] {
-  const shelves = Object.entries(tallies).filter(([label]) => !apart.includes(label)).map(([, tally]) => tally);
-  return sources.map((source) => ({ source, n: shelves.reduce((sum, tally) => sum + (tally?.[source] ?? 0), 0) }));
+/** `n`: what all the shelves hold from it, null until each is read. */
+export function librarySourceOptions(tallies: Readonly<Record<string, Tally | null | undefined>>, apart: readonly string[], sources: readonly string[]): { source: string; n: number | null }[] {
+  const shelves = Object.entries(tallies).filter(([label]) => !apart.includes(label)).map(([, tally]) => tally), read = shelves.filter((tally) => !!tally);
+  return sources.map((source) => ({ source, n: read.length < shelves.length ? null : read.reduce((sum, tally) => sum + (tally[source] ?? 0), 0) }));
 }
 
 export const libraryFrom = (source: string, filter: LibraryFilter): boolean => !filter.source || source === filter.source;
@@ -60,4 +61,8 @@ export const libraryFits = (filter: LibraryFilter, source: string, ...fields: re
 export const libraryElsewhere = (counts: Readonly<Record<string, number | null>>, tabs: readonly { to: string; label: string }[], current: string): { to: string; label: string; n: number }[] =>
   tabs.filter((t) => t.to.split("?")[0] !== current && (counts[t.label] ?? 0) > 0).map((t) => ({ to: t.to, label: t.label, n: counts[t.label]! }));
 
-export const libraryFound = (counts: Readonly<Record<string, number | null>>): number => Object.values(counts).reduce<number>((sum, n) => sum + (n ?? 0), 0);
+/** What answers in all the tabs: null while nothing read does and one of them is not read yet, which may. */
+export function libraryFound(counts: Readonly<Record<string, number | null>>): number | null {
+  const all = Object.values(counts), found = all.reduce<number>((sum, n) => sum + (n ?? 0), 0);
+  return found || !all.includes(null) ? found : null;
+}

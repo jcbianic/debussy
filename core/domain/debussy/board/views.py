@@ -5,7 +5,7 @@ gateway serves them as JSON, the console mirrors them (`core/console/layers/boar
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, Field
 
@@ -20,6 +20,7 @@ from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
 
 type FileStatus = Literal["same", "changed", "invalid", "missing"]
+type End = Literal["", "success", "failure"]
 
 
 class NewBoard(BaseModel):
@@ -354,7 +355,7 @@ class LotView(View):
     name: str
     goal: str
     state: d.LotState
-    cards: int = 0  # counted by `get` and by the verbs that answer `Lots`: 0 is « empty » there; in the list of boards and in `Boards.lots` it is « not counted »: never read 0 as empty from those
+    cards: int = 0  # counted by `get` and by the verbs that answer `Lots`: 0 is « empty » there; in `Boards.lots` it is « not counted »: never read 0 as empty from there
 
 
 class Lots(View):
@@ -786,11 +787,78 @@ class Pending(View):
     status: str
 
 
-class ListedBoard(BoardView):
-    """A board as the list shows it: `hidden` says whether *the one who reads the list* hid it from their sidebar (card 287). It is not a
-    field of `BoardView`, which is the same for every reader."""
+class ListedState(View):
+    """A state of a board as the list says it: its name, and whether a card ends there."""
 
+    id: str
+    label: str
+    end: End = ""
+
+
+class ListedColumn(View):
+    """A column of a board as the list says it: the states it holds, in order."""
+
+    states: list[str]
+
+
+class ListedType(View):
+    """A card type of a board as the list says it: its name."""
+
+    id: str
+    label: str
+
+
+class ListedBoard(View):
+    """A board as a list draws it, and no more: every page of the console reads the list, and a board whole (`BoardView`, by `Boards.get`)
+    weighs some twenty times this. What its card types carry, its settings, its team and its repositories are read on the board itself. `hidden` says whether *the one who reads the list* hid it from their sidebar (card 287); `steward`, whether it has a Board
+    Steward; one that no longer reads (`problem`) keeps its name and its steward, and has no state, no type and the default look."""
+
+    id: str
+    name: str
+    icon: str = d.DEFAULT_ICON
+    color: str = ""
+    is_self: bool = False
+    group: str = ""
+    group_rank: int = 0
+    paused: bool = False
     hidden: bool = False
+    model: str = ""
+    post: bool = False
+    steward: bool = True
+    start: str = ""  # the state a card is born in
+    states: list[ListedState] = []
+    columns: list[ListedColumn] = []
+    types: list[ListedType] = []
+    updated_at: str
+    problem: str = ""
+
+    @classmethod
+    def of(cls, b: BoardEntry, x: definition.Definition | str, place: tuple[str, int], paused: bool, hidden: bool) -> ListedBoard:
+        """`x`: its active definition, or why it no longer reads; `place`, `paused` and `hidden`: as `BoardView.of` takes them."""
+        kept: dict[str, Any] = {
+            "id": b.id,
+            "updated_at": b.updated_at,
+            "group": place[0],
+            "group_rank": place[1],
+            "paused": paused,
+            "hidden": hidden,
+        }
+        if isinstance(x, str):
+            return cls(name=b.name, post=poste.takes_model(b.definition), problem=x, **kept)
+        return cls(
+            name=x.name,
+            icon=x.icon,
+            color=x.color,
+            is_self=x.is_self,
+            model=x.model,
+            post=x.model == poste.NAME,
+            steward=x.steward is not None,
+            start=x.cards.start,
+            states=[ListedState(id=s.id, label=s.label, end=cast(End, s.end)) for s in x.cards.states],
+            columns=[ListedColumn(states=list(c.states)) for c in x.columns],
+            types=[ListedType(id=t.id, label=t.label) for t in x.cards.types],
+            **kept,
+        )
 
 
 class BoardListing(View):

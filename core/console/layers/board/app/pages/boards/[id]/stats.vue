@@ -5,9 +5,8 @@ const route = useRoute();
 const { dayTime } = useFormat();
 const tongue = useTongue();
 const id = computed(() => String(route.params.id));
-const { stays, stats, reading } = useBoardStays(id);
+const { stays, stats, failure } = useBoardStays(id);
 const facts = computed(() => (stats.value ? boardStatsFacts(stats.value, tongue.value) : []));
-useCrumbName(id, () => stays.value?.board_name);
 useHead({ title: () => t("board.stays.crumb") });
 </script>
 
@@ -15,7 +14,7 @@ useHead({ title: () => t("board.stays.crumb") });
   <AppPage>
     <template #title>{{ t('board.stays.heading') }}</template>
     <template #meta><BaseMeta class="meta--fixed"><span data-test="stays-help">{{ t('board.stays.help') }}</span></BaseMeta></template>
-    <p v-if="reading.failure.value" class="notice" role="alert" data-test="stays-failure">{{ reading.failure.value }}</p>
+    <p v-if="failure" class="notice" role="alert" data-test="stays-failure">{{ failure }}</p>
     <p v-else-if="!stays" class="board-none" data-test="stays-none">{{ t('board.stays.none') }}</p>
     <template v-else>
       <section class="board-stays" aria-labelledby="board-stays-span">

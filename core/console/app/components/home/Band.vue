@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import type { HomeBand, HomeFilter, HomeHealth, HomeScope } from "~/utils/home";
 
-defineProps<{ band: HomeBand; health: HomeHealth; filter: HomeScope; loading?: boolean }>();
+defineProps<{ band: HomeBand; health: HomeHealth | null; filter: HomeScope; loading?: boolean }>();   // `health`: null until it is read
 const emit = defineEmits<{ filter: [key: HomeFilter] }>();
 const ICONS: Record<HomeFilter, string> = { hand: "i-lucide-hand", agent: "i-lucide-play", queued: "i-lucide-pause", failed: "i-lucide-circle-alert" };
 </script>
 
 <template>
-  <section class="band" :aria-label="$t('shell.home.band.label')" :aria-busy="loading ? 'true' : undefined" :data-calm="band.calm ? '' : undefined" data-test="home-band">
-    <NuxtLink :to="health.to" class="band__health" :data-level="loading ? undefined : health.level" :title="$t('shell.home.health')" data-test="home-health">
-      <span class="band__dot" aria-hidden="true" /><b role="status" data-test="home-health-said">{{ loading ? $t('shell.home.band.reading') : health.headline }}</b>
+  <section class="band" :aria-label="$t('shell.home.band.label')" :aria-busy="loading || !health ? 'true' : undefined" :data-calm="band.calm ? '' : undefined" data-test="home-band">
+    <NuxtLink :to="health?.to ?? '/instance'" class="band__health" :data-level="health?.level" :title="$t('shell.home.health')" data-test="home-health">
+      <span class="band__dot" aria-hidden="true" /><b role="status" data-test="home-health-said">{{ health ? health.headline : $t('shell.home.band.reading') }}</b>
     </NuxtLink>
     <div class="band__counts">
       <button v-for="c in band.counts" :key="c.key" type="button" class="band__count" :data-filter="c.key" :data-tone="c.tone || undefined" :data-zero="c.zero || undefined" :aria-pressed="filter === c.key" :title="c.title" @click="emit('filter', c.key)">

@@ -52,6 +52,7 @@ def prompts(world):
 def test_bare_there_is_nothing_to_keep(world):
     assert world.instance.state().model_dump() == {
         "steward": None,
+        "speaker": None,
         "sessions": [],
         "defined": None,
         "problem": "",
@@ -84,6 +85,14 @@ def test_bare_there_is_nothing_to_keep(world):
         with pytest.raises(DomainError) as e:
             act()
         assert e.value.kind is Kind.NOT_FOUND and e.value.code == "NO_INSTANCE"
+
+
+def test_who_speaks_in_the_newest_session_is_said_with_it_be_it_the_steward_or_another_before_it(world, kept):
+    assert kept.state().speaker is None, "no session yet"
+    old_subject(world, kept)
+    assert (speaks := kept.state().speaker) is not None and speaks.id == "instance"
+    kept.start("Un autre.")
+    assert (speaks := kept.state().speaker) is not None and speaks.id == STEWARD
 
 
 def test_a_subject_is_a_conversation_of_the_instance_s_steward_played_by_its_agent(world, kept, tmp_path):

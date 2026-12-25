@@ -775,7 +775,7 @@ def test_trace_gives_each_run_its_tools_and_the_session_what_they_add_up_to(worl
     world.agent.usage(t2.run, used=80_000, window=200_000)
 
     d = world.sessions.trace("alpha")
-    assert d.session == t1.session and [r.n for r in d.runs] == [1, 2]
+    assert d.session == t1.session and [(r.n, r.status) for r in d.runs] == [(1, "done"), (2, "starting")]
     steps = [(s.say, s.tool and (s.tool.name, s.tool.output)) for s in d.runs[0].steps]
     assert steps == [("je lis", None), ("", ("Skill", "")), ("", ("Read", "42 lignes")), ("", ("Edit", ""))]
     assert [s.tool.name for s in d.runs[1].steps if s.tool] == ["mcp__github__get_me", "Edit"]

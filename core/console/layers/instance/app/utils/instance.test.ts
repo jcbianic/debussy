@@ -183,7 +183,7 @@ test("each act has its button, and those that restart everything want a confirma
 });
 
 const upkeepAt = (state: Phase["state"], kind: Phase["kind"] = null, update: Updating | null = null): Upkeep => ({
-  steward: null, sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, pace_held: "", queue_held: "", closed: null, quota_queued: 0, ledger: 74, reads: 74,
+  steward: null, speaker: null, sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, pace_held: "", queue_held: "", closed: null, quota_queued: 0, ledger: 74, reads: 74,
   phase: { state, kind, asked_at: "a", done_at: null, why: "", debussy: "", target: "", stage: "", pin: "" }, attention: [], update,
 });
 
@@ -369,6 +369,7 @@ test("an extension's state is said, with a tone, and its cause when it is not lo
 });
 
 test("the extensions are counted in a line, and a restart is announced only when the file differs from what runs", () => {
+  assert.equal(instanceExtensionsSaid(undefined, FR_TONGUE), "…", "not read yet");
   assert.equal(instanceExtensionsSaid([], FR_TONGUE), "aucune déclarée");
   assert.equal(instanceExtensionsSaid([{ name: "a", state: "loaded", why: "" }, { name: "b", state: "off", why: "" }], FR_TONGUE), "2 déclarées · 1 chargée");
   assert.equal(instanceExtensionsRestart(null, FR_TONGUE), "");

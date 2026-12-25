@@ -2,7 +2,8 @@ import type { BoardKeeper, BoardStewards, BoardStewardState, BoardStewardsView }
 
 export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () => boolean) {
   const api = useBoardsApi();
-  const read = usePolledRead<BoardStewards | null>(() => `board-stewards-${toValue(board)}`, () => (problem() ? Promise.resolve(null) : api.stewards(toValue(board))), { watch: [() => problem()], ms: 60_000 });
+  const asked = () => boardReads(api).stewards(toValue(board));
+  const read = usePolledRead<BoardStewards | null>(() => asked().key, () => (problem() ? Promise.resolve(null) : asked().fetch()), { watch: [() => problem()], ms: 60_000 });
   const stewards = computed<BoardStewardState[]>(() => read.data.value?.stewards ?? []);
   /** Its watch (who keeps which stalled card, at which try), what the tiles badge: from this read, none read apart (ADR 0040). */
   const watch = computed(() => boardWatchOf(read.data.value));

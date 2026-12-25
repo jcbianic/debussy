@@ -83,3 +83,19 @@ test("a reader who goes down in what they unfolded is left there", async () => {
   assert.equal(api.atBottom.value, false);
   assert.equal(calls.length, before);
 });
+
+test("a jump to a run lands at once and holds: what arrives before its scroll is heard of does not pull the reader back; at the end again, they are followed again", async () => {
+  const { api, el, calls } = mounted();
+  await nextTick();
+  await nextTick();
+  api.leave();
+  el.scrollTop = 40;
+  api.follow();   // a read arrives
+  await nextTick();
+  assert.deepEqual([calls.length, el.scrollTop], [1, 40]);
+  api.measure();
+  assert.equal(api.atBottom.value, false);
+  await api.toBottom();
+  api.measure();
+  assert.deepEqual([api.atBottom.value, calls.at(-1)], [true, { top: 900 }], "no glide is asked for");
+});

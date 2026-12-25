@@ -73,6 +73,7 @@
     3.5%, 100% { opacity: 0; }
   }
   @keyframes curtain-bob { 50% { transform: translateY(calc(1 * var(--sk-px))); } }
+  .curtain-host[data-state="failed"] .curtain :where(.curtain__layer) { animation-play-state: paused; }   /* never `*`: Reka writes `data-state` on all it opens, and Chrome would restyle all that each one holds */
 }
 
 /* Bare: no scene, a plain ground; the cartouche stays. site/src/build.py cuts the scene's CSS here. */
@@ -99,7 +100,6 @@ html[data-curtain="bare"] .curtain__world { display: none; }
   .curtain__by-name { display: inline; }
 }
 
-.curtain-host[data-state="failed"] .curtain * { animation-play-state: paused; }
 .curtain-host[data-state="failed"] .curtain__world { opacity: 0.45; }
 .curtain-host[data-state="failed"] .curtain .curtain__cartouche { display: none; }
 .curtain-host:is([data-state="up"], [data-state="hub"]) .curtain { animation: none; --sk-curtain-lag: 0s; }

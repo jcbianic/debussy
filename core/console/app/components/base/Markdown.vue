@@ -29,7 +29,7 @@ watch([() => route.hash, blocks], reach, { flush: "post" });
 <template>
   <div ref="root" :class="[slots.unit ? 'md-units' : 'md', { 'md--page': page }]">
     <template v-if="slots.unit">
-      <template v-for="u in units" :key="u.from"><slot name="unit" :from="u.from" :to="u.to" :unit="u" :under="under" /></template>
+      <template v-for="(u, i) in units" :key="u.from"><slot name="unit" :from="u.from" :to="u.to" :unit="u" :under="under" :first="!i" :last="i === units.length - 1" /></template>
     </template>
     <BaseMarkdownBlock v-for="(b, i) in blocks" v-else :key="i" :block="b" :under="under" />
   </div>

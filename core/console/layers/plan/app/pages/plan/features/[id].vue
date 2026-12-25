@@ -4,7 +4,7 @@ const { t } = useI18n();
 const key = computed(() => `feature:${String(route.params.id)}`);
 const view = usePlanFeature(key);
 await view.ready;
-definePageMeta({ crumbs: [{ label: tk("plan.title"), to: `${planPath()}?vue=route` }] });
+definePageMeta({ crumbs: [{ label: tk("plan.title"), to: `${planPath()}?vue=route` }], reads: ({ params }) => [planReads().feature(`feature:${String(params.id)}`)] });
 // a trail, not a named param: the param is a number, which a card's crumb may hold too
 useCrumbs(() => view.feature.value ? [{ label: t("plan.title"), to: `${planPath()}?vue=route` }, { label: view.feature.value.title, verbatim: true }] : undefined);
 useHead({ title: () => view.feature.value?.title ?? t("plan.title") });

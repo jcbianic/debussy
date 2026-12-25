@@ -63,6 +63,24 @@ def test_a_queued_card_says_the_same_rank_on_its_page_and_on_its_board_searched(
     assert said(placed(agree.cards.reads.on_board("agree", query="Gamma"))[gamma].activity) == on_page
 
 
+def test_a_capacity_set_while_a_card_in_line_is_read_is_the_next_read_s(agree, monkeypatch):
+    """What limits a board is asked once a read: its line would else be counted on cards whose work was not read."""
+    agree.boards.set_capacity("agree", SetCapacity(value=1))
+    gamma = [new(agree, title) for title in ("Alpha", "Beta", "Gamma")][-1]
+    agree.boards.set_capacity("agree", SetCapacity(value=0))
+    reading = agree.cards._reading
+    clock = reading._clock
+
+    def meanwhile():
+        agree.boards.set_capacity("agree", SetCapacity(value=1))
+        return clock()
+
+    with monkeypatch.context() as at:
+        at.setattr(reading, "_clock", meanwhile)
+        assert agree.cards.get(str(gamma)).activity.word == "unstarted"
+    assert said(agree.cards.get(str(gamma)).activity) == ("queued", 2)
+
+
 def test_a_card_in_line_at_its_state_says_the_same_rank_on_its_page_and_on_its_board_by_agent(agree):
     agree.boards.set_capacity("agree", SetCapacity(value=1, state="landing"))
     a = new(agree, "A", "work")
@@ -250,18 +268,24 @@ def test_a_card_with_a_demand_pending_shows_it_the_same_on_its_page_its_board_an
     assert world.cards.list(board="asked", ids=[c], activity=True).activity[c] == on_page
 
 
-def test_a_listing_reads_the_work_of_its_page_alone_on_a_board_that_tracks_no_figure(agree, monkeypatch):
-    for title in ("Alpha", "Beta", "Gamma", "Delta"):
-        new(agree, title)
+def works_read(w, monkeypatch):
+    """The owners whose work is read from now on, as they are asked."""
     asked: list[str] = []
-    reach = agree.assignments.reach
+    reach = w.assignments.reach
 
     def reached(owners, *args, **kwargs):
         owners = list(owners)
         asked.extend(owners)
         return reach(owners, *args, **kwargs)
 
-    monkeypatch.setattr(agree.assignments, "reach", reached)
+    monkeypatch.setattr(w.assignments, "reach", reached)
+    return asked
+
+
+def test_a_listing_reads_the_work_of_its_page_alone_on_a_board_that_tracks_no_figure(agree, monkeypatch):
+    for title in ("Alpha", "Beta", "Gamma", "Delta"):
+        new(agree, title)
+    asked = works_read(agree, monkeypatch)
     [page] = agree.cards.list(board="agree", limit=1, activity=True).cards
     # the page's activity is its own card's (the line counted on the board's cards, whose work is read only when a capacity or a pause
     # may hold the card), and a board without targets has no figure out: the work of the other cards is not read (before: all of it,
@@ -282,6 +306,82 @@ def test_the_open_cards_are_listed_on_as_many_statements_for_ten_cards_as_for_on
 
     # each board's cycles read once, not each card's (before: 4756 statements at five times the bench)
     assert statements(1) == statements(10)
+
+
+def test_the_home_reads_the_open_cards_and_those_that_ended_these_last_days_and_not_the_others(agree, monkeypatch):
+    agree.at = "2026-11-01T12:00:00Z"
+    kept, old, late = new(agree, "Ouverte"), new(agree, "Finie"), new(agree, "Finie hier")
+    agree.cards.set(str(old), Change.to_state("done"))
+    agree.at = "2026-11-07T12:00:00Z"
+    agree.cards.set(str(late), Change.to_state("done"))
+    agree.at = "2026-11-08T12:00:00Z"
+
+    def doing(days):
+        [on] = agree.cards.reads.doing(["agree"], days)
+        return [c.id for c in on.cards]
+
+    assert (doing(0), doing(6), doing(7)) == ([kept], [late, kept], [late, old, kept])
+    asked = works_read(agree, monkeypatch)
+    doing(6)
+    assert set(asked) == {f"card:{late}"}, "the open one is read with what awaits and the boards' lines: at this mark it is known"
+
+
+def test_the_home_says_of_each_card_what_its_page_says_and_of_a_board_that_does_not_read_its_cards_alone(agree, monkeypatch):
+    agree.boards.set_capacity("agree", SetCapacity(value=1))
+    running, ended, queued = new(agree, "Alpha"), new(agree, "Beta", "other"), new(agree, "Gamma")
+    agree.cards.set(str(ended), Change.to_state("done"))
+    [on, none] = agree.cards.reads.doing(["agree", "nowhere"], 7)
+    assert [(c.id, c.word) for c in on.cards] == [(queued, "queued"), (ended, "done"), (running, "running")] and none.cards == []
+    for c in on.cards:
+        page = agree.cards.get(str(c.id))
+        assert (c.title, c.state, c.state_at) == (page.card.title, page.card.state, page.card.state_at)
+        assert (c.word, c.since, c.handler_name) == (page.activity.word, page.activity.since, page.activity.handler_name)
+
+    def gone(*args, **kwargs):
+        raise not_found("UNKNOWN", "le fichier du board ne se lit pas")
+
+    agree.at = "2026-12-24T12:00:00Z"
+    monkeypatch.setattr(agree.boards, "holding", gone)
+    assert [(c.id, c.word) for c in agree.cards.reads.doing(["agree"], 7)[0].cards] == [(queued, ""), (ended, ""), (running, "")]
+    assert agree.cards.reads.doing([], 7) == []
+
+
+def test_a_page_that_holds_the_whole_list_reads_it_once(world):
+    world.define("agree", BOARD)
+    for title in ("Une", "Deux"):
+        new(world, title)
+
+    def statements(limit: int) -> int:
+        world.cards.list(limit=limit, activity=True)
+        with world.ledger.metered() as took:
+            assert world.cards.list(limit=limit, activity=True).total == 2
+        return int(took.statements)
+
+    assert statements(0) == statements(2) == statements(1) - 1  # a page of one reads the others, for their figures
+
+
+def test_a_listing_of_many_boards_says_what_each_board_says_on_as_many_statements_as_of_two(world):
+    def statements(n: int) -> int:
+        w = type(world)()
+        boards = [f"b{i}" for i in range(n)]
+        for b in boards:
+            w.define(b, BOARD.replace("Accord", f"Accord {b}"))
+            w.boards.set_capacity(b, SetCapacity(value=1))  # a card waits its place: the rest of its board's line counts, and is read
+            w.boards.set_capacity(b, SetCapacity(value=1, state="landing"))
+        cards = [w.cards.create(NewCard(title=t, board=b, type="work")).id for t in ("Une", "Deux", "Trois") for b in boards]
+        for c in cards[n:]:
+            w.cards.set(str(c), Change.to_state("landing"))
+        with w.ledger.metered() as took:
+            page = w.cards.list(limit=n, activity=True)  # the last card of each board, the rest of its line on the next page
+        assert [c.id for c in page.cards] == cards[: -n - 1 : -1]
+        for c in page.cards:
+            assert said(page.activity[c.id]) == ("queued", 2)
+            assert page.activity[c.id] == placed(w.cards.reads.on_board(c.board))[c.id].activity
+        w.close()
+        return int(took.statements)
+
+    # one reading of activity for every board of the page (before: each board's own, 434 statements for the 13 boards of a page of 200)
+    assert statements(2) == statements(6)
 
 
 def test_a_listing_gives_a_drawn_split_s_mother_and_sub_cards_the_activity_of_their_page(world):
@@ -313,6 +413,24 @@ def test_a_board_that_goes_while_a_listing_reads_it_leaves_the_activity_of_the_o
     listed = agree.cards.list(activity=True)
     assert {c.id for c in listed.cards} >= {kept, lost}
     assert kept in listed.activity and lost not in listed.activity
+
+
+def test_a_board_that_goes_once_its_cards_are_read_leaves_the_home_what_it_read(agree, monkeypatch):
+    agree.define("gone", BOARD.replace("Accord", "Parti"))
+    kept, lost = new(agree, "Gardée"), agree.cards.create(NewCard(title="Perdue", board="gone", type="work")).id
+    ended = new(agree, "Finie")
+    agree.cards.set(str(ended), Change.to_state("done"))
+    reads, cycles = agree.cards.reads, agree.boards.cycles
+    first = reads.doing(["agree", "gone"], ended_days=7), reads.lines()
+    assert [[c.id for c in b.cards] for b in first[0]] == [[ended, kept], [lost]]
+
+    def deleted(board):
+        if board == "gone":  # deleted between the read of its cards and what is made of them
+            raise not_found("UNKNOWN", f"pas de board {board!r}")
+        return cycles(board)
+
+    monkeypatch.setattr(agree.boards, "cycles", deleted)
+    assert (reads.doing(["agree", "gone"], ended_days=7), reads.lines()) == first
 
 
 def test_the_cards_of_a_board_that_no_longer_reads_are_listed_open(agree):

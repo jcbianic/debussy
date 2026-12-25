@@ -33,9 +33,10 @@ const failed = reactive(new Set<string>());
 onMounted(() => { ready = true; for (const b of bubbles.value) if (b.face) probeFace(b.face, () => failed.add(b.face)); });
 const SPARK = 650, SIGN_LIFE = 1500, FLASH = 1200;
 function kick() { if (!frame && !calm.value) frame = requestAnimationFrame(tick); }
+const GLIDE = 24;   // ms: what goes 300 px is in its place in .18 s
 function tick(now: number) {
   frame = 0;
-  const k = 1 - Math.exp(-Math.min(50, last ? now - last : 16) / 85);
+  const k = 1 - Math.exp(-Math.min(50, last ? now - last : 16) / GLIDE);
   const next: Record<string, Pose> = {};
   let busy = false;
   for (const [key, goal] of Object.entries(targets.value)) { const s = cardGlideStep(pose.value[key] ?? goal, goal, k); next[key] = s.next; busy ||= s.busy; }

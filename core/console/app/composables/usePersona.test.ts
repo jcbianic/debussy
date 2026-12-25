@@ -57,3 +57,19 @@ test("a session over (401) leads back to the door, as every read does, before th
   assert.deepEqual(nuxt.navigations, [{ path: "/login", query: { then: "/sessions/s1" } }]);
   await unmount();
 });
+
+test("the conversation waits a moment for who speaks in it, once it says whose it is, to be drawn with them", async () => {
+  gateway.on(route("assignment:1"), ravel);
+  const owner = ref("");
+  let read!: () => void;
+  const { result, unmount } = await mountComposable(() => usePersona(owner, new Promise<void>((r) => { read = r; })));
+  let ready = false;
+  void result.ready.then(() => { ready = true; });
+  await tick(1_000);
+  assert.equal(ready, false, "whose session it is is not known yet");
+  owner.value = "assignment:1";
+  read();
+  await tick(0);
+  assert.deepEqual([ready, result.persona.value?.name], [true, "Ravel"]);
+  await unmount();
+});

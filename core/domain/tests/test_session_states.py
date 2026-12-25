@@ -67,6 +67,23 @@ def test_a_session_is_busy_while_it_goes_or_its_tree_works_and_rests_otherwise(w
     assert not make(world, "alone", "ticket:2", cost=1.0).busy
 
 
+def test_sessions_read_together_each_say_their_own_tree_and_what_waits_for_them(world):
+    alone, top = make(world, "alone", "ticket:1", cost=1.0), make(world, "top", "ticket:2", cost=2.0)
+    below = make(world, "below", "session:top", cost=0.5)
+    for n in range(world.sessions.capacity().cap):
+        make(world, f"busy-{n}", f"ticket:busy-{n}")  # the house is full: what is told now waits
+    for at, name in (("2026-11-08T10:00:00Z", "below"), ("2026-11-08T10:05:00Z", "below"), ("2026-11-08T10:10:00Z", "alone")):
+        world.at = at
+        world.sessions.tell(Tell(name=name, text="encore"), DIRECTOR)
+    got = world.sessions.states([alone.id, top.id, below.id])
+    said = {x.name: (x.pending, x.pending_since, x.tree_active, x.tree_pending, x.tree_cost_usd) for x in got.values()}
+    assert said == {
+        "alone": (1, "2026-11-08T10:10:00Z", 0, 0, 1.0),
+        "top": (0, "", 0, 1, 2.5),
+        "below": (2, "2026-11-08T10:00:00Z", 0, 0, 0.5),
+    }
+
+
 def test_an_unknown_id_is_left_out_and_no_id_reads_nothing(world):
     assert world.sessions.states([]) == {}
     assert queries(world, lambda: world.sessions.states([])) == []

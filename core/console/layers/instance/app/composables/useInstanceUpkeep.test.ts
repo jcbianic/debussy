@@ -222,3 +222,16 @@ test("leaving Home reads nothing at once; coming back to it reads at once", asyn
   assert.equal(reads(), before + 1);
   await unmount();
 });
+
+test("an upkeep never read says why it is not, until a turn reads it; one read once is not taken back by a turn that fails", async () => {
+  gateway.on("GET /api/instance/upkeep", () => { throw gateway.failure(422, "library.toml ne se lit pas"); });
+  const { result, unmount } = await open();
+  assert.match(result.unreadable.value, /library\.toml ne se lit pas/);
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  await tick(10_000);
+  assert.equal(result.unreadable.value, "");
+  gateway.on("GET /api/instance/upkeep", () => { throw gateway.failure(502, "passerelle arrêtée"); });
+  await tick(10_000);
+  assert.equal(result.unreadable.value, "");
+  await unmount();
+});

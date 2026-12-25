@@ -219,6 +219,61 @@ def test_the_list_is_by_id_searched_and_paged(world):
     assert kind_of(lambda: world.boards.list(offset=-1)) == (Kind.INVALID, "PAGE")
 
 
+LISTED = (
+    '[board]\nname = "Deux"\ndescription = "Ce qu\'il livre."\nicon = "rocket"\ncolor = "teal"\n'
+    '[[types]]\nid = "fix"\nlabel = "Correctif"\n[[types.artifacts]]\nid = "review"\n'
+    '[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\nend = "success"\n'
+    '[[columns]]\nid = "last"\nstates = ["done"]\n[[columns]]\nid = "first"\nstates = ["todo"]\n'
+)
+
+
+def test_the_list_says_of_a_board_what_a_list_draws_and_leaves_the_rest_to_the_board(world):
+    world.define("b", LISTED)
+    world.groups = (("Famille", ("b",)),)
+    world.boards.set_pause("b", SetPause(paused=True))
+    (b,) = mine(world)
+    assert b.model_dump() == {
+        "id": "b",
+        "name": "Deux",
+        "icon": "rocket",
+        "color": "teal",
+        "is_self": False,
+        "group": "Famille",
+        "group_rank": 0,
+        "paused": True,
+        "hidden": False,
+        "model": "",
+        "post": False,
+        "steward": True,
+        "start": "todo",
+        "states": [{"id": "todo", "label": "À faire", "end": ""}, {"id": "done", "label": "Fait", "end": "success"}],
+        "columns": [{"states": ["done"]}, {"states": ["todo"]}],
+        "types": [{"id": "fix", "label": "Correctif"}],
+        "updated_at": world.boards.get("b").board.updated_at,
+        "problem": "",
+    }
+
+
+def test_the_list_keeps_a_board_that_no_longer_reads_by_its_name_and_says_why(world):
+    world.define("b", TWO)
+    world.outdate("b", OLD)
+    (b,) = mine(world)
+    assert (b.name, b.icon, b.states, b.columns, b.types, b.steward) == ("Deux", "kanban", [], [], [], True)
+    assert b.problem == world.boards.get("b").board.problem != ""
+
+
+def test_the_list_reads_the_ledger_as_many_times_for_five_boards_as_for_one(world):
+    def statements(n):
+        w = type(world)()
+        for i in range(n):
+            w.define(f"b{i}", TWO.replace("Deux", f"Deux {i}"))
+        with w.ledger.metered() as took:
+            assert len(mine(w)) == n
+        return took.statements
+
+    assert statements(1) == statements(5)  # every page of the console reads it: nothing it says is asked a board at a time
+
+
 def test_the_pass_registers_the_valid_files_of_the_folder_and_the_list_says_why_the_others_are_not_boards(world):
     world.folder.mkdir(parents=True)
     (world.folder / "deux.toml").write_text(TWO)
@@ -537,7 +592,7 @@ def test_the_listing_stats_the_agents_files_once_whatever_the_number_of_boards(w
             w.boards.list()
         return len(stats)
 
-    assert statted_by(1) == statted_by(5)  # each board names the agents of its posts on one look at their files
+    assert statted_by(1) == statted_by(5)  # one look at their files, however many boards
 
 
 def test_a_board_declaring_an_agent_no_longer_reads_and_says_where_the_text_goes(world):
@@ -1354,7 +1409,7 @@ def test_a_boards_issue_groups_are_set_in_the_ledger_and_shown_with_their_filter
     assert [g.id for g in world.boards.get("b").board.issues] == ["backlog", "closed"] and world.boards.get("b").board.issues[
         1
     ].state == "closed"
-    assert [g.id for g in next(x for x in world.boards.list().boards if x.id == "b").issues] == ["backlog", "closed"]
+    assert world.boards.issue_groups() == {"b": ["backlog", "closed"]}
     assert not (world.folder / "b.toml").read_text().count("backlog")
     again = world.boards.group("b", GroupIssues(id="backlog", label="Mes issues", assignee="octocat")).groups
     assert [(g.id, g.label, g.assignee, g.milestone) for g in again] == [
@@ -1367,6 +1422,18 @@ def test_a_boards_issue_groups_are_set_in_the_ledger_and_shown_with_their_filter
     assert (kept.status, kept.criteria) == ("Todo", "ouvertes · assignées à vous (@me) · statut « Todo »")
 
 
+def test_the_issue_groups_of_every_board_are_read_at_once_in_the_lists_order_without_the_pull_groups(world):
+    for id in ("a", "b", "c"):
+        grouped(world, id)
+    world.define("d", TWO)  # none: it is not said
+    world.boards.ungroup("a", "backlog")
+    world.boards.group("a", GroupIssues(id="prs", kind="pulls"))
+    world.groups = (("", ("c",)),)
+    with world.ledger.metered() as took:
+        assert list(world.boards.issue_groups().items()) == [("c", ["backlog", "closed"]), ("a", ["closed"]), ("b", ["backlog", "closed"])]
+    assert took.statements == 1
+
+
 def test_an_unreadable_board_still_serves_its_issue_groups_in_the_ledgers_order(world):
     grouped(world)
     world.outdate("b", OLD)
@@ -1376,7 +1443,7 @@ def test_an_unreadable_board_still_serves_its_issue_groups_in_the_ledgers_order(
         ("backlog", "open", "ouvertes · assignées à vous (@me) · milestone « v5 »"),
         ("closed", "closed", "fermées"),
     ]
-    assert [g.id for g in next(x for x in world.boards.list().boards if x.id == "b").issues] == ["backlog", "closed"]
+    assert world.boards.issue_groups() == {"b": ["backlog", "closed"]}
 
 
 def test_a_group_out_of_its_rules_or_on_no_board_is_refused_and_one_removed_is_gone(world):
@@ -1431,7 +1498,7 @@ def test_a_boards_capacity_is_set_in_the_ledger_shown_by_the_board_and_zero_lift
     assert world.boards.get("b").board.capacity == 0 and world.boards.capacity("b") == 0
     assert world.boards.set_capacity("b", SetCapacity(value=3)).capacity == 3
     assert world.boards.capacity("b") == 3
-    assert world.boards.get("b").board.capacity == 3 and next(x for x in world.boards.list().boards if x.id == "b").capacity == 3
+    assert world.boards.get("b").board.capacity == 3
     assert world.boards.edit("b", TWO.replace("Deux", "Deux bis")).capacity == 3
     assert not (world.folder / "b.toml").read_text().count("capacity")
     assert world.boards.set_capacity("b", SetCapacity(value=0)).capacity == 0
@@ -1460,7 +1527,6 @@ def test_a_states_capacity_counts_for_nothing_once_the_file_no_longer_declares_i
     assert view.state_capacity == {"todo": 1}
     assert world.boards.state_capacity("b") == {"todo": 1}
     assert world.boards.get("b").board.state_capacity == {"todo": 1}
-    assert next(x for x in world.boards.list().boards if x.id == "b").state_capacity == {"todo": 1}
     assert world.boards.edit("b", THREE).state_capacity == {"todo": 1, "doing": 2}
 
 

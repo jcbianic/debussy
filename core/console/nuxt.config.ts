@@ -6,10 +6,11 @@ import { delimiter, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { headScript } from "./app/utils/appearance";
 import { coldCurtain } from "./app/utils/curtain";
+import { earlyScript } from "./app/utils/early";
 
-// Cold start: `/` is drawn in the browser (ssr: false), behind the curtain that the first byte carries. Nuxt takes this template out when the
-// app has drawn the page (`spaLoadingTemplateLocation: "body"`). It has no Vue and no useHead: a script sets <html data-palette data-style>
-// from the cookies, with the defaults of utils/appearance.ts, as color-mode does for the mode. `build:before` writes it into the build folder.
+// Cold start: a console that has just started, or whose gateway does not answer, leaves `/` to the browser (server/utils/warm.ts), behind the curtain that
+// the first byte carries. Nuxt takes this template out when the app has drawn the page (`spaLoadingTemplateLocation: "body"`). It has no Vue and no useHead: a script
+// sets <html data-palette data-style> from the cookies, with the defaults of utils/appearance.ts, as color-mode does for the mode. `build:before` writes it into the build folder.
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const curtainTemplate = here(".nuxt/curtain-template.html");
 function writeCurtainTemplate() {
@@ -43,23 +44,24 @@ export default defineNuxtConfig({
     // A catalogue's address carries the hash of every layer's catalogues: a browser keeps it a year instead of asking it again every 10 s.
     experimental: { typedOptionsAndMessages: "default", httpCacheDuration: 31536000 },
   },
-  css: ["~/assets/css/main.css"],
+  css: ["~/assets/css/tailwind.css", "~/assets/css/main.css"],
+  // `<NuxtLink>` is the console's own (app/components/NuxtLink.ts): Nuxt's has a priority of 10, and a folder of components the number of its layers.
+  components: [{ path: "~/components", priority: 100 }],
   // A page's scripts come in a few files, never one for each set of modules two pages share (a hundred files a page, asked six at a time on a network, each linked by hand at
   // a navigation): what the app starts with, the shell (the layout and all it draws, on every page), and what pages share, by the pages that share it.
   vite: { $client: { build: { rolldownOptions: { output: { codeSplitting: { groups: [
     { name: "core", tags: ["$initial"], priority: 3 },
     { name: "shell", test: /[\\/]app[\\/]layouts[\\/]default\.vue/, priority: 2 },
-    { name: "shared", minShareCount: 2, entriesAware: true, entriesAwareMergeThreshold: 20_000, priority: 1 },
+    { name: "shared", minShareCount: 2, entriesAware: true, entriesAwareMergeThreshold: 10_000, priority: 1 },
   ] } } } } } },
   // Dark for whoever has chosen nothing (color-mode remembers a choice, « Auto » included, in localStorage, and keeps it).
   colorMode: { preference: "dark", fallback: "dark", classSuffix: "" },
   // /api/** is relayed by server/api/[...path].ts (after the Host and Origin check), not by a route rule: those run before the middleware.
   runtimeConfig: { coreUrl: "http://127.0.0.1:3151" },   // NUXT_CORE_URL sets it when the console runs: a build serves any gateway
-  routeRules: { "/": { ssr: false } },
   spaLoadingTemplate: curtainTemplate,
-  // Nothing is fetched on speculation: a link loads its page when the pointer or the focus comes to it, not as soon as it is seen (the
-  // sidebar links to every page, so each load would fetch and evaluate them all), and the first bytes carry no `<link rel=prefetch>` of
-  // the chunks a page might import one day.
+  // A page is asked for when the reader comes to its link (plugins/ahead.client.ts: its code when he reaches it, what it reads once he rests on it; the option is for the links
+  // Nuxt UI draws), not as soon as the link is seen (the sidebar links to every page, so each load would fetch and evaluate them all), and the first bytes carry no
+  // `<link rel=prefetch>` of the chunks a page might import one day.
   experimental: { spaLoadingTemplateLocation: "body", defaults: { nuxtLink: { prefetchOn: { visibility: false, interaction: true } } } },
   hooks: {
     "build:before": writeCurtainTemplate,
@@ -68,7 +70,7 @@ export default defineNuxtConfig({
   // Where the build is written: .output by default; .output-next when an update builds the next console while this one serves, then puts it in its
   // place (core/cli/debussy_cli/stack.py, next_console_steps and switch_console).
   // The assets are compressed once, at the build (brotli at its best, and gzip), and served so to a browser that accepts it: entry.css
-  // weighs 843 KB raw, 86 KB in brotli. Nothing is compressed per answer here, so serving one costs what serving the raw file did.
+  // weighs 818 KB raw, 105 KB in brotli. Nothing is compressed per answer here, so serving one costs what serving the raw file did.
   nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR || ".output" }, compressPublicAssets: { gzip: true, brotli: true } },
   // No source map of the server: nothing reads one (Debussy runs it without `--enable-source-maps`), and writing them takes the build from 3 GB to 4 at its peak,
   // over what the queue lets a job weigh on a machine of 16.
@@ -87,9 +89,11 @@ export default defineNuxtConfig({
   },
   // The styles name their fonts in --sk-font-* tokens, never in a font-family the module would find: each family is declared globally.
   // Only the subsets French and English write (latin, and latin-ext for the names they quote): no face for Cyrillic, Greek or Vietnamese,
-  // which the console never writes; a text in those scripts is drawn in the system's face.
+  // which the console never writes; a text in those scripts is drawn in the system's face. Never the reader's own copy of a family (`local()`):
+  // a page names in its head the files it is drawn with (modules/fonts), and the browser asked the system for 14 copies before its first image.
   fonts: {
     defaults: { subsets: ["latin", "latin-ext"] },
+    experimental: { disableLocalFallbacks: true },
     families: [
       { name: "Schibsted Grotesk", provider: "google", global: true, weights: [400, 500, 600, 700] },
       { name: "JetBrains Mono", provider: "google", global: true, weights: [400, 500, 600] },
@@ -106,8 +110,9 @@ export default defineNuxtConfig({
   // The tab's title and its favicon are the instance's: the layout sets them (its titleTemplate, the favicon under the same key).
   // The door leaves for the console: a layout transition (layouts/door.vue is the door's layout; a transition plays only if the branch that leaves
   // was drawn inside one). Not `out-in`: the scene, fixed, fades over the page already drawn (`.curtain-leave-*`, components/curtain.css).
+  // What the reader presses and types before the page is live is kept from the first byte (utils/early.ts).
   app: {
-    head: { link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: "/debussy.svg" }] },
+    head: { link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: "/debussy.svg" }], script: [{ key: "early", innerHTML: earlyScript() }] },
     layoutTransition: { name: "curtain" },
   },
   devtools: { enabled: false },

@@ -19,12 +19,23 @@ from debussy.kernel.caller import Caller, Owner
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.sqlite import PAIRS, Ledger, pairs
 from debussy.kernel.text import clipped_title
-from debussy.session.model import Event, Listed, Message, ModelUsage, Period, Run, SessionEntry, Working, cut_by_quota, leaving
+from debussy.session.model import (
+    SAID_MAX,
+    Event,
+    Listed,
+    Message,
+    ModelUsage,
+    Period,
+    Run,
+    SessionEntry,
+    SessionState,
+    cut_by_quota,
+    leaving,
+)
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
-SAID_MAX = 200
 MIN_PREFIX = 4
 
 # One entry of `schema.MIGRATIONS` each: a change of these tables is a new constant here and a new entry at the end of that tuple, never an edit of an old one.
@@ -327,36 +338,45 @@ SCHEMA_V29 = """
     ALTER TABLE sessions ADD COLUMN last_ask INTEGER NOT NULL DEFAULT 0;
 """
 
+# What a list asks of every session, read from an index: a row is some 4 KB, most of it what the session was launched with. The sessions not
+# archived in the order they started, with what narrows and counts them (`archived_at`, though NULL there, lets the index answer alone);
+# those of a role; and, by owner, which are archived and what each cost.
+SCHEMA_V30 = """
+    CREATE INDEX sessions_open ON sessions(started_at, status, owner_kind, archived_at) WHERE archived_at IS NULL;
+    CREATE INDEX sessions_role ON sessions(role);
+    DROP INDEX sessions_owner;
+    CREATE INDEX sessions_owner ON sessions(owner_kind, owner_ref, archived_at, cost_usd);
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
 _PARTY: dict[str, type[Owner] | type[Caller]] = {"owner": Owner, "requester": Caller, "requested_by": Caller, "by": Caller, "actor": Caller}
 _LIVE = "('starting', 'running')"
-_FROM = (
-    " FROM sessions s"
-    " LEFT JOIN sessions o ON s.owner_kind = 'session' AND o.id = s.owner_ref"
-    " LEFT JOIN sessions q ON s.requester_kind = 'session' AND q.id = s.requester_ref"
+# What a read says of a session besides its row, joined once each: the messages that wait for it (`w`, grouped once for the whole
+# statement: few wait at once), its last run (`r`), and the last message a run of it read (`h`).
+_WAITING = (
+    "WITH w AS MATERIALIZED (SELECT session_id, COUNT(*) AS n, MIN(at) AS since FROM messages WHERE state = 'pending' GROUP BY session_id)"
 )
+_NOW = (
+    " LEFT JOIN w ON w.session_id = s.id"
+    " LEFT JOIN runs r ON r.rowid = (SELECT x.rowid FROM runs x WHERE x.session_id = s.id ORDER BY x.n DESC LIMIT 1)"
+    " LEFT JOIN messages h ON h.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered')"
+)
+_OWNER = " LEFT JOIN sessions o ON s.owner_kind = 'session' AND o.id = s.owner_ref"
 _LISTED = (
-    "SELECT s.*,"
-    " (SELECT COUNT(*) FROM runs r WHERE r.session_id = s.id) AS n_runs,"
-    " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS n_pending,"
-    " COALESCE((SELECT r.result <> '' FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1), 0) AS said,"
-    " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending') AS pending_since,"
+    f"{_WAITING} SELECT s.*, (SELECT COUNT(*) FROM runs x WHERE x.session_id = s.id) AS n_runs,"
+    " COALESCE(w.n, 0) AS n_pending, COALESCE(w.since, '') AS pending_since,"
     " (SELECT COUNT(*) FROM sessions c WHERE c.owner_kind = 'session' AND c.owner_ref = s.id AND c.archived_at IS NULL) AS n_sub_sessions,"
-    " (SELECT m.state FROM messages m WHERE m.id = s.last_ask) AS ask_state,"
-    " (SELECT r.status FROM messages m JOIN runs r ON r.id = m.run_id WHERE m.id = s.last_ask) AS ask_status,"
-    " (SELECT r.result FROM messages m JOIN runs r ON r.id = m.run_id WHERE m.id = s.last_ask) AS ask_result,"
-    " (SELECT r.result FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_result,"
-    " (SELECT r.missing FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_missing,"
-    " (SELECT r.status FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_status,"
-    " (SELECT r.rate_limits FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_rate_limits,"
-    " (SELECT r.ended_at FROM runs r WHERE r.session_id = s.id ORDER BY r.n DESC LIMIT 1) AS last_ended_at,"
-    " (SELECT m.sender_kind FROM messages m WHERE m.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered'))"
-    " AS heard_kind,"
-    " (SELECT m.sender_ref FROM messages m WHERE m.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered'))"
-    " AS heard_ref,"
-    " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name" + _FROM
+    " k.state AS ask_state, a.status AS ask_status, a.result AS ask_result,"
+    " r.result AS last_result, r.missing AS last_missing, r.status AS last_status, r.rate_limits AS last_rate_limits,"
+    " r.ended_at AS last_ended_at, h.sender_kind AS heard_kind, h.sender_ref AS heard_ref,"
+    " COALESCE(o.name, '') AS owner_name, COALESCE(q.name, '') AS requester_name"
+)
+# Beside them, who asked for it, and of a session that leaves the request of its last run (`k`) and the run that read it (`a`).
+_SHOWN = (
+    f"{_OWNER} LEFT JOIN sessions q ON s.requester_kind = 'session' AND q.id = s.requester_ref{_NOW}"
+    " LEFT JOIN messages k ON k.id = s.last_ask LEFT JOIN runs a ON a.id = k.run_id"
 )
 # The orders a list can take: a column, read so that descending is the natural way (the newest, the dearest, what needs an eye first).
 # The status ranks what runs, then what waits, then what went wrong, then what was stopped, then what is done.
@@ -395,6 +415,8 @@ def _where(
     places: Mapping[str, str] | None = None,
     named: tuple[Owner, ...] = (),
 ) -> tuple[str, list[Any]]:
+    """The sessions these arguments keep, as what follows `FROM sessions s`, and its parameters; a search alone reads who owns them."""
+    owner_name = ""
     terms: list[str] = []
     args: list[Any] = []
     for column, value in (("s.id", id), ("s.status", status), ("s.role", role), ("s.thread", thread)):
@@ -428,7 +450,8 @@ def _where(
         for _, bound in columns:
             args += [*bound, like]
         args.append(pairs(named))
-    return (" WHERE " + " AND ".join(terms) if terms else ""), args
+        owner_name = _OWNER
+    return owner_name + (" WHERE " + " AND ".join(terms) if terms else ""), args
 
 
 def _row(obj: DataclassInstance) -> dict[str, Any]:
@@ -509,8 +532,11 @@ class SessionStore:
 
     def names(self, ids: Iterable[str]) -> dict[str, tuple[str, str]]:
         """The name and the owner's key (`kernel.caller.key`) of each of these session ids that exists (the others are left out)."""
-        rows = self._db.execute("SELECT * FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),))
-        return {e.id: (e.name, party_key(e.owner)) for e in (_load(SessionEntry, r) for r in rows)}
+        rows = self._db.execute(
+            "SELECT id, name, owner_kind, owner_ref FROM sessions WHERE id IN (SELECT value FROM json_each(?))",
+            (json.dumps(sorted(set(ids))),),
+        )
+        return {id: (name, party_key(Owner(kind, ref))) for id, name, kind, ref in rows}
 
     def ends(self, messages: Iterable[Message]) -> dict[tuple[str, int], tuple[Run, SessionEntry]]:
         """The runs whose end these messages tell (`Message.ended`), each with its session, by the session's id and the run's number."""
@@ -538,9 +564,9 @@ class SessionStore:
             _load(SessionEntry, r)
             for r in self._db.execute(
                 "WITH RECURSIVE t(id, depth) AS (SELECT id, 0 FROM sessions WHERE id=?"
-                " UNION SELECT s.id, t.depth+1 FROM sessions s JOIN t ON (s.owner_kind='session' AND s.owner_ref=t.id)"
+                " UNION SELECT s.id, t.depth+1 FROM t CROSS JOIN sessions s ON (s.owner_kind='session' AND s.owner_ref=t.id)"
                 " OR s.id IN (SELECT key FROM json_each(?) WHERE value=t.id) WHERE t.depth < 64)"
-                " SELECT s.* FROM t JOIN sessions s ON s.id=t.id ORDER BY t.depth, s.started_at, s.id LIMIT ?",
+                " SELECT s.* FROM t CROSS JOIN sessions s ON s.id=t.id ORDER BY t.depth, s.started_at, s.id LIMIT ?",
                 (root, json.dumps(under), limit),
             )
         ]
@@ -556,9 +582,9 @@ class SessionStore:
         no message, no write."""
         rows = self._db.execute(
             "WITH RECURSIVE t(root, id, depth) AS (SELECT id, id, 0 FROM sessions WHERE id IN (SELECT value FROM json_each(?))"
-            " UNION SELECT t.root, s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id"
+            " UNION SELECT t.root, s.id, t.depth+1 FROM t CROSS JOIN sessions s ON s.owner_kind='session' AND s.owner_ref=t.id"
             " WHERE t.depth < 64)"
-            " SELECT t.root AS root_id, s.* FROM t JOIN sessions s ON s.id=t.id ORDER BY t.root, t.depth, s.started_at, s.id",
+            " SELECT t.root AS root_id, s.* FROM t CROSS JOIN sessions s ON s.id=t.id ORDER BY t.root, t.depth, s.started_at, s.id",
             (json.dumps(sorted(set(roots))),),
         ).fetchall()
         found: dict[str, list[SessionEntry]] = {}
@@ -613,25 +639,26 @@ class SessionStore:
         `statuses` any of several; `owners` any of several; `archived` True or False keeps only the archived or the other ones; `query`
         is a text searched in the name, id, folder, role, thread and owner (case ignored), the sessions of the owners `named` found with it; `roots` keeps the roots of their trees (no
         session owns them). `sort` is a key of `SORTS`, descending unless `asc`, the newest first among equals. `limit` caps the count
-        (0: all) after `offset` skipped some. Each says what its tree does and costs (`trees`)."""
+        (0: all) after `offset` skipped some. Each says what its tree does and costs (`trees`). The page is cut on the keys alone: a row
+        is some 4 KB, and the rest is read of the sessions it shows."""
         where, args = _where(id, status, statuses, owner, role, thread, archived, query, roots, owners, places, named)
-        sql = _LISTED + where + f" ORDER BY {SORTS[sort]} {'ASC' if asc else 'DESC'}, s.started_at DESC, s.rowid DESC"
-        if limit:
-            sql += " LIMIT ?"
-            args.append(limit)
-        elif offset:
-            sql += " LIMIT -1"  # SQLite wants a LIMIT before an OFFSET
-        if offset:
-            sql += " OFFSET ?"
-            args.append(offset)
-        rows = self._db.execute(sql, args).fetchall()
-        trees = self.trees([r["id"] for r in rows])
+        newest = "" if sort == "started" else ", s.started_at DESC"  # said twice, SQLite would sort what an index gives in order
+        order = f" ORDER BY {SORTS[sort]} {'ASC' if asc else 'DESC'}{newest}, s.rowid DESC"
+        page = ""
+        if limit or offset:
+            page = f"{order} LIMIT ? OFFSET ?"
+            args += [limit or -1, offset]  # SQLite wants a LIMIT before an OFFSET: -1 is none
+        rows = self._db.execute(
+            f"{_LISTED} FROM (SELECT s.rowid AS k FROM sessions s{where}{page}) p CROSS JOIN sessions s ON s.rowid = p.k{_SHOWN}{order}",
+            args,
+        ).fetchall()
+        trees = self.trees({r["id"]: r["cost_usd"] for r in rows})
         return [
             Listed(
                 _load(SessionEntry, r),
                 runs=r["n_runs"],
                 pending=r["n_pending"],
-                said=bool(r["said"]),
+                said=bool(r["last_result"]),
                 pending_since=r["pending_since"],
                 sub_sessions=r["n_sub_sessions"],
                 leaving=leaving(r["last_ask"], r["ask_state"] or "", r["ask_status"] or "", r["ask_result"] or ""),
@@ -650,69 +677,71 @@ class SessionStore:
             for r in rows
         ]
 
-    def states(self, ids: Iterable[str]) -> list[Working]:
-        """The sessions of these ids as a brick above reads what works and what waits (`SessionState`): their status, the messages that
-        wait, why the last run failed or was cut, and the trees; no entry, no counts of runs, no names. One read of the sessions by their
-        key, only the columns it shows, the subqueries on their last run and their pending messages alone, then the trees."""
+    def states(self, ids: Iterable[str]) -> dict[str, SessionState]:
+        """The sessions of these ids, by id, as a brick above reads what works and what waits (`SessionState`): no entry, no counts of
+        runs, no names. One read of the sessions by their key, only the columns it shows, then one of the trees."""
         found = sorted({*ids})
         if not found:
-            return []
-        rows = self._db.execute(
-            "SELECT s.id, s.name, s.owner_kind, s.owner_ref, s.role, s.status, s.started_at, s.ended_at, s.archived_at IS NOT NULL,"
-            " r.result, r.missing, r.status, r.rate_limits, r.ended_at,"
-            " (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id AND m.state = 'pending'),"
-            " (SELECT COALESCE(MIN(m.at), '') FROM messages m WHERE m.session_id = s.id AND m.state = 'pending'),"
-            " h.sender_kind, h.sender_ref, s.hold_code, s.hold_why, s.hold_at, r.started_at, s.title"
-            " FROM sessions s LEFT JOIN runs r ON r.session_id = s.id AND r.n = (SELECT MAX(x.n) FROM runs x WHERE x.session_id = s.id)"
-            " LEFT JOIN messages h ON h.id = (SELECT MAX(x.id) FROM messages x WHERE x.session_id = s.id AND x.state = 'delivered')"
-            " WHERE s.id IN (SELECT value FROM json_each(?))",
-            (json.dumps(found),),
-        ).fetchall()
-        trees = self.trees([r[0] for r in rows])
-        return [
-            Working(
-                id=r[0],
-                name=r[1],
-                owner=party_key(Owner(r[2], r[3])),
-                role=r[4],
-                status=r[5],
-                started_at=r[6],
-                ended_at=r[7],
-                archived=bool(r[8]),
-                pending=r[14],
-                pending_since=r[15],
-                tree_active=trees[r[0]][0],
-                tree_pending=trees[r[0]][1],
-                tree_cost=trees[r[0]][2],
-                failure=r[9] if r[10] else "",
-                cut_at=(r[13] or "") if cut_by_quota(r[11] or "", r[12] or "", r[10] or "") else "",
-                said="" if r[10] else clipped_title(r[9] or "", SAID_MAX),
-                heard=party_key(Owner(r[16], r[17])) if r[16] else "",
-                held=r[18],
-                held_why=r[19],
-                held_at=r[20],
-                run_started_at=r[21] or "",
-                run_ended_at=r[13],
-                title=r[22],
-            )
-            for r in rows
-        ]
-
-    def trees(self, ids: list[str]) -> dict[str, tuple[int, int, float]]:
-        """What the tree of each of these sessions does and costs: how many sessions below it (archived ones too) are in a run, how
-        many have a message waiting for a place, and what the whole tree cost, itself included. One recursive query."""
-        if not ids:
             return {}
         rows = self._db.execute(
-            "WITH RECURSIVE t(root, id, depth) AS (SELECT value, value, 0 FROM json_each(?)"
-            " UNION SELECT t.root, s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
+            f"{_WAITING} SELECT s.id, s.name, s.owner_kind, s.owner_ref, s.role, s.status, s.started_at, s.ended_at, s.archived_at, s.title,"
+            " s.cost_usd, s.hold_code, s.hold_why, s.hold_at, COALESCE(w.n, 0), COALESCE(w.since, ''),"
+            " r.result, r.missing, r.status, r.rate_limits, r.started_at, r.ended_at, h.sender_kind, h.sender_ref"
+            f" FROM json_each(?) j CROSS JOIN sessions s ON s.id = j.value{_NOW}",
+            (json.dumps(found),),
+        ).fetchall()
+        trees = self.trees({r[0]: r[10] for r in rows})
+        states = {}
+        for r in rows:
+            id, name, kind, ref, role, status, started_at, ended_at, archived_at, title, _, held, held_why, held_at, pending, since = r[:16]
+            result, missing, run_status, limits, run_started_at, run_ended_at, heard_kind, heard_ref = r[16:]
+            active, queued, cost = trees[id]
+            states[id] = SessionState(
+                id=id,
+                name=name,
+                owner=party_key(Owner(kind, ref)),
+                role=role,
+                status=status,
+                started_at=started_at,
+                ended_at=ended_at,
+                archived=archived_at is not None,
+                pending=pending,
+                pending_since=since,
+                tree_active=active,
+                tree_pending=queued,
+                tree_cost_usd=cost,
+                failure=result if missing else "",
+                cut_at=(run_ended_at or "") if cut_by_quota(run_status or "", limits or "", missing or "") else "",
+                label=name,
+                result=result or "",
+                heard=party_key(Owner(heard_kind, heard_ref)) if heard_kind else "",
+                held=held,
+                held_why=held_why,
+                held_at=held_at,
+                run_started_at=run_started_at or "",
+                run_ended_at=run_ended_at,
+                title=title,
+            )
+        return states
+
+    def trees(self, costs: Mapping[str, float]) -> dict[str, tuple[int, int, float]]:
+        """What the tree of each of these sessions (its id to its own cost) does and costs: how many sessions below it (archived ones too)
+        are in a run, how many have a message waiting for a place, and what the whole tree cost, itself included. One recursive query,
+        from those alone that have a session below them: the others are their whole tree."""
+        if not costs:
+            return {}
+        rows = self._db.execute(
+            "WITH RECURSIVE t(root, id, depth) AS (SELECT DISTINCT owner_ref, owner_ref, 0 FROM sessions"
+            " WHERE owner_kind='session' AND owner_ref IN (SELECT value FROM json_each(?))"
+            " UNION SELECT t.root, s.id, t.depth+1 FROM t CROSS JOIN sessions s ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
             f" SELECT t.root, SUM(t.depth > 0 AND s.status IN {_LIVE}) AS active,"
             " SUM(t.depth > 0 AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id = s.id AND m.state = 'pending')) AS pending,"
             " SUM(s.cost_usd) AS cost"
-            " FROM t JOIN sessions s ON s.id=t.id GROUP BY t.root",
-            (json.dumps(ids),),
+            " FROM t CROSS JOIN sessions s ON s.id=t.id GROUP BY t.root",
+            (json.dumps([*costs]),),
         )
-        return {r["root"]: (int(r["active"]), int(r["pending"]), round(float(r["cost"]), 6)) for r in rows}
+        alone = {id: (0, 0, round(cost, 6)) for id, cost in costs.items()}
+        return alone | {r["root"]: (int(r["active"]), int(r["pending"]), round(float(r["cost"]), 6)) for r in rows}
 
     def counted(
         self,
@@ -731,7 +760,7 @@ class SessionStore:
     ) -> int:
         """How many sessions `listed` would find with the same arguments, whatever its limit and offset."""
         where, args = _where("", status, statuses, owner, role, thread, archived, query, roots, owners, places, named)
-        return int(self._db.execute("SELECT COUNT(*)" + _FROM + where, args).fetchone()[0])
+        return int(self._db.execute(f"SELECT COUNT(*) FROM sessions s{where}", args).fetchone()[0])
 
     def owners(self) -> list[str]:
         """Every owner that holds a session, once."""
@@ -744,11 +773,13 @@ class SessionStore:
 
     def spent(self, since: str, runner: str = "") -> float:
         """What the runs of the sessions at this runner ('' the hub's own) started at or after `since` cost, in dollars (a run that has not said yet counts for nothing)."""
-        # CROSS JOIN fixes the order: the runs of the period by `runs_started`, then each one's session, not every session of the runner first
-        sql = (
-            "SELECT COALESCE(SUM(r.cost_usd), 0) FROM runs r CROSS JOIN sessions s ON s.id = r.session_id"
-            " WHERE r.started_at >= ? AND s.runner = ?"
-        )
+        # the runs of the period by `runs_started`, then each one's session (CROSS JOIN fixes the order), not every session of the runner
+        # first; and no session at all while none was ever given to another runner, for every run is the hub's then
+        alone = not runner and self._db.execute("SELECT 1 FROM sessions WHERE runner > '' LIMIT 1").fetchone() is None
+        sql = "SELECT COALESCE(SUM(r.cost_usd), 0) FROM runs r"
+        if alone:
+            return float(self._db.execute(f"{sql} WHERE r.started_at >= ?", (since,)).fetchone()[0])
+        sql += " CROSS JOIN sessions s ON s.id = r.session_id WHERE r.started_at >= ? AND s.runner = ?"
         return float(self._db.execute(sql, (since, runner)).fetchone()[0])
 
     def ceiling_cap(self, runner: str = "") -> int | None:
@@ -904,38 +935,42 @@ class SessionStore:
     def servers_seen(self, roles: Sequence[str], since: str) -> list[sqlite3.Row]:
         """What the runs of each of `roles` that ended after `since` said of each server, by `role`, server and `given`: the calls added
         up, the last run that said anything (`session`, `n`, `at`), the last that gave a verdict (`verdict`, `status`: `connected` when a
-        call worked or `init` said so, `failed` when `init` said `failed` or `needs-auth` and no call worked, else none) and whether the
-        server was seen in the role's last strict run (`latest`) and whether the role's last ended run was given it (`last_given`).
-        One read for all the roles: the ended runs of their sessions are read once (`ended`), found from the sessions, never by a scan
-        of the runs for each role."""
-        asked = "(SELECT value FROM json_each(?))"
-        newest = "ROW_NUMBER() OVER (PARTITION BY role ORDER BY started_at DESC, id DESC) AS k"
-        given = json.dumps(sorted(set(roles)))
+        call worked or `init` said so, `failed` when `init` said `failed` or `needs-auth` and no call worked, else none), whether the
+        server was seen in the role's last strict run (`latest`), whether the role's last ended run was given it (`last_given`), and when
+        the first of those runs to end did (`oldest`). One read for all the roles, from their sessions (`sessions_role`) to their ended
+        runs, read once (`ended`), then once through what each said (`said`, a row for the runs with a verdict and one for the others):
+        never a scan of the runs, nor of what they said. Among the runs of one second, the first kept speaks (`turn`)."""
         return self._db.execute(
-            "WITH w AS MATERIALIZED (SELECT s.role, x.server, x.given, x.ok, x.ko, x.status, r.started_at, r.n, r.session_id,"
-            " CASE WHEN x.ok > 0 OR x.status = 'connected' THEN 'connected'"
-            " WHEN x.status IN ('failed', 'needs-auth') THEN 'failed' ELSE '' END AS verdict"
-            " FROM run_servers x JOIN runs r ON r.id = x.run_id JOIN sessions s ON s.id = r.session_id"
-            f" WHERE r.status NOT IN {_LIVE} AND r.ended_at > ? AND s.role IN {asked}),"
-            " ended AS MATERIALIZED (SELECT s.role, r.id, r.servers, r.ended_at, r.started_at"
-            f" FROM sessions s CROSS JOIN runs r ON r.session_id = s.id WHERE s.role IN {asked} AND r.status NOT IN {_LIVE}),"
-            f" strict AS MATERIALIZED (SELECT role, id FROM (SELECT role, id, {newest} FROM ended WHERE servers <> '' AND ended_at > ?)"
-            " WHERE k = 1),"
-            f" latest AS MATERIALIZED (SELECT role, servers FROM (SELECT role, servers, {newest} FROM ended) WHERE k = 1),"
-            " last AS (SELECT role, server, given, status, session_id, n, started_at, MAX(started_at) FROM w GROUP BY role, server, given),"
-            " judged AS (SELECT role, server, given, verdict, status, MAX(started_at) FROM w WHERE verdict <> ''"
-            " GROUP BY role, server, given)"
-            " SELECT g.role, g.server, g.given, g.ok, g.ko, l.session_id AS session, l.n, l.started_at AS at,"
-            " COALESCE(j.verdict, '') AS verdict, COALESCE(j.status, l.status) AS status,"
-            " EXISTS (SELECT 1 FROM strict t JOIN run_servers y ON y.run_id = t.id"
-            " WHERE t.role = g.role AND y.server = g.server AND y.given = 0) AS latest,"
-            " EXISTS (SELECT 1 FROM latest n, json_each(CASE WHEN n.servers = '' THEN '[]' ELSE n.servers END) e"
-            " WHERE n.role = g.role AND e.value = g.server) AS last_given"
-            " FROM (SELECT role, server, given, SUM(ok) AS ok, SUM(ko) AS ko FROM w GROUP BY role, server, given) g"
-            " JOIN last l ON l.role = g.role AND l.server = g.server AND l.given IS g.given"
-            " LEFT JOIN judged j ON j.role = g.role AND j.server = g.server AND j.given IS g.given ORDER BY g.role, g.server, g.given",
-            (since, given, given, since),
+            "WITH ended AS MATERIALIZED (SELECT s.role, r.id, r.session_id, r.n, r.started_at, r.ended_at, r.servers,"
+            " r.started_at || r.id AS place FROM sessions s CROSS JOIN runs r ON r.session_id = s.id"
+            f" WHERE s.role IN (SELECT value FROM json_each(:roles)) AND r.status NOT IN {_LIVE}),"
+            " said AS MATERIALIZED (SELECT e.role, x.server, x.given, CASE WHEN x.ok > 0 OR x.status = 'connected' THEN 'connected'"
+            " WHEN x.status IN ('failed', 'needs-auth') THEN 'failed' ELSE '' END AS verdict, x.status, SUM(x.ok) AS ok, SUM(x.ko) AS ko,"
+            " MAX(unixepoch(e.started_at) * 1000000000 - x.rowid) AS turn, e.session_id AS session, e.n, e.started_at AS at"
+            " FROM ended e CROSS JOIN run_servers x ON x.run_id = e.id WHERE e.ended_at > :since"
+            " GROUP BY e.role, x.server, x.given, verdict <> ''),"
+            " last AS MATERIALIZED (SELECT role, servers, MAX(place) FROM ended GROUP BY role),"
+            " strict AS MATERIALIZED (SELECT role, id, MAX(place) FROM ended WHERE servers <> '' AND ended_at > :since GROUP BY role)"
+            " SELECT g.role, g.server, g.given, SUM(g.ok) AS ok, SUM(g.ko) AS ko, MAX(g.turn), g.session, g.n, g.at,"
+            " COALESCE(j.verdict, '') AS verdict, COALESCE(j.status, g.status) AS status,"
+            " EXISTS (SELECT 1 FROM strict t CROSS JOIN run_servers y ON y.run_id = t.id AND y.server = g.server"
+            " WHERE t.role = g.role AND y.given = 0) AS latest,"
+            " EXISTS (SELECT 1 FROM last l, json_each(CASE WHEN l.servers = '' THEN '[]' ELSE l.servers END) e"
+            " WHERE l.role = g.role AND e.value = g.server) AS last_given,"
+            " (SELECT MIN(ended_at) FROM ended WHERE ended_at > :since) AS oldest"
+            " FROM said g LEFT JOIN said j ON j.role = g.role AND j.server = g.server AND j.given IS g.given AND j.verdict <> ''"
+            " GROUP BY g.role, g.server, g.given ORDER BY g.role, g.server, g.given",
+            {"roles": json.dumps(sorted(set(roles))), "since": since},
         ).fetchall()
+
+    def servers_mark(self) -> tuple[int, str]:
+        """What `servers_seen` is made of beside its window, for next to nothing: how many runs have ended (what a run said of the servers
+        is written as it ends, an ended run is never written again and none is ever deleted) and the role of each session (`recast` moves
+        it), said with its row: the index gives the roles in their own order, where two sessions that swap theirs would change nothing."""
+        ended, roles = self._db.execute(
+            f"SELECT (SELECT COUNT(*) FROM runs) - (SELECT COUNT(*) FROM runs WHERE status IN {_LIVE}), json_group_array(role || ' ' || rowid) FROM sessions"
+        ).fetchone()
+        return int(ended), roles
 
     def save_run_models(self, run: str, served: Iterable[ModelUsage]) -> None:
         """What each model served of this run, written once it has ended (a second write replaces the first)."""
@@ -987,8 +1022,8 @@ class SessionStore:
         rows = self._db.execute(
             "WITH RECURSIVE t(id, depth) AS (SELECT s.id, 0 FROM sessions s"
             f" WHERE (s.owner_kind, s.owner_ref) IN {PAIRS}"
-            " UNION SELECT s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
-            " SELECT r.*, s.model AS asked FROM (SELECT DISTINCT id FROM t) u JOIN sessions s ON s.id=u.id JOIN runs r ON r.session_id=s.id"
+            " UNION SELECT s.id, t.depth+1 FROM t CROSS JOIN sessions s ON s.owner_kind='session' AND s.owner_ref=t.id WHERE t.depth < 64)"
+            " SELECT r.*, s.model AS asked FROM (SELECT DISTINCT id FROM t) u CROSS JOIN sessions s ON s.id=u.id CROSS JOIN runs r ON r.session_id=s.id"
             " ORDER BY r.started_at, r.id",
             (pairs(owners),),
         )
@@ -1004,7 +1039,7 @@ class SessionStore:
             "WITH RECURSIVE t(root, id, depth) AS (SELECT value, value, 0 FROM json_each(?)"
             " UNION SELECT t.root, s.id, t.depth+1 FROM t CROSS JOIN sessions s ON s.owner_kind='session' AND s.owner_ref=t.id"
             " WHERE t.depth < 64)"
-            " SELECT t.root, r.session_id, r.n, r.started_at, COALESCE(r.cost_usd, 0.0) AS cost FROM t JOIN runs r ON r.session_id=t.id",
+            " SELECT t.root, r.session_id, r.n, r.started_at, COALESCE(r.cost_usd, 0.0) AS cost FROM t CROSS JOIN runs r ON r.session_id=t.id",
             (json.dumps(roots),),
         )
         for r in rows:

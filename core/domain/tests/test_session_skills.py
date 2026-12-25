@@ -1,6 +1,9 @@
 """The skills the runs of the sessions called, added up over a scope and kept once a run has ended: the stream of an
 ended run is read once, a live one at each read. Through `Sessions`, on a FakeAgent and an in-memory ledger."""
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 from debussy.session import Start, Tell
 
 
@@ -19,15 +22,15 @@ def end(w, run):
 
 
 def seen(w):
-    """The runs the FakeAgent is asked to observe from now on, one entry per `observe`."""
+    """The runs whose stream the FakeAgent reads for their skills from now on, one entry per read."""
     asked = []
-    observe = w.agent.observe
+    skills = w.agent.skills
 
-    def counting(ref, *a, **k):
+    def counting(ref):
         asked.append(ref.run)
-        return observe(ref, *a, **k)
+        return skills(ref)
 
-    w.agent.observe = counting
+    w.agent.skills = counting
     return asked
 
 
@@ -92,3 +95,62 @@ def test_a_run_with_no_stream_is_kept_as_calling_nothing(world):
     assert read(world) == {}
     assert read(world) == {}
     assert asked == [one]
+
+
+class Queued:
+    """A lock that says when it is waited for."""
+
+    def __init__(self):
+        self._lock, self.awaited = threading.Lock(), threading.Event()
+
+    def __enter__(self):
+        if not self._lock.acquire(blocking=False):
+            self.awaited.set()
+            self._lock.acquire()
+
+    def __exit__(self, *_):
+        self._lock.release()
+
+
+def test_who_asks_while_the_history_is_read_waits_for_it_and_reads_none_of_it_again(world):
+    one = run_of(world, "one")
+    called(world, one, "tdd")
+    end(world, one)
+    asked, reading, history = seen(world), threading.Event(), Queued()
+    world.sessions._history = history
+    counting = world.agent.skills
+
+    def held(ref):
+        reading.set()
+        assert history.awaited.wait(5)  # until the other asks
+        return counting(ref)
+
+    world.agent.skills = held
+    with ThreadPoolExecutor(1) as other:
+        first = other.submit(read, world)
+        assert reading.wait(5)
+        assert read(world) == first.result(5)
+    assert asked == [one]
+
+
+def test_an_agent_s_own_are_read_beside_the_whole_history_and_wait_for_none_of_it(world):
+    mine, other = run_of(world, "one", role="writer"), run_of(world, "two")
+    for run in (mine, other):
+        called(world, run, "tdd")
+        end(world, run)
+    counting, reading, answered = world.agent.skills, threading.Event(), threading.Event()
+
+    def held(ref):
+        if ref.run == other:  # the history's alone, held back until the agent's own have answered
+            reading.set()
+            assert answered.wait(5)
+        return counting(ref)
+
+    world.agent.skills = held
+    with ThreadPoolExecutor(1) as whole:
+        history = whole.submit(read, world)
+        assert reading.wait(5)
+        assert [calls for calls, _ in read(world, role="writer").values()] == [1]
+        answered.set()
+        assert [calls for calls, _ in history.result(5).values()] == [2]
+    assert read(world)["tdd"][0] == 2, "a run two asks read is kept once"

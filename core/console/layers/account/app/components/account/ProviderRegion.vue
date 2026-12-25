@@ -4,13 +4,13 @@ const props = defineProps<{ harness: string }>();
 const emit = defineEmits<{ removed: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const p = useAccountProvider(props.harness);
+const providers = useAccountProviders();
+const p = useAccountProvider(props.harness, () => providers.providers.value?.find((x) => x.harness === props.harness)?.last);
 const identity = providerIdentity(props.harness);
 const api = ref(false);   // « Utiliser une clé API »: the words of the API key, nothing else changes
 const words = computed(() => providerWords(p.account.value, api.value));
 const billed = computed(() => isApiKey(p.account.value));
 const isKey = computed(() => isKeyAccount(p.account.value));
-const providers = useAccountProviders();
 const { removing, removeFailure } = providers;
 async function remove(harness: string) { if (await providers.remove(harness)) emit("removed"); }
 const now = useNow();   // since when the quota and the check were read, drawn alike by the server and the browser
@@ -39,13 +39,14 @@ const asking = computed(() => ["step1", "failCode", "sending"].includes(p.phase.
 </script>
 
 <template>
-  <section v-if="p.account.value || p.unreadable.value" class="provider" data-test="provider-region" :data-provider="harness" :data-fresh="p.fresh.value && p.phase.value === 'in' || undefined" :aria-label="tongue.label(identity.name)">
+  <section class="provider" data-test="provider-region" :data-provider="harness" :data-fresh="p.fresh.value && p.phase.value === 'in' || undefined" :aria-label="tongue.label(identity.name)">
     <AccountProviderHead :name="tongue.label(identity.name)" :tone="p.pill.value.tone" :text="p.pill.value.text">
       <template #logo><AccountProviderLogo :mark="identity.mark" /></template>
     </AccountProviderHead>
     <div class="provider__body">
       <BaseNotice v-if="p.unreadable.value" tone="bad" icon="i-lucide-unplug">{{ p.unreadable.value }}</BaseNotice>
-      <template v-else-if="connected && p.account.value && who">
+      <BaseEmpty v-else-if="!p.account.value">…</BaseEmpty>
+      <template v-else-if="connected && who">
         <div class="who" data-test="provider-who">
           <p class="who__name">{{ who.name }}</p>
           <p class="who__line">
@@ -82,7 +83,7 @@ const asking = computed(() => ["step1", "failCode", "sending"].includes(p.phase.
           <template #step-1>
             <BaseNotice v-if="p.phase.value === 'failUrl'" tone="bad" icon="i-lucide-circle-alert">{{ t("account.failed.url", { why: p.urlFailure.value }) }}</BaseNotice>
             <div v-if="p.account.value?.login && p.phase.value === 'step1'" class="step__acts">
-              <UButton as="a" :href="p.account.value.login.url" target="_blank" rel="noopener" color="neutral" variant="outline" icon="i-lucide-external-link"
+              <UButton :href="p.account.value.login.url" target="_blank" rel="noopener" color="neutral" variant="outline" icon="i-lucide-external-link"
                        :label="tongue.label(words.link)" data-test="account-login-url" />
             </div>
           </template>
@@ -115,7 +116,7 @@ const asking = computed(() => ["step1", "failCode", "sending"].includes(p.phase.
         <p v-if="!p.account.value?.logged_in" class="terminal">{{ t("account.terminal") }} <code>{{ tongue.label(words.command) }}</code></p>
       </template>
     </div>
-    <AccountProviderFoot :name="tongue.label(identity.name)" :logged-in="!!p.account.value?.logged_in" :removing="removing" :remove-failure="removeFailure" :check-hint="isKey ? t('account.key.verifyHint') : t('account.verifyHint')"
+    <AccountProviderFoot v-if="p.account.value || p.unreadable.value" :name="tongue.label(identity.name)" :logged-in="!!p.account.value?.logged_in" :removing="removing" :remove-failure="removeFailure" :check-hint="isKey ? t('account.key.verifyHint') : t('account.verifyHint')"
                          :note="isKey ? t('account.key.notRevoked') : ''" :check-in-step="p.phase.value === 'failCheck'" :checking="p.checking.value" :leaving="p.leaving.value" :checked="p.checked.value"
                          :failure="p.logoutFailure.value || p.checkFailure.value" :now="now" @remove="remove(harness)" @check="p.check" @logout="p.logout" />
   </section>

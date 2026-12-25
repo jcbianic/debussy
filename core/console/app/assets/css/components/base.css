@@ -77,6 +77,8 @@
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sk-ink2); cursor: pointer; }
 
 html.dark [data-slot="overlay"] { background: var(--sk-scrim); }
+/* A dialog comes and goes as fast as a menu: Nuxt UI gives it twice as long, in which it is half seen, or still in the way. */
+[data-slot="overlay"], [data-slot="content"] { animation-duration: .1s; }
 .field-hint { margin: 0; color: var(--sk-ink2); font-size: 13px; line-height: 1.45; }
 .select { flex: 1; width: 100%; min-width: 0; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
 
@@ -95,6 +97,8 @@ html.dark [data-slot="overlay"] { background: var(--sk-scrim); }
 .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .table th { padding: 9px 14px; text-align: left; white-space: nowrap; font: 600 12px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink2); background: var(--sk-surface); border-bottom: 1px solid var(--sk-line); }
 .table td { padding: 10px 14px; border-bottom: 1px solid var(--sk-line); vertical-align: middle; white-space: nowrap; }
+.table :where(tbody tr:nth-child(n + 51)) td { max-width: 0; white-space: normal; overflow-wrap: anywhere; }   /* a table's columns are its first fifty rows', drawn at once (Table.vue): a longer cell below wraps in its own, and no row above moves */
+.table :where(tbody tr:nth-child(n + 51)) .num { overflow-wrap: normal; }   /* but an amount is never cut in two: a wider one takes of its cell's padding */
 .table tbody tr:last-child td { border-bottom: 0; }
 .table tbody tr:hover { background: var(--sk-surface); }
 .table tr[data-dim] { opacity: .62; }
@@ -250,7 +254,7 @@ html.dark [data-slot="overlay"] { background: var(--sk-scrim); }
 .gauge { position: relative; width: 148px; height: 148px; }
 .gauge__ring { width: 100%; height: 100%; }
 .gauge__track { fill: none; stroke: var(--sk-sunk); stroke-width: 9; }
-.gauge__arc { fill: none; stroke: var(--sk-accent); stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray .4s; }
+.gauge__arc { fill: none; stroke: var(--sk-accent); stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray .2s; }
 .gauge[data-tone="ok"] .gauge__arc { stroke: var(--sk-ok); }
 .gauge[data-tone="warn"] .gauge__arc { stroke: var(--sk-warn); }
 .gauge[data-tone="bad"] .gauge__arc { stroke: var(--sk-bad); }
@@ -582,18 +586,24 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .composer__card:focus-within { border-color: var(--sk-accent); }
 .composer[data-drop] .composer__card { outline: 2px dashed var(--sk-accent); outline-offset: 2px; }
 .composer__row { display: flex; align-items: flex-end; gap: 4px; }
-.composer__area { flex: 1; min-width: 0; }
-/* The area grows to five lines, but never past a fifth of a short window: the thread and the foot keep their room. */
-.composer__area textarea { max-height: max(6.5rem, 20dvh); padding: 8px 4px; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; }
+.composer__area { flex: 1; min-width: 0; contain: inline-size; }   /* as wide as its row, never as its text: `field-sizing` measures both ways */
+/* The area is as tall as its text, or as what it says while empty, to five lines, but never past a fifth of a short window: the thread and the foot keep their room. From the first image where the
+   browser knows how (`field-sizing`); elsewhere Nuxt UI counts its lines once the page lives. */
+.composer__area textarea { field-sizing: content; max-height: min(5lh + 16px, max(6.5rem, 20dvh)); padding: 8px 4px; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; }
 .composer__area textarea:focus, .composer__area textarea:focus-visible { border: 0; outline: 0; box-shadow: none; }
 .composer[data-mode="form"] .composer__row { align-items: flex-start; }
-.composer[data-mode="form"] .composer__area textarea { min-height: 5.5rem; max-height: max(12rem, 40dvh); }
+.composer[data-mode="form"] .composer__area textarea { min-height: 5.5rem; max-height: calc(5lh + 16px); }
 .composer__icon { flex: none; width: 36px; height: 36px; justify-content: center; }
 .composer__send:not(:disabled) { background: var(--sk-accent); color: var(--sk-on-accent); }
 .composer__send:disabled { background: var(--sk-sunk); color: var(--sk-ink3); opacity: 1; }
 .composer__hint { padding: 0 4px; color: var(--sk-ink3); font-size: 11.5px; }
 .composer__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .composer__foot .composer__hint { flex: 1; }
+/* The keys are told where there is a keyboard: the server cannot know it, and draws them. */
+@media (pointer: coarse), (pointer: none) {
+  .composer__hint, .disclosure__key { display: none; }
+  .composer__foot:not(:has(button)) { display: none; }
+}
 .composer__reword { margin-left: auto; }
 .composer__proposal { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 8px; border-top: var(--sk-stroke) dashed var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-sunk); }
 .composer__proposed { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: max(10rem, 30dvh); overflow-y: auto; }

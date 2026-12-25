@@ -1,22 +1,15 @@
 // The grouping is a reading preference, kept by the browser for every card; the rest lasts the page. Where the reader is in the open file (`here`, told by the diff) is what `J` and `K` start from, and what they ask the diff to bring to the screen is `focus`.
-import { cardDiffContents, CARD_DIFF_BY, type CardDiffBy } from "../utils/cardDiffContents";
+import { cardDiffContents, CARD_DIFF_BY } from "../utils/cardDiffContents";
 import { cardDiffMove, type CardDiffAct, type CardDiffFocus, type CardDiffHere, type CardDiffSaid } from "../utils/cardDiffMove";
 import { cardDiffIsSeen } from "../utils/cardDiffSeen";
 import { cardChangeKey } from "../utils/cardReview";
 import type { CardChange, CardDiffSource, CardReviewComment } from "../utils/cards";
 
 const REST: CardDiffHere = { hunk: 0, past: false, end: false };
-export const CARD_DIFF_BY_STORE = "debussy:diff-by";
-
-const kept = (): CardDiffBy => {
-  try {
-    const raw = globalThis.localStorage?.getItem(CARD_DIFF_BY_STORE);
-    return CARD_DIFF_BY.find((b) => b === raw) ?? "module";
-  } catch { return "module"; }
-};
 
 export function useCardDiffReading(card: () => string, files: Ref<CardChange[] | null>, sources: Ref<CardDiffSource[]>, queue: Ref<CardReviewComment[]>) {
-  const by = ref<CardDiffBy>("module");
+  const kept = usePref<string>("card-diff-by", "module");   // a cookie: the server draws the diff as the reader groups it
+  const by = computed(() => CARD_DIFF_BY.find((b) => b === kept.value) ?? "module");
   const filter = ref("");
   const toggled = ref<ReadonlySet<string>>(new Set());
   const chosen = ref<string | null>(null);
@@ -78,15 +71,12 @@ export function useCardDiffReading(card: () => string, files: Ref<CardChange[] |
     else if ("move" in a && "unseen" in a.move) return seenNext();
     else if ("move" in a && "hunk" in a.move) return hunk(a.move.hunk);
     else if ("move" in a && ("note" in a.move || "queued" in a.move)) return noted(a.move);
-    else if ("by" in a) {
-      by.value = a.by;
-      try { globalThis.localStorage?.setItem(CARD_DIFF_BY_STORE, a.by); } catch { /* a browser that keeps nothing: the choice lasts the page */ }
-    } else if ("filter" in a) filter.value = a.filter;
+    else if ("by" in a) kept.value = a.by;
+    else if ("filter" in a) filter.value = a.filter;
     else if ("fold" in a) { const t = new Set(toggled.value); if (!t.delete(a.fold)) t.add(a.fold); toggled.value = t; }
     else if ("move" in a && "file" in a.move) step(a.move.file);
     return null;
   };
-  onMounted(() => { by.value = kept(); });
   watch(card, () => { chosen.value = null; note.value = null; here.value = { ...REST }; focus.value = null; toggled.value = new Set(); });
   return { contents, selected, select, step, by, filter, act, seenNext, focus };
 }

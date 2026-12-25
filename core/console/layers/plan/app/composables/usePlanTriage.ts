@@ -4,6 +4,7 @@ import type { PlanAddressee, PlanBoard, PlanChange, PlanFeatureChoice, PlanForm,
 export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   const api = usePlanApi();
   const label = useLabel();
+  const tongue = useTongue();
   const { said: say } = useNotify();
   const { busy, failure, run } = useAct();
   const scope = computed(() => toValue(cut).boards);   // the boards the page is limited to (none: all): the plan keeps their intakes and those without a board
@@ -13,10 +14,10 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   // never on a tick: not a polled read. `fresh` is what the next read asks of GitHub, given back to false once asked.
   let fresh = false;
   const issuesRead = useRead<PlanIssues>(() => `plan-issues:${scope.value.join(",")}`, () => { const asked = fresh; fresh = false; return api.issues(asked, scope.value); }, { server: false, lazy: true });
-  const issues = computed<PlanIssue[]>(() => issuesRead.data.value?.issues ?? []);
-  const issuesFailure = computed(() => issuesRead.data.value?.failure ?? "");
+  const issues = computed<PlanIssue[] | undefined>(() => issuesRead.data.value?.issues);
+  const issuesFailure = computed(() => (issuesRead.error.value ? errorText(issuesRead.error.value, tongue.value) : issuesRead.data.value?.failure ?? ""));
   // The Directors an intake may be addressed to: a file outside the ledger, read when the page opens, never on a tick.
-  const addresseesRead = useRead<PlanAddressee[]>("plan-addressees", () => api.addressees(), { server: false, lazy: true });
+  const addresseesRead = useRead(...readOf(planReads(api).addressees()));
   const addressees = computed<PlanAddressee[]>(() => addresseesRead.data.value ?? []);
   const reread = async () => { fresh = true; await issuesRead.refresh(); };
   const ready = Promise.all([planReady, boardsRead.ready]).then(() => undefined);
@@ -41,7 +42,16 @@ export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   const first = computed(() => intakes.value.length === 0 && !(plan.value?.columns ?? []).some((c) => c.tiles.length) && undoing.value.length === 0);
 
   const settle = () => { dropping.value = false; merging.value = false; motive.value = null; };
-  watch([() => current.value?.key, boards, () => scope.value.join(",")], () => { form.value = planForm(current.value ?? undefined, boards.value, scope.value); feature.value = { feature: current.value?.feature ?? "", title: "", destination: "" }; addressee.value = current.value?.addressee ?? ""; settle(); }, { immediate: true });
+  /** What the intake in front says of itself, as the form does. */
+  const said = computed(() => ({ key: current.value?.key, form: planForm(current.value ?? undefined, boards.value, scope.value), feature: current.value?.feature ?? "", addressee: current.value?.addressee ?? "" }));
+  // Another intake in front fills the form. The same one that says something else (an agent made it precise, the boards were read) is followed where the Director wrote
+  // nothing: « Ranger » would give it back what it said before.
+  watch(said, (now, before) => {
+    if (!before || before.key !== now.key) { form.value = now.form; feature.value = { feature: now.feature, title: "", destination: "" }; addressee.value = now.addressee; settle(); return; }
+    form.value = planFormNext(form.value, before.form, now.form);
+    if (feature.value.feature === before.feature) feature.value = { ...feature.value, feature: now.feature };
+    if (addressee.value === before.addressee) addressee.value = now.addressee;
+  }, { immediate: true });
   watch(() => form.value.board, (board) => { if (!boards.value.find((b) => b.id === board)?.types.some((t) => t.id === form.value.type)) form.value = planFormOn(form.value, board, boards.value); });
 
   const move = (by: number) => { const to = intakes.value[Math.min(Math.max(index.value + by, 0), intakes.value.length - 1)]; if (to) front.value = to.key; };

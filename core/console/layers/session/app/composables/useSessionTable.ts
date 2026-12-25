@@ -1,13 +1,11 @@
 import type { SessionView, SortKey, StatusFilter } from "../utils/sessions";
 
-const TYPING_MS = 250;
-
 export function useSessionTable() {
   const api = useSessionsApi();
   const route = useRoute();
   const router = useRouter();
   const state = computed(() => parseTableState(route.query));
-  const { ready, data: listing, error } = usePolledRead("session-table", () => api.list(toListQuery(state.value)), { watch: [state] });
+  const { ready, data: listing, error } = usePolledRead(...readOf(() => sessionReads(api).table(state.value)));
 
   const open = ref(new Set<string>());
   const subs = ref<Record<string, SessionView[]>>({});
@@ -29,9 +27,14 @@ export function useSessionTable() {
   const show = (next: TableState) => router.replace({ query: toRouteQuery(next) });
   const change = (patch: Partial<TableState>) => show({ ...state.value, ...patch, page: 1 });
   const text = ref(state.value.q);
-  let typing: ReturnType<typeof setTimeout> | undefined;
-  watch(text, (q) => { clearTimeout(typing); typing = setTimeout(() => { if (q.trim() !== state.value.q) void change({ q: q.trim() }); }, TYPING_MS); });
-  onBeforeUnmount(() => clearTimeout(typing));
+  const { typed, stop } = asTyped(async () => {
+    const q = text.value.trim();
+    if (q === state.value.q) return;
+    await change({ q });
+    await readAnswered(ready);
+  });
+  watch(text, typed);
+  onBeforeUnmount(stop);
 
   const sessions = computed(() => listing.value?.sessions ?? []);
   const rows = computed(() => (isTree(state.value) ? treeRows(sessions.value, subs.value, open.value) : flatRows(sessions.value)));

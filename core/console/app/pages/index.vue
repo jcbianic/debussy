@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { HomeThread, ThreadAct } from "~/utils/home";
 
-definePageMeta({ crumbs: [{ label: tk("shell.home.title") }] });
+definePageMeta({ crumbs: [{ label: tk("shell.home.title") }], reads: () => { const cards = cardReads(), instance = instanceReads(); return [cards.awaiting(), cards.stats(), instance.conversations(), instance.setup()]; } });   // the layout holds all of them but the last (useHome)
 const { t } = useI18n();
 useHead({ title: () => t("shell.home.title") });
 const home = useHome();
 const now = useNow();
+const clock = () => now.value;   // one getter for the page's life: a tick draws the page no more (utils: useNow)
 const pile = useThreadPile({ groups: () => home.threadView.value.groups, folded: () => home.folded.value, threads: () => home.threads.value, gone: () => home.hold.value?.gone ?? {}, filter: () => [home.scope.value, home.types.value] });
 watch(() => pile.at.value !== null, home.reading);   // the order stands while one is read
 const env = browserReframeEnv();
@@ -46,6 +47,7 @@ const keys = computed(() => ({ prev: bound.value.find((c) => c.id === "thread.pr
 useCommands(() => ({ "thread.next": pile.place.value?.next ? () => step(1) : undefined, "thread.prev": pile.place.value?.prev ? () => step(-1) : undefined }));   // j / k, while one is read
 const board = computed(() => home.threadView.value.groups.find((g) => g.board && g.board.id === pile.current.value?.board)?.board ?? null);
 const welcome = useWelcomeNote();
+await home.arrived();
 </script>
 
 <template>
@@ -64,12 +66,12 @@ const welcome = useWelcomeNote();
                        @pointermove="home.pointer" @pointerdown="home.pointer" @pointerleave="home.pointer"
                        @scope="home.setScope" @type="home.toggleType" @types="home.allTypes" @fold="home.fold" @open="open" @page="home.pageThread" @act="act" />
           <div class="home__side">
-            <HomeBoards :lines="home.boardLines.value" :read="home.boardsRead.value" :unfolded="home.unfolded.value" :now="now" :answering="home.answering.value" @unfold="home.unfold" @reply="home.answer" @resume="home.resumeBoard" />
+            <HomeBoards :lines="home.boardLines.value" :read="home.boardsRead.value" :unfolded="home.unfolded.value" :clock="clock" :answering="home.answering.value" @unfold="home.unfold" @reply="home.answer" @resume="home.resumeBoard" />
           </div>
           <HomeThreadPane v-if="pile.current.value && pile.place.value && home.conversation" class="home__read" :thread="pile.current.value" :place="pile.place.value" :region="home.conversation" :board="board" :keys="keys" :last="pile.last.value" :draft="home.drafts.value[pile.current.value.key]" :busy="home.answering.value" :failed="home.failed.value"
                           @step="pressStep" @hide="hide" @review="review" @close="(outcome) => close(pile.current.value!, outcome)" @draft="(text) => act({ act: 'draft', thread: pile.current.value!, text })" @send="(text) => act({ act: 'send', thread: pile.current.value!, text })" />
         </div>
-        <HomeAwaiting v-if="!home.calm.value || home.answered.value.length" :groups="home.groups.value" :items="home.items.value" :cards="home.cards.value" :attention="home.attention.value" :now="now" :relaunching="home.relaunching.value" :refused-at="home.refusedAt.value" :answered="home.answered.value" :answering="home.answering.value" @relaunch="home.relaunch()" @reply="home.answer" @retell="home.retell" />
+        <HomeAwaiting v-if="!home.calm.value || home.answered.value.length" :groups="home.groups.value" :items="home.items.value" :cards="home.cards.value" :attention="home.attention.value" :clock="clock" :relaunching="home.relaunching.value" :refused-at="home.refusedAt.value" :answered="home.answered.value" :answering="home.answering.value" @relaunch="home.relaunch()" @reply="home.answer" @retell="home.retell" />
       </template>
     </div>
   </AppPage>

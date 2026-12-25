@@ -4,7 +4,14 @@ import { boardGates, boardGateCards } from "../../../utils/boardGates";
 import type { BoardTab } from "../../../utils/boardAddress";
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
-definePageMeta({ crumbs: [{ param: "id" }], commands: { page: BOARD_COMMANDS.page, list: [...BOARD_COMMANDS.list, ...CLONE_COMMANDS.list] } });   // the clone's commands are given by its region, only while its tab is open
+definePageMeta({
+  crumbs: [{ param: "id" }],
+  commands: { page: BOARD_COMMANDS.page, list: [...BOARD_COMMANDS.list, ...CLONE_COMMANDS.list] },   // the clone's commands are given by its region, only while its tab is open
+  reads: ({ params, query }) => {
+    const id = String(params.id), read = boardReads();
+    return [read.detail(id), read.cards(id, boardSearch(query), boardAgent(query), boardLot(query)), read.waiting(id), read.awaiting(id), read.stewards(id), read.recruits(id), limitsRead()];
+  },
+});
 const route = useRoute();
 const router = useRouter();
 const tongue = useTongue();
@@ -18,10 +25,10 @@ watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined
 const lot = ref(boardLot(route.query));
 watch(lot, (name) => router.replace({ query: { ...route.query, lot: undefined, ...boardLotQuery(name) } }));
 const filterLot = (name: string) => { lot.value = lot.value === name ? "" : name; };
-provide(TILE_STEADY, ref(true));
 const b = useBoard(id, search, agent, lot);
+provide(TILE_STEADY, b.steady);
 const lotting = b.lotting;
-const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, openByLot, sought, looking, look, describing, editLook, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
+const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, openByLot, sought, looking, look, describing, editLook, turns, awaiting, pinned, toDecide, longest, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
 const cloned = computed(() => !!data.value?.clones.length);
 const tab = computed(() => boardTab(route.query, cloned.value));
 // What it delivered, in clusters by theme (ADR 0111): read only while its tab is shown.
@@ -63,7 +70,6 @@ const routineOpen = computed({ get: () => !!routineOne.value, set: (v: boolean) 
 const showWaiting = async () => { routineShown.value = ""; await nextTick(); asideShow(aside, "board-page-waiting"); };
 const listed = useBoardList();
 const shown = computed(() => data.value?.board ?? listed.boards.value.find((x) => x.id === id.value));
-useCrumbName(id, () => shown.value?.name);   // the crumb says the board's name, never its id
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { limits } = useLimits();   // Nuxt waits for it before it draws; awaited here, what is read below would be asked only once it answered
 const narrowed = () => !!search.value || !!agent.value || !!lot.value;
@@ -165,7 +171,6 @@ useCommands(() => boardActs({
 await Promise.all([b.ready, recruited.ready, veille.ready]);
 if (import.meta.server) await Promise.all([journal.ready, delivered.settled]);
 useHead({ title: computed(() => `${shown.value?.name ?? id.value}`) });
-useCrumbName(id, () => shown.value?.name);
 </script>
 
 <template>
@@ -272,8 +277,7 @@ useCrumbName(id, () => shown.value?.name);
       </BaseFold>
       <BoardRoutinesFold v-if="data.board.routines.length" :board="data.board.id" :routines="routines" :clock="clock" :busy="routining.busy.value" :failure="routining.failure.value" :chosen="routineChosen" @open="routineShown = $event" @run="run" @switch="switchRoutine" />
       <BaseFold v-if="!data.board.problem" name="board-page-stats" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
-        <BoardStatsFacts :stats="stats" />
-        <p v-if="stats" class="board-fold-foot"><NuxtLink :to="`/boards/${data.board.id}/stats`" data-test="board-stats-stays">{{ $t('board.stays.link') }}</NuxtLink></p>
+        <BoardStatsRegion :board="data.board.id" @asked="b.asked" />
       </BaseFold>
       <BoardQualityRegion v-if="!data.board.problem" :board="data.board.id" />
       <BoardStewards :board="data.board" :stewards="veille.stewards.value" :states="data.board.states" :watch="veille.watch.value" :recruits="recruited.recruits.value" :at-work="atWork"
@@ -294,7 +298,7 @@ useCrumbName(id, () => shown.value?.name);
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :live="veille.live.value" :clock="clock"
                        :busy="veille.switching.busy.value || veille.relieving.busy.value" :failure="veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value"
                        @choose="veille.choose" @ask="askChange" @switch="veille.switchSteward" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />
-    <BoardRoutinePanel v-model:open="routineOpen" :board="data.board" :routine="routineOne" :states="data.board.states" :clock="clock" :busy="routining.busy.value" :failure="routining.failure.value" :waiting="waiting.count" :mean="stats?.budget_per_card_usd ?? null" @run="run" @switch="switchRoutine" @waiting="showWaiting" />
+    <BoardRoutinePanel v-model:open="routineOpen" :board="data.board" :routine="routineOne" :states="data.board.states" :clock="clock" :busy="routining.busy.value" :failure="routining.failure.value" :waiting="waiting.count" @run="run" @switch="switchRoutine" @waiting="showWaiting" />
     <BoardAgentPanel v-model:open="recruited.open.value" v-model:tab="recruited.tab.value" :recruit="recruitedOne" :presence="boardPresence(atWork, recruited.agent.value)" :work="agentWork.work.value ?? null" :board="id" :card-to="cardTo" :session-to="sessionTo"
                      :title="recruited.title.value" :context="recruited.context.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
                      :persona="recruitedFace" :agent-to="recruited.agent.value ? agentPath(recruited.agent.value) : ''" :send="tellRecruit"

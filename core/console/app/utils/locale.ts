@@ -35,4 +35,6 @@ export const pluralRules: Record<string, (choice: number, choicesLength: number)
     const one = FRENCH.select(choice) === "one";
     return choicesLength === 3 ? (choice === 0 ? 0 : one ? 1 : 2) : one ? 0 : 1;
   },
+  // vue-i18n's own, for whoever counts without it (said.ts).
+  en: (choice, choicesLength) => (choicesLength === 2 ? (choice && choice <= 1 ? 0 : 1) : Math.min(choice, 2)),
 };

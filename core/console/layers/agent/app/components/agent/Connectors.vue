@@ -35,7 +35,7 @@ const ask = (to: Mode) => { if (modeStep(mode.value as Mode, to) === "attach") a
     <div v-if="acts" class="mcp-bar" data-test="agent-mcp-bar">
       <div class="mcp-mode"><span>{{ t("agent.connector.mode.label") }}</span>
         <BaseSegmented :model-value="(mode as Mode)" :options="MODES" :label="t('agent.connector.mode.label')" :busy="busy" data-test="agent-mcp-mode" @update:model-value="ask" /></div>
-      <AgentConnectorAttach v-model:open="attaching" :candidates="candidates ?? []" :busy="busy" @attach="$emit('attach', $event)" />
+      <AgentConnectorAttach v-model:open="attaching" :candidates="candidates" :busy="busy" @attach="$emit('attach', $event)" />
     </div>
     <slot name="banner" />
     <p v-if="version && pending" class="mcp-version agent-title" data-test="agent-mcp-version">{{ t("agent.connector.version", { n: version }) }}</p>

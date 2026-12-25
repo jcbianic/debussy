@@ -13,16 +13,17 @@ export function pausePolling(): () => void {
   return () => { if (!given) { given = true; paused -= 1; } };
 }
 
-export function usePolling(fn: () => Promise<unknown>, o: { ms?: number; key?: MaybeRefOrGetter<string>; during?: () => boolean; outside?: boolean } = {}) {
+export function usePolling(fn: () => Promise<unknown>, o: { ms?: number; key?: MaybeRefOrGetter<string>; during?: () => boolean; outside?: boolean; age?: () => number } = {}) {
   const own = Symbol("polling");
   const read = () => (paused ? undefined : fn().catch(() => {}));   // the promise is given to the timer, which reads nothing again on top of it
   const timer = (o.outside ? outside : timers).follow(read, o.ms ?? 2000);
   const keyed = () => (o.key === undefined ? own : toValue(o.key));
   const held = () => !o.during || o.during();
-  const hold = (k: ReturnType<typeof keyed>, on: boolean) => (on ? timer.to(k) : timer.release());
+  const hold = (k: ReturnType<typeof keyed>, on: boolean, age = 0) => (on ? timer.to(k, age) : timer.release());
+  const at = LEDGER.mark;   // the timers start once the page is mounted: a move said since its setup, which read or kept what it draws, was heard by none of them
   let unwatch: (() => void) | undefined;
   onMounted(() => {
-    hold(keyed(), held());
+    hold(keyed(), held(), LEDGER.mark === at ? o.age?.() : Infinity);
     unwatch = watch([keyed, held], ([k, on], [, was]) => { hold(k, on); if (on && !was) void read(); });
   });
   onBeforeUnmount(() => { unwatch?.(); timer.release(); });

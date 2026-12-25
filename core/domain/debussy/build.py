@@ -14,8 +14,8 @@ Debussy builds a brick.
 `queue_pressure(host)`: how loaded the machine is, as the queue reads it (Host's strain). `queue_terms(cards, boards)`: what
 an owner's board asks of its jobs (its id, its share of the queue). `card_jobs(line)`: the live jobs of the queue, as Card is handed them
 (each a wait of the card its session belongs to); `card_history(line)`: every job some sessions asked, live or ended, for the card's timeline. `queue_named(sessions, assignments, cards)`: who an owner is, its agent, card and board.
-`marking(mark, stamp)`: where the ledger stands and where the instance's files the console's shell reads stand (`Keeper.stamp`), in one
-mark: `Debussy.mark`, which the gateway watches (ADR 0087, amended); a step of the pass keeps the ledger's own.
+`marking(mark, stamp)`: where the ledger stands and where the instance's files the console reads stand (`Keeper.stamp`), in one
+mark: `Debussy.mark`, which the gateway watches (ADR 0087, amended) and Card keeps its readings at; a step of the pass keeps the ledger's own.
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
 
@@ -71,7 +71,8 @@ class Debussy:
     runners: runners.Runners
     account: account.Accounts
     settings: Settings
-    mark: Callable[[bool], str | None]  # `Ledger.mark` and the instance's stamp (`marking`): what the gateway watches (ADR 0087)
+    mark: Callable[[], str]  # `Ledger.mark` and the instance's stamp (`marking`): what the gateway watches (ADR 0087)
+    ledger_mark: Callable[[], str]  # `Ledger.mark` alone: what tells an answer of the gateway may be given again (ADR 0126)
     metered: Callable[
         [], AbstractContextManager[LedgerTime]
     ]  # `Ledger.metered`: what a scope took of the ledger's lock (the gateway's requests, the pass)
@@ -403,6 +404,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         draft=draft,
         mark=ledger.mark,
     )
+    mark = marking(ledger.mark, keeper.stamp)
     cards = card.wire(
         ledger,
         s,
@@ -416,6 +418,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         jobs=lambda: card_jobs(line)(),
         history=lambda owners: card_history(line)(owners),
         runners=register,
+        mark=mark,
     )  # a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10); its jobs are the queue's
     journal = Journal(ledger, readers=(cards.reader(), boards.reader()))
     machine = host.wire(ledger, s)
@@ -451,23 +454,19 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         runners=register,
         account=accounts,
         settings=s,
-        mark=marking(ledger.mark, keeper.stamp),
+        mark=mark,
+        ledger_mark=ledger.mark,
         metered=ledger.metered,
         reading=ledger.reading,
         extensions=extensions,
     )
 
 
-def marking(mark: Callable[[bool], str | None], stamp: Callable[[], str]) -> Callable[[bool], str | None]:
+def marking(mark: Callable[[], str], stamp: Callable[[], str]) -> Callable[[], str]:
     """`mark` (`Ledger.mark`), followed by `stamp` (`Keeper.stamp`): a mark that moves when the ledger or one of the instance's files
     the console's shell reads moves, so that the console reads those files again when they move, as it does a read of the ledger, and
-    not on a timer (ADR 0087, amended). None, as the ledger's, while its lock is held and `wait` is False (the stamp is then not read)."""
-
-    def marked(wait: bool) -> str | None:
-        found = mark(wait)
-        return None if found is None else f"{found}.{stamp()}"
-
-    return marked
+    not on a timer (ADR 0087, amended)."""
+    return lambda: f"{mark()}.{stamp()}"
 
 
 def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str, state: str) -> Callable[[str, Caller], bool] | None:

@@ -1,5 +1,7 @@
 import type { JournalDigest, JournalPage, JournalScope, JournalWho } from "~/utils/journal";
 
+const NARROW = 640;
+
 export function useJournal(scope: () => JournalScope, o: { state?: () => string | undefined; kinds?: () => readonly string[] | undefined; changed?: () => unknown; poll?: boolean; shown?: () => boolean } = {}) {
   const tongue = useTongue();
   const gateway = useGateway();
@@ -18,8 +20,8 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
     () => (shown() ? gateway<JournalDigest>("/api/journal/digest", { query: { scope: scope() } }) : Promise.resolve(null)),
     { when: () => false },
   );
-  const rhythmOpen = ref(true);
-  onMounted(() => { if (window.matchMedia?.("(max-width: 639px)").matches) rhythmOpen.value = false; });
+  const rhythmOpen = ref((useDrawnWidth().value ?? NARROW) >= NARROW);   // it pushes a phone's lines out of sight
+  onMounted(() => { rhythmOpen.value = window.innerWidth >= NARROW; });   // drawn at the width the browser last said, another window's maybe, or at none
   const olders = ref<JournalPage[]>([]);
   const newers = ref<JournalPage[]>([]);
   const olderMore = ref<boolean | null>(null);
@@ -75,7 +77,8 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
       } finally { asking.value = false; }
     }
     await nextTick();
-    if (typeof document !== "undefined") document.querySelector(`[data-test=journal-day][data-day="${day}"]`)?.scrollIntoView?.({ block: "start" });
+    await listsDrawnTo();   // the day may be far below the lines drawn yet
+    document.querySelector(`[data-test=journal-day][data-day="${day}"]`)?.scrollIntoView?.({ block: "start" });
   }
 
   let refreshing = false;

@@ -44,11 +44,27 @@ test("its meta slot is drawn in the head's bar, and a section without it draws n
   assert.equal(plain.find(".fold__meta"), null);
 });
 
+test("its content is made the first time it opens, then kept: what is typed in it stays", async () => {
+  let made = 0;
+  const Body = defineComponent({ setup() { made++; return () => h("textarea", { id: "draft" }); } });
+  const { find } = await mount(defineComponent({ setup: () => () => h(Fold, { name: "test-raw", title: "Brut", icon: "i-raw", open: false }, { default: () => h(Body) }) }));
+  const press = async () => { (find(".fold__head") as HTMLElement).click(); await new Promise((r) => setTimeout(r)); };
+  assert.deepEqual([made, !!find(".fold__body")], [0, false]);
+  await press();
+  const draft = find("#draft") as HTMLTextAreaElement;
+  draft.value = "à moitié écrit";
+  await press();
+  assert.equal((find(".fold__body") as HTMLElement).style.display, "none");
+  await press();
+  assert.ok(find("#draft") === draft && draft.value === "à moitié écrit");
+  assert.equal(made, 1);
+});
+
 let sections: ComputedRef<RailSection[]>;
 const Rail = defineComponent({
   props: { middle: Boolean },
   setup(p) {
-    sections = provideRailSections().sections;
+    sections = provideRailSections(() => true).sections;
     return () => h("div", [
       h(Fold, { name: "test-env", title: "Environnement", icon: "i-env" }),
       p.middle ? h(Fold, { name: "test-ctx", title: "Contexte", icon: "i-ctx" }) : null,
@@ -83,7 +99,7 @@ test("a section declares its count to the rail, which a folded rail draws on its
   const { set } = await mount(Rail);
   const metrics = sections.value[1]!;
   assert.equal(metrics.alert, undefined);
-  const counted = await mount(defineComponent({ setup() { sections = provideRailSections().sections; return () => h(Fold, { name: "test-feedback", title: "Tampon", icon: "i-fb", count: 3, tone: "active" }); } }));
+  const counted = await mount(defineComponent({ setup() { sections = provideRailSections(() => true).sections; return () => h(Fold, { name: "test-feedback", title: "Tampon", icon: "i-fb", count: 3, tone: "active" }); } }));
   await new Promise((r) => setTimeout(r));
   assert.equal(sections.value[0]!.alert?.count, 3);
   counted.unmount();
@@ -107,7 +123,7 @@ test("a section declares its flag and its alert count to the rail, but not a cou
   const flag = { kind: "awaits" as const, label: "1 attend" };
   const alert = defineComponent({
     setup() {
-      sections = provideRailSections().sections;
+      sections = provideRailSections(() => true).sections;
       return () => h("div", [
         h(Fold, { name: "test-a", title: "Conversations", icon: "i-a", count: 2, flag }),
         h(Fold, { name: "test-b", title: "Cibles", icon: "i-b", count: 1, tone: "warn", countLabel: "1 dépassée" }),

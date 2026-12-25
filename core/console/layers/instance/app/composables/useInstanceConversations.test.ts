@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
 import { ref } from "vue";
-import { useInstanceConversations } from "./useInstanceConversations.ts";
+import { useInstanceConversations, useInstanceConversationsAwaiting } from "./useInstanceConversations.ts";
 
 startEach(import.meta.url);
 
@@ -28,19 +28,31 @@ test("a read that failed sets the error and leaves no list, so that nothing read
   await unmount();
 });
 
-test("the conversations are read at the shell's pace, and at the page's on the Home", async () => {
+test("the conversations are read on the Home alone, at the page's pace, and those that wait counted everywhere, at the shell's", async () => {
   gateway.on("GET /api/instance/conversations", { conversations: [] });
+  gateway.on("GET /api/instance/conversations/counts", { director: 2 });
   const home = ref(false);
-  const { unmount } = await mountComposable(() => useInstanceConversations(() => home.value));
-  const reads = () => gateway.to("GET /api/instance/conversations").length;
+  const { result, unmount } = await mountComposable(() => ({ ...useInstanceConversations(() => home.value), awaiting: useInstanceConversationsAwaiting() }));
+  const reads = () => ["", "/counts"].map((of) => gateway.to(`GET /api/instance/conversations${of}`).length);
   await tick(9000);
-  assert.equal(reads(), 1);
+  assert.deepEqual([reads(), result.awaiting.value], [[0, 1], 2]);
   await tick(1000);
-  assert.equal(reads(), 2);
+  assert.deepEqual(reads(), [0, 2]);
   home.value = true;
   await tick(0);
-  assert.equal(reads(), 3, "the Home reads them as it comes");
+  assert.deepEqual(reads(), [1, 2], "the Home reads them as it comes");
   await tick(2000);
-  assert.equal(reads(), 4);
+  assert.deepEqual(reads(), [2, 2]);
+  await unmount();
+});
+
+test("how many wait for the Director is unsaid until it is read: never none", async () => {
+  let answer = (_: unknown) => {};
+  gateway.on("GET /api/instance/conversations/counts", () => new Promise((said) => { answer = said; }));
+  const { result, unmount } = await mountComposable(() => ({ awaiting: useInstanceConversationsAwaiting() }));
+  assert.equal(result.awaiting.value, undefined);
+  answer({ director: 0 });
+  await settle();
+  assert.equal(result.awaiting.value, 0);
   await unmount();
 });

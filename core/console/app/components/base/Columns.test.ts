@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import { keepSame } from "../../utils/polling.ts";
@@ -8,7 +8,6 @@ import type { CardSplit, SplitGroup } from "../../utils/split.ts";
 import Columns from "./Columns.vue";
 import ColumnsFixture from "../../../test/fixtures/ColumnsFixture.vue";
 import { columnOrder } from "../../utils/columnOrder.ts";
-import { TILES_AT_ONCE } from "../../utils/near.ts";
 
 const quiet: PlacedActivity = { word: "manual", since: "", late: false, late_by: null, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: [], waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] };
 const placed = (id: number, at: string, awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
@@ -611,14 +610,40 @@ test("641:C9 among the pinned cards, when a verdict frees others, they stand in 
   assert.deepEqual(titles(findAll("[data-test=board-pinned] [data-test=board-card]")), ["Carte 2", "Carte 1"]);
 });
 
-test("a long state draws its first cards whole and the others by their title, all of them there", async (t) => {
+/** No tile comes near the screen while the test runs: what is drawn whole was so at once. */
+function noneNear(t: TestContext) {
   const before = globalThis.IntersectionObserver;
   t.after(() => { globalThis.IntersectionObserver = before; });
   Object.assign(globalThis, { IntersectionObserver: class { observe() { /* none comes near */ } unobserve() { /* none did */ } disconnect() { /* nothing held */ } } });
+}
+
+test("a long state draws its first cards whole and the others by their title, all of them there", async (t) => {
+  noneNear(t);
   const cards = Array.from({ length: 30 }, (_, i) => placed(i + 1, "todo"));
   const m = await mount(Columns, { columns: [{ id: "todo", label: "À faire", drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, cards, grouped: 0, end: "", total: 30, lots: {} }], count: 30, groups: [] }], strays: [], busy: false, cardTo: (c: { id: number }) => `/cards/${c.id}`, sessionTo: (id: string) => `/s/${id}` });
   assert.equal(m.findAll("[data-test=board-card]").length, 30);
-  assert.equal(m.findAll("[data-test=board-card] .cardtile__skeleton").length, TILES_AT_ONCE.open);
+  assert.equal(m.findAll("[data-test=board-card] .cardtile__skeleton").length, 6);
   assert.equal(m.findAll("[data-far] .cardtile__title").at(-1)!.getAttribute("href"), "/cards/30");
+  m.unmount();
+});
+
+test("a column's tiles are drawn whole from its head down, whatever state they are at, and each column has its own", async (t) => {
+  noneNear(t);
+  const state = (id: string, fold: boolean, n: number, from: number) => ({ state: id, label: id, start: false, fold, cards: Array.from({ length: n }, (_, i) => placed(from + i, id)), grouped: 0, end: "" as const, total: n, lots: {} });
+  const column = (id: string, states: ReturnType<typeof state>[]) => ({ id, label: id, drain: false, states, count: 1, groups: [] });
+  const m = await mount(Columns, { columns: [column("a", [state("todo", false, 4, 1), state("seen", true, 40, 100)]), column("b", [state("done", true, 40, 200)])], strays: [], busy: false, cardTo: (c: { id: number }) => `/cards/${c.id}`, sessionTo: (id: string) => `/s/${id}` });
+  const whole = m.findAll("[data-test=board-card]:not([data-far]) .cardtile__title").map((a) => Number(a.getAttribute("href")!.split("/")[2]));
+  assert.deepEqual([whole.filter((n) => n < 100).length, whole.filter((n) => n >= 100 && n < 200).length, whole.filter((n) => n >= 200).length], [4, 10, 30], "four open ones are as high as twenty folded");
+  m.unmount();
+});
+
+test("each lane draws its first tiles whole, those owed to the Director counted at its head, and so do the cards set apart", async (t) => {
+  noneNear(t);
+  const forty = (from: number, lot: string) => Array.from({ length: 40 }, (_, i) => inLot(placed(from + i, "todo"), lot));
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 80, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [...forty(1, "1.0"), ...forty(101, "2.0")] }] }];
+  const upTo = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
+  const m = await mount(Columns, props({ columns, lanes: [lane("1.0"), lane("2.0")], strays: forty(201, ""), folds: F(true), owed: [39, 40, ...upTo(101, 40)] }));
+  const whole = m.findAll("[data-test=board-card]:not([data-far]) .cardtile__title").map((a) => Number(a.getAttribute("href")!.split("/").at(-1)));
+  assert.deepEqual(whole.toSorted((a, b) => a - b), [...upTo(1, 28), 39, 40, ...upTo(101, 30), ...upTo(201, 30)]);
   m.unmount();
 });

@@ -11,8 +11,8 @@ const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))
 
 export const useCardsApi = (gateway = useGateway()) => ({
   list: (query: Record<string, string | number> = {}) => gateway<CardListing>("/api/cards", { query }),
-  /** A listing per board asked, in their order. */
-  ofBoards: (boards: readonly string[], limit: number) => gateway<CardListing[]>("/api/cards/of-boards", { query: { board: boards, limit } }),
+  /** The cards of each board asked, in their order, and what each is doing: the open ones, and those that ended within `endedDays`. */
+  ofBoards: (boards: readonly string[], endedDays: number) => gateway<Schemas["BoardDoing"][]>("/api/cards/of-boards", { query: { board: boards, ended_days: endedDays } }),
   awaiting: (board?: string) => gateway<CardsAwaiting>("/api/cards/awaiting", { query: { board } }),
   board: (board: string) => gateway<Schemas["CardsOnBoard"]>(`/api/cards/board/${encodeURIComponent(board)}`),
   lines: () => gateway<Schemas["BoardLines"]>("/api/cards/stats"),

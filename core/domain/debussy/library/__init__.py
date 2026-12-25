@@ -13,7 +13,7 @@ source, a line of the lockfile and the kinds of item an owner declares; it hides
     Upstream.personas; Persona, PersonaView, NewPersona, Miscast    the personas of the instance and the cast (`personas.py`, `persona.py`): `.of(ids)`, `.miscast(ids)`,
                                     `.list()`, `.write(word, name, face, personality, caller)`, `.rename`, `.drop`, `.cast(agent, word, caller)`, `.offered()`, `.pull(words, caller,
                                     version=)`, `.updates()`, `.upstream(word)`, `.replace`, `.keep`, `.stamp()`; the ports `names` and `files` come from `build.py`
-    Upstream.skills; LibrarySkill, SkillDetail, SkillNeed, SkillSource    the catalogue of the skills (`skills.py`, `skill.py`): `.sources()`, `.add`, `.remove`, `.update`,
+    Upstream.skills; LibrarySkill, SkillDetail, SkillNeed, SkillSource    the catalogue of the skills (`skills.py`, `skill.py`): `.sources()`, `.refs()`, `.add`, `.remove`, `.update`,
                                     `.catalogue(id)`, `.show`, `.pull`, `.upgrade`, `.drop`, `.own`, `.unlock`, `.write`, `.edit`, `.pin_plugin(source, folder, caller)` (a folder of a source pinned whole as a plugin, card 427), and for an agent `.director`, `.unpulled`,
                                     `.installable`, `.needs`, `.pin`, `.locked`, `.folders`; the port `holders` comes from `build.py` (`inverted`: from the skills each agent installs)
     Avatars.kind; .FOLDER; .SUFFIXES    the kind `avatar` on the upstream (what a persona pulled brings its avatar by), where an instance keeps them, the suffixes of an image

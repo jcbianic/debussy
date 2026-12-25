@@ -43,12 +43,11 @@ the later deposits of its type while its question keeps its print."""
 from __future__ import annotations
 
 import json
-import mimetypes
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from statistics import median
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from debussy.agent import AgentPersona
 from debussy.artifact import (
@@ -90,6 +89,7 @@ from debussy.card.model import (
     number,
     owner,
     participants,
+    pictured,
     running,
     stop_told,
 )
@@ -133,6 +133,7 @@ from debussy.cycle import (
     DecisionView,
     Facts,
     Gap,
+    HeldView,
     Line,
     StageShape,
     Targets,
@@ -895,11 +896,35 @@ def told(card: int, at: str, actor: Caller, text: str, files: int = 0, state: st
     return Entry(owner(card), at, actor, "told", text.strip() or f"{files} fichier(s) joint(s)", state=state)
 
 
+def told_at(lines: Iterable[Entry]) -> str:
+    """When the Director last told the card's handler something (`told`); empty: never."""
+    return max((e.at for e in lines if e.kind == "told"), default="")
+
+
+def told_back(lines: Iterable[Entry]) -> list[Entry]:
+    """The answers told to whoever asked: the lines that keep the assignment of the question's author (`for`: `model.Route.key`). A
+    demand's names the step it aims at."""
+    return [e for e in lines if e.data.get("for") and e.kind != "demand"]
+
+
+def taken_up(answer: Entry, journal: Iterable[Entry]) -> dict[str, Entry]:
+    """The first line each session wrote on the card after `answer`, by session, in its whole `journal`."""
+    first: dict[str, Entry] = {}
+    for e in journal:
+        if e.actor.kind == "session" and (e.id or 0) > (answer.id or 0):
+            first.setdefault(e.actor.ref, e)
+    return first
+
+
 def talking(lines: Iterable[Entry], handler: Lent | None, below: Sequence[Lent] = ()) -> bool:
-    """Whether the Director's last message to the card's handler is not yet taken in: it works (a run goes, or starts), a message waits
-    for it or for one of its delegations, or, a card put aside having kept the message, no run ended since it was told (`told`: the
-    time before the sending, so that a run that fails at once ends after it). No message, or no handler: no discussion."""
-    last = max((e.at for e in lines if e.kind == "told"), default="")
+    """Whether the Director's last message to the card's handler is not yet taken in (`in_discussion`), read from the card's lines."""
+    return in_discussion(told_at(lines), handler, below)
+
+
+def in_discussion(last: str, handler: Lent | None, below: Sequence[Lent] = ()) -> bool:
+    """Whether the Director's last message to the card's handler, told at `last`, is not yet taken in: it works (a run goes, or starts), a
+    message waits for it or for one of its delegations, or, a card put aside having kept the message, no run ended since it was told
+    (`told`: the time before the sending, so that a run that fails at once ends after it). No message, or no handler: no discussion."""
     if not last or handler is None:
         return False
     if any(s.status in ("starting", "running") or s.pending for s in (handler, *below)):
@@ -991,7 +1016,7 @@ def awaits(
                 e.kind == "artifact"
                 and (a := held.get(e.id))
                 and a.deposit.interactive
-                and _asks(a, _chosen(_replies(seen, {n: x for n, x in held.items() if n <= e.id}, {}), e.id))
+                and _asks(a, _chosen(seen, {n: x for n, x in held.items() if n <= e.id}).get(e.id, {}))
             ):
                 at = max(at, e.id)
         asked = ""
@@ -1027,10 +1052,12 @@ def _interactive(lines: Sequence[Entry], held: Mapping[int, Artifact], deposits:
     and not answered yet. A questionnaire is answered when each question it asks has an answer; any other deposit, when a line that
     answers (an answer to a question, a `prototype-answer`) comes after it; a dag, when a box is not done (a dashed one included)."""
     placed = {e.id for e in lines if e.kind == "artifact"}
-    flagged = {n: a for n, a in held.items() if n in placed and a.deposit.interactive}
+    flagged = {n: a for n, a in held.items() if a.deposit.interactive and n in placed}
     replies = [e.id for e in lines if e.id is not None and e.kind in ("reply", PROTOTYPE_ANSWER)]
-    stand = _replies(lines, {n: a for n, a in held.items() if n in placed}, {})
-    chosen = {n: _chosen(stand, n) for n in flagged}
+    if not flagged:
+        return max(replies, default=0), ()
+    stand = _chosen(lines, {n: a for n, a in held.items() if n in placed})
+    chosen = {n: stand.get(n, {}) for n in flagged}
     open_: list[str] = []
     for type, n in deposits.items():
         if (a := flagged.get(n)) is None:
@@ -1170,12 +1197,24 @@ def _artifact(a: Artifact, words: Words, names: Mapping[str, str], notes: Notes)
 
 
 def _replies(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str]) -> dict[int, dict[str, AnswerView]]:
-    """The answer to each question, by the place of the deposit it stands on and its id. A dag's place has its own answers, the last to
-    each question. A questionnaire's has those that stand on it (`answers_kept`, card 546): the last answer to a question, given on it or
-    on an earlier deposit of its type, while the question keeps its print; none given on a later deposit."""
-    given = _answers(lines, held, names)
-    out: dict[int, dict[str, AnswerView]] = {}
-    for place, question, answer in given:
+    """The answer to each question (`_standing`), by the place of the deposit it stands on and its id, as a page shows it."""
+    return _standing([(place, question, a.option, a) for place, question, a in _answers(lines, held, names)], held)
+
+
+def _chosen(lines: Iterable[Entry], held: Mapping[int, Artifact]) -> dict[int, dict[str, str]]:
+    """The option each answer that stands chose (`_standing`), empty for a free one: `_replies` for a rule, which reads nothing else of it."""
+    return _standing([(r.artifact, r.question, r.option, r.option) for e in lines if e.kind == "reply" for r in (replied(e),)], held)
+
+
+def _standing[A](given: Sequence[tuple[int, str, str, A]], held: Mapping[int, Artifact]) -> dict[int, dict[str, A]]:
+    """Of the answers `given` (the place of the deposit each is to, its question, its option, what is kept of it), in the journal's order,
+    those that stand, by place and question. A dag's place has its own answers, the last to each question. A questionnaire's has those
+    that stand on it (`answers_kept`, card 546): the last answer to a question, given on it or on an earlier deposit of its type, while
+    the question keeps its print; none given on a later deposit."""
+    out: dict[int, dict[str, A]] = {}
+    if not given:
+        return out
+    for place, question, _, answer in given:
         if place in held and held[place].deposit.nodes:
             out.setdefault(place, {})[question] = answer
     asked: dict[str, list[int]] = {}
@@ -1185,8 +1224,9 @@ def _replies(lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mappin
     for places in asked.values():
         for i, place in enumerate(places):
             seen = places[: i + 1]
-            last = {q: (p, v.option, v) for p, q, v in given if p in seen}
-            kept = answers_kept([(p, held[p].deposit.questions) for p in seen], last)
+            last = {q: (p, option, a) for p, q, option, a in given if p in seen}
+            on = {place, *(p for p, _, _ in last.values())}  # the prints of the other deposits decide of no answer: they are not worked out
+            kept = answers_kept([(p, held[p].deposit.questions) for p in seen if p in on], last)
             if kept:
                 out[place] = kept
     return out
@@ -1434,6 +1474,8 @@ def awaiting(
 ) -> list[AwaitedView]:
     """The decisions a card awaits (its board says which), each with the deposits it is taken on (the current version of each type of
     its `on`), since when (the last of them) and for how long now."""
+    if not (found := list(found)):
+        return []
     all_lines = list(lines)
     current = {s.type: s for g in groups(all_lines, held, words, names) for s in g.types}
     entered = max((e.at for e in all_lines if e.kind == "state"), default="")  # a verdict asked again is awaited since the card's entry
@@ -1451,6 +1493,8 @@ def waiting(
     """The lines of the card's journal that wait for an answer (its board says which), each with what it says, when and by whom, and
     the agent that plays its session and whether it has a face (`personas`, by session's id: a session of none has no entry); one the
     journal does not hold is left out (as `awaiting_since` leaves it out)."""
+    if not (found := list(found)):
+        return []
     said = {e.id: e for e in lines if e.id is not None}
     out: list[WaitingLine] = []
     for w in found:
@@ -1473,30 +1517,27 @@ def waiting(
 
 def options_chosen(lines: Iterable[Entry], held: Mapping[int, Artifact], artifact: int) -> dict[str, str]:
     """The answer to each question of a questionnaire (its line in the journal) that stands on it: the option chosen, empty for a free
-    answer (`_replies`: the last one, kept from an earlier deposit while the question did not change)."""
-    return _chosen(_replies(lines, held, {}), artifact)
-
-
-def _chosen(stand: Mapping[int, Mapping[str, AnswerView]], artifact: int) -> dict[str, str]:
-    return {q: a.option for q, a in stand.get(artifact, {}).items()}
+    answer (`_standing`: the last one, kept from an earlier deposit while the question did not change)."""
+    return _chosen(lines, held).get(artifact, {})
 
 
 def unanswered(lines: Iterable[Entry], held: Mapping[int, Artifact], deposits: Iterable[int]) -> list[int]:
     """The places of the questionnaires, among the current deposits of a card (`Facts.deposits` values; what each holds in `held`), that
     still have a question with no answer: what makes the Director awaited (ADR 0025, D3), until each question that is asked has one (D2
     bis: one whose condition is not met is not asked); a dag, while a box is ready or reopened. In the journal's order."""
+    asking = sorted(n for n in set(deposits) if n in held and (held[n].deposit.nodes or held[n].deposit.questions))
+    if not asking:
+        return []
     found = list(lines)
-    current = sorted(n for n in set(deposits) if n in held)
-    stand = _replies(found, held, {})
-    chosen = {n: _chosen(stand, n) for n in current}
+    chosen = _chosen(found, held)
     dags = _states(found, held, {})
     return [
         n
-        for n in current
+        for n in asking
         if (
             boxes.posed(dags.get(n, {}))
             if held[n].deposit.nodes
-            else any(q.id not in chosen[n] for q in applicable(held[n].deposit.questions, chosen[n]))
+            else any(q.id not in chosen.get(n, {}) for q in applicable(held[n].deposit.questions, chosen.get(n, {})))
         )
     ]
 
@@ -1578,7 +1619,25 @@ def lines(
 
 
 def _line(e: Entry, c: CardEntry, w: Words, ranks: Mapping[str, int], names: Mapping[str, str], row: Artifact | None) -> Read:
-    line = Read(
+    more: dict[str, Any] = {"files": []}  # given: a list by default is copied deep for each line
+    if e.kind == "created":
+        more["files"] = brief_files(c)
+    elif "attached" in e.data:
+        more["files"] = file_refs(e.data["attached"])
+    if e.kind == "artifact":
+        label = type_label(w.artifacts, e.data["type"])
+        more |= {"label": label, "file": _file(e, label, row)}
+    elif e.kind == "decision":
+        x = chosen(e)
+        tone: Tone = "green" if x.green else "not_green"
+        more |= {"note": x.note, "tone": tone}
+    elif e.kind == "reply":
+        more["note"] = replied(e).note
+    elif e.kind == "state" and "chosen" in e.data:
+        more["note"] = CHOSEN_AT_ARMING
+    elif e.kind in w.kinds:
+        more["label"] = w.kinds[e.kind]
+    return Read(
         id=e.id or 0,
         at=e.at,
         actor=key(e.actor),
@@ -1597,27 +1656,8 @@ def _line(e: Entry, c: CardEntry, w: Words, ranks: Mapping[str, int], names: Map
         state_rank=ranks.get(e.state, -1),
         state_ranks=len(ranks),
         state_end=cast(End, w.ends.get(e.state, "")),
-        files=[],  # given: a list by default is copied deep for each line
+        **more,
     )
-    if e.kind == "created":
-        line = line.model_copy(update={"files": brief_files(c)})
-    elif "attached" in e.data:
-        line = line.model_copy(update={"files": file_refs(e.data["attached"])})
-    if e.kind == "artifact":
-        t = e.data["type"]
-        label = type_label(w.artifacts, t)
-        line = line.model_copy(update={"label": label, "file": _file(e, label, row)})
-    elif e.kind == "decision":
-        x = chosen(e)
-        tone: Tone = "green" if x.green else "not_green"
-        line = line.model_copy(update={"note": x.note, "tone": tone})
-    elif e.kind == "reply":
-        line = line.model_copy(update={"note": replied(e).note})
-    elif e.kind == "state" and "chosen" in e.data:
-        line = line.model_copy(update={"note": CHOSEN_AT_ARMING})
-    elif e.kind in w.kinds:
-        line = line.model_copy(update={"label": w.kinds[e.kind]})
-    return line
 
 
 def _weight(kind: str) -> Weight:
@@ -1638,9 +1678,8 @@ def _file(e: Entry, label: str, row: Artifact | None) -> FileRef:
     """The file a deposit is, from its row (a link, or a row not found, is never an image)."""
     if row is None:
         return FileRef(name=e.text, label=label)
-    kind = mimetypes.guess_type(row.name)[0] or ""
     image = not video_named(row.name) and (
-        bool(row.deposit.shot) or (not row.deposit.url and kind.startswith("image/"))
+        bool(row.deposit.shot) or (not row.deposit.url and pictured(row.name))
     )  # a capture is an image unless it is a clip
     return FileRef(name=row.name, label=label, image=image)
 
@@ -1654,22 +1693,133 @@ def _seconds(start: str, end: str) -> int:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ActivityFacts:
-    """What `Cards._read_activity` gathers for one card, a record and no interface: `journal` holds at least its deposits, decisions and the
-    lines that wait, `held` what its deposits hold, `facts` are read from them, `awaited` and `asked` what the board says it awaits and
-    is asked (kept, `_placed` shows them too), `said` its last progress. `owned`, `handler`, `below`: its sessions, the one that handles it, the
-    sessions of the delegations under its assignments (in no session's tree: they count as work); `agent`, `agent_names`: the handler's agent
-    and what a person reads of each agent at work; `jobs` its live jobs; `cost` its one figure; `missed` the figures judged over their
-    target. `turn` its rank in the line, `queued_paused` whether its state's pause holds it, `aside` since when and why the Director put it
-    aside (ADR 0059). `spoke` when it last said where it is (ADR 0046); `kept`, `told`: the task steward that keeps it and the key of what
-    it was last told for the watch; `stage` the stage steward that has it in hand."""
+class Judged:
+    """What a card's journal and its deposits say of it, as its board judges them (`judged`): all that its activity and its tile take of
+    them, and nothing that moves without them (its sessions, its place in line, the time that passes).
 
-    journal: Sequence[Entry]
-    held: Mapping[int, Artifact]
+    facts, awaited, held     what its board reads of it, the decisions it awaits, those asked and not receivable
+    asked, asking, opened    the lines that wait for the Director's answer, as its board says them and as they were written; the places of
+                             the questionnaires with a question open
+    handled, deposited       whether its type gives it a handler; what it carries, and what was demanded of it, by type
+    at, told, said, spoke    the stamps of the lines its activity is dated by, by their place; when the Director last told its handler
+                             something; its last progress; when it last said where it is (ADR 0046), on a board that watches its cards
+    answers, provisional     the answers told to whoever asked, each with who took it up (`taken_up`), of a card in progress; whether its
+                             title is still the one derived from its brief
+    measure, ended, stay     its last measure, read against the ranges of its board; when it entered the end it rests in, delivered;
+                             where its stay stands, once above its target (`overstays`)"""
+
     facts: Facts
     awaited: Sequence[DecisionView] = ()
+    held: Sequence[HeldView] = ()
     asked: Sequence[WaitingView] = ()
+    asking: Sequence[Entry] = ()
+    opened: Sequence[int] = ()
+    handled: bool = False
+    deposited: Sequence[DepositCount] = ()
+    at: Mapping[int, str] = field(default_factory=dict)
+    told: str = ""
     said: Entry | None = None
+    spoke: str = ""
+    answers: Sequence[tuple[Entry, Mapping[str, Entry]]] = ()
+    provisional: bool = False
+    measure: CardMeasure | None = None
+    ended: str = ""
+    stay: tl.Stay | None = None
+
+
+def judged(
+    c: CardEntry,
+    facts: Facts,
+    lines: Sequence[Entry],
+    held: Mapping[int, Artifact],
+    cycles: Cycles | None = None,
+    *,
+    said: Entry | None = None,
+    spoke: str = "",
+    titled: Entry | None = None,
+    measured: Entry | None = None,
+    answers: Sequence[tuple[Entry, Mapping[str, Entry]]] = (),
+    stay: tl.Stay | None = None,
+) -> Judged:
+    """`c` judged by its board's `cycles` (None: it is on none) on its `facts`, the `lines` they were read from and what its deposits hold
+    (`held`). An archived card awaits nothing and was demanded nothing. `said`, `titled`, `measured`: its last line of progress, of a title
+    and of a measure; `spoke`, `answers`, `stay`: read by the caller."""
+    rules = cycles.cards if cycles is not None else None
+    live = rules if c.archived_at is None else None
+    type = rules.type_of(facts) if rules else None
+    asked = [w for w in live.waiting(facts) if w.answerable] if live else []
+    opened = unanswered(lines, held, facts.deposits.values()) if live else []
+    links = {n for n, a in held.items() if a.deposit.url}
+    counts = Counter(e.data["type"] for e in lines if e.kind == "artifact" and e.id not in links)
+    counts.update(t for t, _ in {(a.deposit.type, address(a.deposit.url)) for a in held.values() if a.deposit.url})
+    pending = live.pending(facts) if live else {}
+    dated = {*facts.deposits.values(), *(x.id for x in facts.lines if x.to), *(w.id for w in asked), *opened}
+    delivered = live is not None and live.outcome(facts.state) == "success"
+    return Judged(
+        facts=facts,
+        awaited=live.awaited(facts) if live else [],
+        held=live.held(facts) if live else [],
+        asked=asked,
+        asking=[e for e in lines if e.id in {w.id for w in asked}] if asked else [],
+        opened=opened,
+        handled=type is not None and type.handler is not None,
+        deposited=[
+            DepositCount(id=a.id, label=a.label, count=counts[a.id], asked=pending.get(a.id, ""))
+            for a in (type.artifacts if type else [])
+            if counts[a.id] or a.id in pending
+        ],
+        at={e.id: e.at for e in lines if e.id in dated},
+        told=told_at(lines),
+        said=said,
+        spoke=spoke,
+        answers=answers,
+        provisional=provisional(titled),
+        measure=card_measure(measured, rules.targets) if rules and measured else None,
+        ended=tl.ended_at(lines, live.outcome) if live and delivered else "",
+        stay=stay,
+    )
+
+
+def overstays(c: CardEntry, cycles: Cycles | None, now: str) -> bool:
+    """Whether the card has been in its state for longer than its board aims at (ADR 0078), the wait for the Director and its pauses
+    counted: its net time is then what is set against the target."""
+    if cycles is None or c.archived_at is not None or (limit := dict(cycles.cards.targets.stay).get(c.state)) is None:
+        return False
+    return not cycles.cards.outcome(c.state) and _stayed(c, now) > limit
+
+
+def _stayed(c: CardEntry, now: str) -> int:
+    return round(clock.seconds(c.state_at or c.created_at, now))
+
+
+def figures(c: CardEntry, read: Judged, cycles: Cycles | None, cost: float, now: str) -> tuple[Gap, ...]:
+    """The targets of `c`'s board that apply to it, read at `now` (ADR 0078): the one definition of its three figures. Its cost is
+    `cost`; its lead runs from its birth to now while it is under way, to its entry into the end it rests in when it has succeeded, and
+    none when it failed; its stay, under way alone, is the time in its state, and, once that is above the target, its net time
+    (`timeline.Stay.net`): waiting for a place counts. None when no target applies, or off the board (archived)."""
+    if cycles is None or c.archived_at is not None or not (targets := cycles.cards.targets):
+        return ()
+    outcome = cycles.cards.outcome(c.state)
+    lead = None if outcome == "failure" else round(clock.seconds(c.created_at, (read.ended or c.state_at) if outcome else now))
+    stay = None if outcome else read.stay.net(now) if read.stay and overstays(c, cycles, now) else _stayed(c, now)
+    return targets.gaps(c.type, c.state, cost=cost, lead_s=lead, stay_s=stay)
+
+
+def out(c: CardEntry, read: Judged, cycles: Cycles | None, cost: float, now: str) -> list[ms.Tracked]:
+    """The figures of `c` out of their range, by name: what its page counts (`signal`), for its tile and a listing."""
+    return outside(read.measure, figures(c, read, cycles, cost, now))
+
+
+@dataclass(frozen=True, kw_only=True)
+class ActivityFacts:
+    """What `Reading` gathers for one card, a record and no interface: `judged` what its journal and its deposits say of it. `owned`,
+    `handler`, `below`: its sessions, the one that handles it, the sessions of the delegations under its assignments (in no session's tree:
+    they count as work); `agent`, `agent_names`: the handler's agent and what a person reads of each agent at work; `jobs` its live jobs;
+    `cost` its one figure; `missed` the figures judged over their target. `turn` its rank in the line, `queued_paused` whether its state's
+    pause holds it, `aside` since when and why the Director put it aside (ADR 0059). `kept`, `told`: the task steward that keeps it and the
+    key of what it was last told for the watch; `stage` the stage steward that has it in hand."""
+
+    judged: Judged
     owned: Sequence[Lent] = ()
     handler: Lent | None = None
     below: Sequence[Lent] = ()
@@ -1681,7 +1831,6 @@ class ActivityFacts:
     turn: int = 0
     queued_paused: bool = False
     aside: tuple[str, str] | None = None
-    spoke: str = ""
     kept: str = ""
     told: tuple[str, ...] | None = None
     stage: str = ""
@@ -1720,18 +1869,13 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
     """What the card is doing now (ADR 0023): what is its own (its type's handler, its sessions and their trees, its journal's stamps, its
     progress) given to its board's `cycles`, which weigh it (`cycles.cards.doing`: its end states, what it awaits from the Director, how the
     board weighs its activity); None: on no board. `read.kept`, `read.told`: `kept_by` says who keeps the stop under way, once told."""
-    handler, type = read.handler, None
-    if cycles is not None:
-        type = cycles.cards.type_of(read.facts)
+    handler, seen = read.handler, read.judged
     played = [*read.owned, *read.below]
     active = sum(s.status in ("starting", "running") for s in played) + sum(s.tree_active for s in played)
     sub_waiting = sum(s.tree_pending for s in played) + sum(s.pending > 0 for s in read.below)
-    held_links = {n for n, a in read.held.items() if a.deposit.url}
-    counts = Counter(e.data["type"] for e in read.journal if e.kind == "artifact" and e.id not in held_links)
-    counts.update(t for t, _ in {(a.deposit.type, address(a.deposit.url)) for a in read.held.values() if a.deposit.url})
     waiting = handler is not None and handler.status not in ("starting", "running") and handler.pending > 0
     works = Works(
-        handled=type is not None and type.handler is not None,
+        handled=seen.handled,
         handler_status="held" if waiting else handler.status if handler is not None else "",
         started_at=handler.started_at if handler is not None else "",
         ended_at=(handler.ended_at or "") if handler is not None else "",
@@ -1742,21 +1886,19 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         waits=tuple(_waits(read)),
         handed=bool(read.stage),
     )
-    opened = unanswered(read.journal, read.held, read.facts.deposits.values()) if cycles is not None and c.archived_at is None else []
     doing = (cycles if cycles is not None else Cycles.none()).cards.doing(
-        read.facts,
-        read.awaited,
-        read.asked,
+        seen.facts,
+        seen.awaited,
+        seen.asked,
         works,
-        at={e.id: e.at for e in read.journal if e.id is not None},
+        at=seen.at,
         entered=c.state_at or c.created_at,
         now=now,
-        spoke=read.spoke,
-        opened=opened,
+        spoke=seen.spoke,
+        opened=seen.opened,
         session=handler.name if handler is not None else f"card-{c.id}",
-        told=max((e.at for e in read.journal if e.kind == "told"), default=""),
+        told=seen.told,
     )
-    pending = cycles.cards.pending(read.facts) if cycles is not None and type is not None and c.archived_at is None else {}
     kept = read.kept if doing.stalled and stop_told(read.told, doing.since) else ""
     return CardActivity(
         word=doing.word,
@@ -1775,13 +1917,9 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         at_work=[AgentAtWork(agent=a, agent_name=read.agent_names.get(a, a), session=i) for a, i in agents_at_work(played, read.agent)],
         participants=[AgentAtWork(agent=a, agent_name=read.agent_names.get(a, a), session=i) for a, i in participants(played, read.agent)],
         cost_usd=round(read.cost, 6),
-        deposited=[
-            DepositCount(id=a.id, label=a.label, count=counts[a.id], asked=pending.get(a.id, ""))
-            for a in (type.artifacts if type else [])
-            if counts[a.id] or a.id in pending
-        ],
-        progress=read.said.text if read.said is not None else "",
-        progress_at=read.said.at if read.said is not None else "",
+        deposited=list(seen.deposited),
+        progress=seen.said.text if seen.said is not None else "",
+        progress_at=seen.said.at if seen.said is not None else "",
         turn=read.turn,
         paused=read.queued_paused,
         paused_since=read.aside[0] if read.aside else "",

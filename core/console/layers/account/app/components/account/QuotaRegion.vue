@@ -5,10 +5,10 @@ import type { AccountQuotaPeriod } from "../../utils/account";
 const { t } = useI18n();
 const now = useNow();   // when the windows reset, drawn alike by the server and the browser
 const { providers, ready: listed } = useAccountProviders();
-const { quota, measure, measuring, measureFailure } = useAccountQuota({ look: true });
+const { ready: seen, quota, measure, measuring, measureFailure } = useAccountQuota({ look: true });
 const period = ref<AccountQuotaPeriod>("24h");
 const { ready: drawn, history } = useAccountQuotaHistory(period);
-await Promise.all([listed, drawn]);
+await Promise.all([listed, seen, drawn]);
 const untracked = computed(() => providers.value !== null && !providers.value.some((p) => p.added));
 </script>
 

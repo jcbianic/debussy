@@ -9,6 +9,7 @@ type Answer = unknown | ((call: Call) => unknown);
 export const gateway = {
   routes: new Map<string, Answer>(),
   calls: [] as Call[],
+  mark: "",   // what its answers say of the ledger (`x-debussy-mark`); "": nothing
   on(route: string, answer: Answer) { this.routes.set(route, answer); },
   failure(statusCode: number, detail: string, code?: string) { return Object.assign(new Error(detail), { statusCode, data: { detail, ...(code ? { code } : {}) } }); },
   to(route: string) { return this.calls.filter((c) => `${c.method} ${c.path}` === route); },
@@ -26,20 +27,21 @@ async function fetcher(path: string, o: { method?: string; query?: Record<string
 }
 /* Calls the hooks as ofetch does: `onResponse` for any answer, `onResponseError` for an error status before it throws, `onRequestError` for a request that got no answer at all. */
 type Hooks = {
-  onResponse?: (ctx: { response: { status: number } }) => unknown;
+  onResponse?: (ctx: { response: { status: number; ok: boolean; headers: Headers }; options: { method: string } }) => unknown;
   onResponseError?: (ctx: { response: { status: number } }) => unknown;
   onRequestError?: (ctx: { error: Error }) => unknown;
 };
 fetcher.create = (o: Hooks) =>
   async (path: string, opts?: Parameters<typeof fetcher>[1]) => {
+    const answered = (status: number) => o.onResponse?.({ response: { status, ok: status < 300, headers: new Headers(gateway.mark ? { "x-debussy-mark": gateway.mark } : {}) }, options: { method: opts?.method ?? "GET" } });
     try {
       const out = await fetcher(path, opts);
-      await o.onResponse?.({ response: { status: 200 } });
+      await answered(200);
       return out;
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode;
       if (status === undefined) await o.onRequestError?.({ error: e as Error });
-      else { await o.onResponse?.({ response: { status } }); await o.onResponseError?.({ response: { status } }); }
+      else { await answered(status); await o.onResponseError?.({ response: { status } }); }
       throw e;
     }
   };
@@ -47,15 +49,16 @@ fetcher.create = (o: Hooks) =>
 
 export const nuxt = {
   hydrating: false,
-  route: reactive({ path: "/", fullPath: "/", query: {} as Record<string, string | string[]>, hash: "" }),
+  drawn: true,   // by the server: false of a cold start's page, which Nuxt says `hydrating` all the same
+  route: reactive({ path: "/", fullPath: "/", query: {} as Record<string, string | string[]>, hash: "", meta: {} as { reads?: () => { key: string }[] } }),
   navigations: [] as unknown[],
   /** What the router does of a navigation, when a test needs it: the route a region is given follows. */
   onNavigate: undefined as ((to: unknown, options?: unknown) => unknown) | undefined,
   toasts: [] as { id?: string; open?: boolean; icon?: string; color?: string; title: string; description?: string; duration?: number; actions?: { label: string; to?: string; onClick?: () => void }[] }[],
   states: new Map<string, Ref<unknown>>(),
   data: new Map<string, { data: Ref<unknown>; error: Ref<unknown>; reading?: Promise<void>; peers?: Set<() => void> }>(),
-  /** The options each key was last read with (`server`, `dedupe`…): what a test asks to see of a read's declaration. */
-  options: new Map<string, { server?: boolean; dedupe?: string }>(),
+  /** The options each key was last read with (`server`, `lazy`, `dedupe`…): what a test asks to see of a read's declaration. */
+  options: new Map<string, { server?: boolean; lazy?: boolean; dedupe?: string }>(),
   refreshed: [] as string[][],
   /** The keys `useNuxtData` was asked outside any scope (in a computed's getter): Nuxt counts such a reader for good, so the key is never let go. */
   held: [] as string[],
@@ -67,8 +70,8 @@ export const nuxt = {
 };
 
 export function reset() {
-  gateway.routes.clear(); gateway.calls.length = 0;
-  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.onNavigate = undefined; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.held.length = 0; nuxt.kept = false; nuxt.reloads = 0; nuxt.hydrating = false; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
+  gateway.routes.clear(); gateway.calls.length = 0; gateway.mark = "";
+  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "", meta: {} }); nuxt.navigations.length = 0; nuxt.onNavigate = undefined; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.held.length = 0; nuxt.kept = false; nuxt.reloads = 0; nuxt.hydrating = false; nuxt.drawn = true; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
 }
 
 export const navigateTo = async (to: unknown, options?: unknown) => { nuxt.navigations.push(to); await nuxt.onNavigate?.(to, options); };
@@ -80,15 +83,19 @@ export const useToast = () => ({
 /* As Nuxt UI's, for what the UFormField of the stubs gives: the id its label points to. */
 export const useFormField = () => ({ id: inject<ComputedRef<string> | undefined>("form-field", undefined), ariaAttrs: ref({}) });
 export const useRoute = () => nuxt.route;
-/** Of Nuxt's app, whether the page hydrates (a test sets `nuxt.hydrating`) and the answers of its payload, by key. */
-export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating, payload: { data: new Proxy({} as Record<string, unknown>, { get: (_, key) => (typeof key === "string" ? answered(key).data.value : undefined) }) } });
+/** What a page does before it lives is in the server's HTML: the e2e prove it. */
+export const onPrehydrate = (_act: (el: HTMLElement) => void) => undefined;
+/** Of Nuxt's app, whether the page hydrates (a test sets `nuxt.hydrating`), whether the server drew it, and the answers of its payload, by key, which a read asked ahead adds to (`readAhead`). */
+export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating, _asyncData: {}, payload: { serverRendered: nuxt.drawn, _errors: {}, data: new Proxy({} as Record<string, unknown>, {
+  get: (_, key) => (typeof key === "string" ? answered(key).data.value : undefined), set: (_, key, answer) => { answered(String(key)).data.value = answer; return true; },
+}) } });
 const answered = (key: string) => {
   if (!nuxt.data.has(key)) nuxt.data.set(key, { data: shallowRef(undefined), error: shallowRef(undefined) });
   return nuxt.data.get(key)!;
 };
 /* Its host is what a server's address swaps (ADR 0097 D5). A test sets `nuxt.url`. */
 export const useRequestURL = () => new URL(nuxt.url);
-export const useRouter = () => ({ currentRoute: { get value() { return nuxt.route; } }, replace: async (to: { query: Record<string, string | string[]> }) => { nuxt.route.query = to.query; } });
+export const useRouter = () => ({ currentRoute: { get value() { return nuxt.route; } }, getRoutes: () => [], replace: async (to: { query: Record<string, string | string[]> }) => { nuxt.route.query = to.query; } });
 export function useState<T>(key: string, init: () => T): Ref<T> {
   if (!nuxt.states.has(key)) nuxt.states.set(key, ref(init()) as Ref<unknown>);
   return nuxt.states.get(key) as Ref<T>;
@@ -102,9 +109,9 @@ export const useRuntimeConfig = () => ({ app: { buildId: nuxt.buildId, baseURL: 
  * key changes (a new key, as Nuxt: see below). It reads at once, as on the server, unless `immediate` is false (`status` is then `idle` until the first read); the result is thenable for the first read, and `refresh` never throws. */
 export function useAsyncData<T, D = undefined>(
   key: MaybeRefOrGetter<string>, handler: () => Promise<T>,
-  o: { watch?: WatchSource[]; default?: () => D; immediate?: boolean; server?: boolean; dedupe?: string } = {},
+  o: { watch?: WatchSource[]; default?: () => D; immediate?: boolean; server?: boolean; lazy?: boolean; dedupe?: string } = {},
 ) {
-  nuxt.options.set(toValue(key), { server: o.server, dedupe: o.dedupe });
+  nuxt.options.set(toValue(key), { server: o.server, lazy: o.lazy, dedupe: o.dedupe });
   const entry = () => {
     const k = toValue(key);
     if (!nuxt.data.has(k)) nuxt.data.set(k, { data: shallowRef(o.default?.()), error: shallowRef(undefined) });
@@ -114,7 +121,7 @@ export function useAsyncData<T, D = undefined>(
   const error = shallowRef<unknown>(undefined);
   const sync = () => { data.value = entry().data.value as T | D | undefined; error.value = entry().error.value; };
   // Whoever reads the key sees an answer whoever asked for it (the timer of a key is held by one reader, as in Nuxt where `data` is the key's).
-  const peers = (entry().peers ??= new Set<() => void>());
+  const peers = (entry().peers ??= new Set<() => void>()), shared = peers.size > 0;
   peers.add(sync);
   onScopeDispose(() => peers.delete(sync));
   const status = shallowRef<"idle" | "pending" | "success" | "error">("idle");
@@ -130,11 +137,14 @@ export function useAsyncData<T, D = undefined>(
     sync();
     for (const peer of own.peers ?? []) peer();
   }
-  // As Nuxt does at first, for a read of the browser's (`server: false`): a key being read by another component is not read again by this one.
+  // As Nuxt does at first (`dedupe: "defer"`), and for a read of the browser's (`server: false`): a key being read by another component is not read again by this one.
   const held = entry();
-  const seen = nuxt.kept && o.immediate !== false && held.data.value !== undefined;
-  if (seen) { status.value = "success"; queueMicrotask(() => void refresh()); }
-  const first = o.immediate === false || seen ? Promise.resolve() : o.server === false && held.reading ? held.reading.then(sync) : refresh();
+  const drawn = nuxt.hydrating && nuxt.drawn && held.data.value !== undefined;   // the payload says it: a page that hydrates reads nothing of what its server drew
+  const seen = !drawn && nuxt.kept && o.immediate !== false && held.data.value !== undefined;
+  const answered = shared && !o.lazy && held.data.value !== undefined && !held.reading;   // by another reader's read, that component still there: Nuxt asks nothing for one more, but a lazy one
+  if (drawn || seen || answered) status.value = "success";
+  if (seen && !answered) queueMicrotask(() => void refresh());
+  const first = o.immediate === false || drawn || seen || answered ? Promise.resolve() : (o.server === false || o.dedupe === "defer") && held.reading ? held.reading.then(() => { sync(); status.value = held.error.value === undefined ? "success" : "error"; }) : refresh();
   // As Nuxt does, a key that changes is read at once by a reader that read at once at setup, or when the old key held data or was being
   // read; else its read is `idle`.
   watch([...(o.watch ?? []), () => toValue(key)], (now, before) => {

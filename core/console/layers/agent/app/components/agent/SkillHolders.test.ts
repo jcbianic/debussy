@@ -24,13 +24,13 @@ test("the list names each agent, its department, and leads to its Skills tab", a
   assert.equal(links[1]!.querySelector("[data-test=role]"), null);
 });
 
-test("an id with no known agent is in mono, with no link; so is every id while the agents are not read", async () => {
+test("an id with no known agent is in mono, with no link; while the agents are not read none is said by its id", async () => {
   const { find, findAll } = await mount(SkillHolders, { ids: ["a", "ghost"], listing, skill: "tdd" });
   assert.equal(findAll("[data-test=holders-agent]").length, 1);
   assert.equal(find("[data-test=holders-unknown]")!.textContent!.trim(), "ghost");
-  const wait = await mount(SkillHolders, { ids: ["a"], listing: null, skill: "tdd" });
+  const wait = await mount(SkillHolders, { ids: ["a"], listing: undefined, skill: "tdd" });
   assert.equal(wait.findAll("[data-test=holders-agent]").length, 0);
-  assert.equal(wait.find("[data-test=holders-unknown]")!.textContent!.trim(), "a");
+  assert.equal(wait.find("[data-test=holders-unknown]")!.textContent!.trim(), "…");
 });
 
 test("Gérer leads to the skill's page", async () => {

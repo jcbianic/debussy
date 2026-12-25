@@ -5,6 +5,7 @@ import { readAnswered } from "../../../../app/composables/useRead.ts";
 import { useBoard } from "./useBoard.ts";
 import { useBoardDrains } from "./useBoardDrains.ts";
 import { useBoardRecruits } from "./useBoardRecruits.ts";
+import { useBoardStats } from "./useBoardStats.ts";
 import { useBoardStewards } from "./useBoardStewards.ts";
 
 startEach(import.meta.url);
@@ -91,10 +92,11 @@ test("638:C3 a board left before the reads answered is not asked for", async () 
   await unmount();
 });
 
-/** The board page's reads and its drains, wired as the page wires them. */
+/** The board page's reads, its figures' as their section begins it, and its drains, wired as the page wires them. */
 const page = () => {
   const id = shallowRef("flux");
   const b = useBoard(id);
+  b.asked(useBoardStats(() => id.value).ready);
   const veille = useBoardStewards(id, () => false);
   const recruited = useBoardRecruits(id, () => "");
   return useBoardDrains(id, () => true, Promise.all([b.whole, readAnswered(recruited.ready), readAnswered(veille.ready)]));

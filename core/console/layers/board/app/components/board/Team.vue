@@ -37,7 +37,7 @@ const dismiss = (agent: string) => {
           <BaseRole :title="o.title" :description="o.description" />
         </span>
       </button>
-      <p v-if="!options?.length" class="board-recruits__none" data-test="board-recruit-none">{{ t('board.team.none') }}</p>
+      <p v-if="!options?.length" class="board-recruits__none" data-test="board-recruit-none">{{ options ? t('board.team.none') : "…" }}</p>
     </div>
     <BaseNotice v-if="failure" tone="bad" data-test="board-recruit-failure">{{ failure }}</BaseNotice>
     <BaseNotice v-if="warned" tone="warn" data-test="board-recruit-bound">{{ t('board.team.bound') }}</BaseNotice>

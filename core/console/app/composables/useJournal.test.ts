@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
-import { gateway, mountComposable, startEach, tick, settle } from "../../test/composable.ts";
+import { createApp, defineComponent, h, ref } from "vue";
+import { gateway, mountComposable, nuxt, startEach, tick, settle } from "../../test/composable.ts";
+import { fromTop } from "../utils/fromTop.ts";
 import type { JournalLine } from "../utils/journal.ts";
 import { useJournal } from "./useJournal.ts";
 
@@ -231,20 +232,53 @@ test("a day asked for that is not held is read by `day`, with the days between i
   await unmount();
 });
 
+test("a day asked for is drawn before the page is scrolled to it, however far below the lines drawn yet", async (t) => {
+  gateway.on("GET /api/journal", page([1, 2]));
+  const { result, unmount } = await mountComposable(() => useJournal(() => "*"));
+  const days = ["2026-11-09", "2026-11-08", "2026-11-07"];
+  const list = createApp(defineComponent({ setup: () => { const drawn = fromTop(() => days.length, { first: 1, step: 1 }); return () => days.slice(0, drawn.value).map((day) => h("section", { "data-test": "journal-day", "data-day": day })); } }));
+  const el = document.body.appendChild(document.createElement("div"));
+  list.mount(el);
+  t.after(() => { list.unmount(); el.remove(); });
+  const scrolled: (string | undefined)[] = [];
+  t.mock.method(Element.prototype, "scrollIntoView", function (this: HTMLElement) { scrolled.push(this.dataset.day); });
+  assert.equal(el.children.length, 1);
+  await result.goTo("2026-11-09");
+  assert.deepEqual([el.children.length, scrolled], [3, ["2026-11-09"]]);
+  await unmount();
+});
+
 test("the rhythm is folded on a narrow screen and open otherwise", async () => {
   gateway.on("GET /api/journal", page([1]));
   gateway.on("GET /api/journal/digest", DIGEST);
-  const was = (globalThis as { window?: { matchMedia?: unknown } }).window?.matchMedia;
-  const media = (matches: boolean) => { (window as unknown as Record<string, unknown>).matchMedia = (q: string) => ({ matches: matches && /639px/.test(q), addEventListener() {}, removeEventListener() {} }); };
-  media(true);
-  const narrow = await mountComposable(() => useJournal(() => "*"));
-  assert.equal(narrow.result.rhythmOpen.value, false);
-  await narrow.unmount();
-  media(false);
-  const wide = await mountComposable(() => useJournal(() => "*"));
-  assert.equal(wide.result.rhythmOpen.value, true);
-  await wide.unmount();
-  (window as unknown as Record<string, unknown>).matchMedia = was;
+  for (const [width, open] of [[639, false], [640, true]] as const) {
+    nuxt.states.set("window-width", ref(width));
+    let drawn: boolean | undefined;
+    const { unmount } = await mountComposable(() => { const journal = useJournal(() => "*"); drawn = journal.rhythmOpen.value; return journal; });
+    assert.equal(drawn, open, `${width} px, as the server draws it: a script would fold it under the reader's eyes`);
+    await unmount();
+  }
+});
+
+test("the rhythm the server drew at another window's width, or at none, is the window's own once the page is there; a window resized later leaves it as it is", async () => {
+  gateway.on("GET /api/journal", page([1]));
+  gateway.on("GET /api/journal/digest", DIGEST);
+  const was = window.innerWidth;
+  const set = (value: number) => Object.defineProperty(window, "innerWidth", { configurable: true, value });
+  try {
+    for (const [said, own, before, after] of [[1440, 390, true, false], [390, 1440, false, true], [null, 390, true, false], [null, 1440, true, true]] as const) {
+      const width = ref<number | null>(said);   // the cookie's: what the browser's last window said, a phone's beside a desk's
+      nuxt.states.set("window-width", width);
+      set(own);
+      let drawn: boolean | undefined;
+      const { result, unmount } = await mountComposable(() => { const journal = useJournal(() => "*"); drawn = journal.rhythmOpen.value; return journal; });
+      assert.deepEqual([drawn, result.rhythmOpen.value], [before, after], `said ${said}, ${own} px wide`);
+      width.value = 1830 - own;
+      await settle();
+      assert.equal(result.rhythmOpen.value, after);
+      await unmount();
+    }
+  } finally { set(was); }
 });
 
 test("the kinds kept go to the first page, `before`, `after` and `day`, a change of them starts again from the first page, and the digest ignores them", async () => {

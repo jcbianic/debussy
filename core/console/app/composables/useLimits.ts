@@ -3,9 +3,10 @@
 // polled. A page passes them to its presenters as props.
 import type { Schemas } from "~/utils/gateway.gen";
 
+export const limitsRead = (gateway = useGateway()) => ({ key: "limits", fetch: () => gateway<Schemas["Limits"]>("/api/limits") });
+
 export function useLimits() {
-  const gateway = useGateway();
-  const asyncData = useRead("limits", () => gateway<Schemas["Limits"]>("/api/limits"));
+  const asyncData = useRead(...readOf(limitsRead()));
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
   return { ready, limits: asyncData.data };

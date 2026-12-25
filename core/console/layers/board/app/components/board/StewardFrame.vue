@@ -3,6 +3,7 @@
 // closed (card 637): a column has nothing that would do it, and a drawer hands it over once it has slid out, over ours unless prevented.
 const props = defineProps<{ title: string; docked: boolean; opener?: string }>();
 const open = defineModel<boolean>("open", { required: true });
+const place = underHead();
 const back = () => document.getElementById(props.opener ?? "")?.focus({ preventScroll: true });
 watch(open, async (now, was) => {
   if (now || !was || !props.docked || !props.opener) return;
@@ -13,7 +14,7 @@ const content = computed(() => (props.opener ? { onCloseAutoFocus: (e: Event) =>
 </script>
 
 <template>
-  <aside v-if="docked && open" class="board-talk board-talk--docked" :aria-label="title" data-test="board-talk-docked">
+  <aside v-if="docked && open" ref="place" class="board-talk board-talk--docked" :aria-label="title" data-test="board-talk-docked">
     <slot :close="() => (open = false)" />
   </aside>
   <USlideover v-else-if="!docked" v-model:open="open" :title="title" :content="content" :ui="{ content: 'board-talk' }">

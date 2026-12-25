@@ -11,9 +11,9 @@ const choose = (e: MouseEvent) => {
 </script>
 
 <template>
-  <aside id="rail" class="rail" :data-collapsed="folded || undefined" :data-drawer="open || undefined" :role="narrow ? 'dialog' : undefined" :aria-modal="narrow && open ? 'true' : undefined" :aria-label="t('shell.sidebar.navigation')" @click="choose">
+  <aside id="rail" class="rail" :data-slim="folded || undefined" :data-drawer="open || undefined" :role="narrow ? 'dialog' : undefined" :aria-modal="narrow && open ? 'true' : undefined" :aria-label="t('shell.sidebar.navigation')" @click="choose">
     <div class="rail__brand">
-      <NuxtLink to="/" class="rail__id" :aria-label="t('shell.sidebar.home', { name: brand.name })" data-test="brand">
+      <NuxtLink to="/" aria-current-value="page" class="rail__id" :aria-label="t('shell.sidebar.home', { name: brand.name })" data-test="brand">
         <span class="rail__logo">
           <img :src="brand.logo && !broken ? brand.logo : '/debussy-mark.svg'" alt="" width="42" height="42" data-test="brand-logo" @error="broken = true">
         </span>
@@ -33,7 +33,7 @@ const choose = (e: MouseEvent) => {
         <template v-for="item in section.items" :key="item.id">
           <p v-if="item.heading && !folded" class="rail__heading" :data-test="`nav-${item.id}-heading`">{{ item.heading }}</p>
           <hr v-else-if="item.heading || item.divider" class="rail__divider" :data-test="`nav-${item.id}-divider`">
-          <AppRailLink :item="item" :path="path" :collapsed="folded" @resume="$emit('resume', $event)" />
+          <AppRailLink :item="item" :current="isCurrent(item, path)" :collapsed="folded" @resume="$emit('resume', $event)" />
         </template>
       </section>
     </nav>

@@ -1,3 +1,4 @@
+import latin from "#build/latin-fonts.mjs";
 import { railSqueezedIn } from "../utils/rail.ts";
 
 const A_YEAR = 60 * 60 * 24 * 365;   // as usePref remembers
@@ -90,7 +91,8 @@ export function useAsideDrawer() {
   const aside = useAside();
   const route = useRoute();
   const pref = usePref<boolean>("debussy-aside-folded", false);
-  aside.folded.value = pref.value;
+  const recall = () => { aside.folded.value = pref.value; };
+  if (hydrates(useNuxtApp())) onMounted(recall); else recall();   // the rail as the payload says it was drawn: a page the browser kept (Back) was, from the cookies of its time
   watch(aside.folded, (f) => (pref.value = f));
   onMounted(() => {
     const mq = window.matchMedia("(max-width: 1100px)");
@@ -108,10 +110,13 @@ export function useAsideDrawer() {
   return aside;
 }
 
+/** The window's width: what the browser last said of it at the server and while a page hydrates (nothing at its very first view), what it is from then on. */
+export const useDrawnWidth = () => useState<number | null>("window-width", () => Number(useCookie<number | null>("debussy-width", { default: () => null }).value) || null);
+
 export function useWindowWidth() {
-  const width = useCookie<number | null>("debussy-width", { default: () => null, maxAge: A_YEAR });
+  const said = useCookie<number | null>("debussy-width", { default: () => null, maxAge: A_YEAR }), drawn = useDrawnWidth();
   let later: ReturnType<typeof setTimeout> | undefined;
-  const sync = () => { if (width.value !== window.innerWidth) width.value = window.innerWidth; };
+  const sync = () => { drawn.value = window.innerWidth; if (said.value !== window.innerWidth) said.value = window.innerWidth; };
   const settled = () => { clearTimeout(later); later = setTimeout(sync, 200); };   // a window being dragged writes once, at rest
   onMounted(() => { sync(); window.addEventListener("resize", settled); });
   onBeforeUnmount(() => { clearTimeout(later); window.removeEventListener("resize", settled); });
@@ -122,11 +127,9 @@ export function useAsideClaim(needs = 0) {
   const aside = useAside();
   const me = ++owners;
   aside.owner.value = me;
-  aside.squeezed.value = false;
-  if (needs) {
-    const width = useCookie<number | null>("debussy-width", { default: () => null });
-    aside.squeezed.value = railSqueezedIn(Number(width.value) || undefined, useSidebar().folded.value, needs) ?? false;
-  }
+  const drawn = hydrates(useNuxtApp());   // the page measures its room once mounted
+  if (!drawn) aside.squeezed.value = false;
+  if (needs && !drawn) aside.squeezed.value = railSqueezedIn(useDrawnWidth().value, useSidebar().folded.value, needs) ?? false;
   onBeforeUnmount(() => { if (aside.owner.value === me) { aside.owner.value = 0; aside.open.value = false; aside.squeezed.value = false; } });
   return aside;
 }
@@ -147,6 +150,7 @@ export function useAppearance() {
   const head = computed(() => paletteHead(palette.value, known.value));
   const shape = computed(() => styleHead(style.value, knownStyles.value));
   useHead({ htmlAttrs: { "data-palette": () => head.value.palette, "data-style": () => shape.value.style, "data-curtain": () => curtain.value, style: () => head.value.style + shape.value.vars } });
+  if (import.meta.server) useHead({ link: () => fontLinks(shape.value.fonts, latin) });
   const label = useLabel();
   const usable = <P extends { word: string; name: string; state: string; problem: string }>(pulled: readonly P[], ok: (id: string) => boolean = () => true) =>
     pulled.filter((p) => p.state === "pulled" && !p.problem && ok(libraryId(p.word))).map((p) => ({ id: libraryId(p.word), label: p.name || p.word, hint: undefined }));
@@ -159,12 +163,30 @@ export function useAppearance() {
   return { palette, palettes, style, styles: styleList, curtain, curtains: CURTAINS.map((c) => ({ id: c.id, label: label(c.label) })), loadPulled };
 }
 
+/** The font a document is read in, named in the head of a page its server draws with one, beside those of its style. */
+export function useReadingFont(when: () => boolean) {
+  if (import.meta.server) useHead({ link: () => (when() ? fontLinks([READING_FONT], latin) : []) });
+}
+
 export function useMode() {
   const colorMode = useColorMode();
   const mode = computed<ModeId>({ get: () => modeOr(colorMode.preference), set: (v) => (colorMode.preference = v) });
   const label = useLabel();
   const modes = computed(() => MODES.map((m) => ({ id: m.id, label: label(m.label), hint: "hint" in m ? label(m.hint) : undefined })));
   return { mode, modes };
+}
+
+/** The icons of a folded rail, one a section. A region says its section once its reads have come: the server draws those there by the next turn, and says which, for the page to hydrate onto them
+ *  whenever its own are set up; once it is there, it draws its own. */
+export function useRailIcons(sections: () => readonly RailSection[], server: boolean = import.meta.server) {
+  const drawn = useState<RailIcon[]>("rail-icons", () => []);
+  const own = ref(!server && !hydrates(useNuxtApp()));
+  if (server) onServerPrefetch(async () => {
+    await new Promise((turn) => setTimeout(turn, 0));
+    drawn.value = sections().map(({ name, icon, title, flag, alert }) => ({ name, icon, title, flag, alert }));
+  });
+  onMounted(() => { own.value = true; });
+  return computed<readonly RailIcon[]>(() => (own.value ? sections() : drawn.value));
 }
 
 export const useCrumbNames = () => useState<Record<string, string>>("crumb-names", () => ({}));
@@ -174,26 +196,40 @@ export const useCrumbNames = () => useState<Record<string, string>>("crumb-names
 export const useCrumbTrail = () => useState<{ path: string; crumbs: Crumb[] } | null>("crumb-trail", () => null);
 
 export function useCrumbs(trail: MaybeRefOrGetter<Crumb[] | undefined>) {
-  if (import.meta.server) return;
   const state = useCrumbTrail(), route = useRoute();
-  onceHydrated(() => {
+  saying(() => {
     const crumbs = toValue(trail);
     state.value = crumbs ? { path: route.path, crumbs } : null;
   });
 }
 
-/** `effect`, watched at once, or once the page is mounted when it hydrates: the header hydrates after the page is set up, onto what the server drew. */
-function onceHydrated(effect: () => void) {
+/** `effect`, watched at once, or once the page is mounted when it hydrates: the header hydrates after the page is set up, onto what the server drew. On the server, done as the header is drawn. */
+function saying(effect: () => void) {
+  if (import.meta.server) return naming().say(effect);
   if (useNuxtApp().isHydrating) onMounted(() => { watchEffect(effect); });
   else watchEffect(effect);
 }
 
-/** A page names a value of its route for its crumbs: a session's page is reached by its id, and its crumb says its name. In the browser
- * only: the server has drawn the header before the page names it, so the crumb says the value first, then the name, without a mismatch. */
+const NAMING = new WeakMap<object, ReturnType<typeof pageNaming>>();   // of each request the server draws
+function naming() {
+  const app = useNuxtApp(), held = NAMING.get(app) ?? pageNaming();
+  NAMING.set(app, held);
+  return held;
+}
+/** The frame of a page (AppPage) is set up once its page is: the server then draws the crumbs that wait for what it says (`useCrumbsDrawn`). */
+export const usePageThere = () => { if (import.meta.server) naming().there(); };
+/** The header, which the server sets up before the page, draws the crumbs once the page has said them, or failed: Vue looks at the page, and at its failure, once the header is drawn. */
+export function useCrumbsDrawn() {
+  if (!import.meta.server) return;
+  const page = naming();
+  useNuxtApp().hook("vue:error", page.there);
+  onServerPrefetch(page.drawn);
+}
+
+/** A page names a value of its route for its crumbs: a session's page is reached by its id, and its crumb says its name. */
 export function useCrumbName(value: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string | undefined>) {
-  if (import.meta.server) return;
   const names = useCrumbNames();
-  onceHydrated(() => {
+  saying(() => {
     const v = toValue(value), n = toValue(name);
     if (v && n && names.value[v] !== n) names.value = { ...names.value, [v]: n };
   });

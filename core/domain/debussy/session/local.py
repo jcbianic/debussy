@@ -39,15 +39,29 @@ from debussy.session.trace import RunTrace
 
 type LightReader = Callable[[Path], tuple[Summary, tuple[Step, ...], RunTrace]]
 type WholeReader = Callable[[Path], RunTrace | None]
+type SkillsReader = Callable[[Path], tuple[str, ...]]
 
 
 class StreamReader(NamedTuple):
     """What a harness's adapter says of a run's stream file: `light` its summary, its steps and its abridged trace (kept while the file
-    is unchanged), `whole` its trace in full, read again at each call and never kept (None: no file). The adapter reads its own run's
-    file with them, and the Hub reads the file a runner pushed with the same pair (`remote.Remote`): one parse, here and there."""
+    is unchanged), `whole` its trace in full, read again at each call and never kept (None: no file), `skills` the skills it called, never
+    kept either. The adapter reads its own run's file with them, and the Hub reads the file a runner pushed with the same ones
+    (`remote.Remote`): one parse, here and there."""
 
     light: LightReader
     whole: WholeReader
+    skills: SkillsReader
+
+
+def holding(stream: Path, text: str) -> list[str]:
+    """The lines of a run's stream that hold `text`, in order (none: no file). What only they can say is parsed from them alone: a stream
+    weighs hundreds of kilobytes, and to read it costs a tenth of what to parse it does."""
+    wanted = text.encode()
+    try:
+        with stream.open("rb") as lines:
+            return [line.decode(errors="replace") for line in lines if wanted in line]
+    except OSError:
+        return []
 
 
 SKIPPED = {"node_modules"}  # and every hidden folder

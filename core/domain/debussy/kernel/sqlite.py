@@ -25,7 +25,8 @@ inside it takes the real lock and runs on the writer's connection, so a write in
 per request. `metered()` counts what a scope took of the ledger (`LedgerTime`: its duration, the lock, its SQL statements), and by threads that copied its context. In `:memory:`, a
 private database with no possible reader, the scope does nothing.
 
-`mark()` says where the file stands, and moves at every commit to it (ADR 0087); `Settled` keeps the mark a step of the pass that reads
+`mark()` says where the file stands, and moves at every commit to it (ADR 0087); it is read on a connection of its own, which waits for no
+transaction and is counted by no scope. `Settled` keeps the mark a step of the pass that reads
 the ledger alone last ran whole at, so that it runs again only once the mark moved; a step the time brings back too, at the latest
 `AGE_S` after (ADR 0087, D7).
 
@@ -45,7 +46,7 @@ import weakref
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, Literal, cast, overload
+from typing import Any, cast
 
 from debussy.kernel.caller import Party
 from debussy.kernel.clock import seconds
@@ -115,17 +116,15 @@ class _Lock:
             self._drop()
 
     @contextlib.contextmanager
-    def real(self, wait: bool = True) -> Iterator[bool]:
-        """The take of the real lock, timed, whatever the scope. `wait=False`: taken only if no other thread holds it; whether it was."""
-        if not self._take(wait):
-            yield False
-            return
+    def real(self) -> Iterator[None]:
+        """The take of the real lock, timed, whatever the scope."""
+        self._take()
         try:
-            yield True
+            yield
         finally:
             self._drop()
 
-    def _take(self, wait: bool = True) -> bool:
+    def _take(self) -> bool:
         mine = self._mine
         depth = getattr(mine, "depth", 0)
         if depth:
@@ -133,8 +132,7 @@ class _Lock:
             return self._raw.acquire()
         asked = time.perf_counter()
         meters = self._meters.get()
-        if not self._raw.acquire(wait):
-            return False
+        self._raw.acquire()
         mine.depth, mine.took = 1, (meters, asked, time.perf_counter())
         return True
 
@@ -217,6 +215,8 @@ class Ledger:
         self.lock = _Lock()  # the writer's one user at a time (every brick on this ledger, every thread); a reader waits for none
         self._functions: list[tuple[str, int, Callable[..., Any]]] = []
         self._readers = threading.local()
+        self._watcher: sqlite3.Connection | None = None  # `mark`'s, opened by its first
+        self._watching = threading.Lock()  # its one user at a time, for microseconds
         self._factory = _counting(self.lock)
         if self._path != ":memory:":
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
@@ -297,17 +297,19 @@ class Ledger:
         with self.lock.real():
             return int(self._writer.execute("PRAGMA user_version").fetchone()[0])
 
-    @overload
-    def mark(self, wait: Literal[True] = True) -> str: ...
-    @overload
-    def mark(self, wait: bool) -> str | None: ...
-    def mark(self, wait: bool = True) -> str | None:
-        """Where the file stands: a mark that moves at every commit to it, this connection's (the rows it changed) or another
-        process's (`PRAGMA data_version`), and stays while nothing is written. What the gateway watches to tell the console that the
-        ledger changed (ADR 0087); it says nothing of what changed. A transaction this connection rolls back may move it too.
-        `wait=False`: None at once, rather than wait, while another thread holds the lock (the pass, a write): what an event loop asks."""
-        with self.lock.real(wait) as taken:
-            return f"{self._writer.execute('PRAGMA data_version').fetchone()[0]}.{self._writer.total_changes}" if taken else None
+    def mark(self) -> str:
+        """Where the file stands: a mark that moves at every commit to it, whoever makes it, and stays while nothing is written. What the
+        gateway watches to tell the console that the ledger changed (ADR 0087); it says nothing of what changed. It waits for no
+        transaction: it is read on a connection that writes nothing, for which every commit is another's (`PRAGMA data_version`), and what
+        is read after it is never older. In `:memory:`, which no other connection opens, the rows changed."""
+        if self._path == ":memory:":
+            return str(self._writer.total_changes)
+        with self._watching:
+            if self._watcher is None:
+                self._watcher = sqlite3.connect(self._path, isolation_level=None, check_same_thread=False)
+                self._watcher.execute("PRAGMA busy_timeout=5000")
+                weakref.finalize(self, self._watcher.close)
+            return str(self._watcher.execute("PRAGMA data_version").fetchone()[0])
 
     @property
     def latest(self) -> int:

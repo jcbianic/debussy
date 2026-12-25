@@ -2,7 +2,7 @@
 import type { About, UpdateCheck, Upkeep } from "../../utils/instance";
 
 const props = defineProps<{
-  about: About | null; update: UpdateCheck | null; upkeep: Pick<Upkeep, "ledger" | "reads" | "attention"> | null; clock: () => number;
+  about: About | null; update?: UpdateCheck | null; upkeep: Pick<Upkeep, "ledger" | "reads" | "attention"> | null; clock: () => number;
   checking: boolean; checkError: string; applying: boolean; applyError: string;
 }>();
 const emit = defineEmits<{ check: []; apply: [version?: string]; copy: [command: string] }>();

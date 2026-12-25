@@ -1,10 +1,9 @@
 import { BOARD_LIBRARY_KEY, boardsTally, pullVersions, type BoardOffer, type BoardPreview } from "../utils/boardLibrary";
 
 export function useBoardLibraryTally(onLibrary: () => boolean, term: () => string = () => "") {
-  const gateway = useGateway();
-  const offers = useLibraryRead<BoardOffer[]>(BOARD_LIBRARY_KEY, () => gateway<BoardOffer[]>("/api/library/boards"), onLibrary);
+  const offers = useLibraryRead(boardReads().offers(), onLibrary);
   const tallies = { [tk("board.library.kind")]: computed(() => (offers.data.value ? boardsTally(offers.data.value, term()) : null)) };
-  return { tallies, refresh: () => offers.refresh() };
+  return { tallies, ...libraryHeld([offers]) };
 }
 
 export function useBoardLibrary(onChange: () => Promise<unknown>, gateway = useGateway()) {

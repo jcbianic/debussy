@@ -47,7 +47,7 @@ test("a Tailwind utility class in a template is refused, the project's own class
 });
 
 test("a component that fetches, navigates or calls a brick's composable is refused: the page orchestrates", async () => {
-  for (const script of ['await $fetch("/api/sessions");', 'await useRequestFetch()("/api/sessions");', 'await useGateway()("/api/sessions");', 'navigateTo("/");', "const { data } = useAsyncData('k', () => Promise.resolve(1));", "usePolling(() => Promise.resolve());", "const s = useSessionCapacity();"]) {
+  for (const script of ['await $fetch("/api/sessions");', 'await useRequestFetch()("/api/sessions");', 'await useServerFetch()("/api/sessions");', 'await useGateway()("/api/sessions");', 'navigateTo("/");', "const { data } = useAsyncData('k', () => Promise.resolve(1));", "usePolling(() => Promise.resolve());", "const s = useSessionCapacity();"]) {
     assert.ok((await eslintRules("layers/session/app/components/session/Bad.vue", vue(script))).includes("no-restricted-syntax"), script);
   }
   assert.ok((await eslintRules("app/components/app/Bad.vue", vue("", '<button @click="navigateTo(\'/\')">x</button>'))).includes("vue/no-restricted-syntax"));
@@ -96,8 +96,12 @@ test("a brick binds no key of its own: it declares its commands, the layout bind
   assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("useCommands(() => []);", "<AppPage><p>{{ a }}</p></AppPage>")), []);
 });
 
-test("the shell names no brick, except the layout", async () => {
+test("the shell names no brick, except the layout, and the reads of one where the server asks them first", async () => {
   assert.ok((await eslintRules("app/composables/useBad.ts", "export const useBad = () => useSessionCapacity();\n")).includes("no-restricted-syntax"));
+  assert.ok((await eslintRules("app/composables/useBad.ts", "export const useBad = () => cardReads().awaiting();\n")).includes("no-restricted-syntax"));
+  const first = (call) => eslintRules("app/plugins/first.server.ts", `export default defineNuxtPlugin(() => { ${call}; });\n`);
+  assert.deepEqual(await first("readAhead([boardReads().list()])"), []);
+  assert.ok((await first("useSessionCapacity()")).includes("no-restricted-syntax"));
   assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useBoardNav()];", "<div><p>{{ bricks }}</p><slot /></div>")), []);
 });
 
@@ -132,6 +136,23 @@ test("an animation that loops forever is refused, anywhere in the CSS; one that 
   assert.deepEqual(await styleRules("app/assets/css/components/good.css", ".x { animation: pop .2s ease-out 2; }\n"), []);
 });
 
+test("a transition over .2 s is refused, its delay counted: what a gesture opens or moves is settled by then", async () => {
+  for (const css of [".a { transition: opacity .2s ease .2s; }\n", ".a { transition: width 100ms steps(3) 150ms; }\n", ".a { transition-delay: 1s; }\n", ".a { transition: transform .22s; }\n", ".a { transition: opacity .1s, width 0.35s ease-out; }\n", ".a { transition-duration: 1s; }\n", ".a { transition: opacity 1.2s; }\n", ".a { transition: opacity 400ms; }\n", ".a { transition: opacity .1s, visibility 0s 210ms; }\n", ":root { --sk-move: 220ms; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/board.css", css), ["declaration-property-value-disallowed-list"], css);
+  }
+  for (const css of [".a { transition: transform .2s cubic-bezier(.2, .8, .2, 1), visibility 0s .14s; }\n", ".a { transition: opacity 120ms, color 200ms; }\n", ".a { transition: opacity var(--sk-move); }\n", ":root { --sk-move: 140ms; }\n", ".a { animation: flash 1.4s ease-out 1; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/board.css", css), [], css);
+  }
+});
+
+test("a scroll lands at once: a smooth one is refused, in a sheet and in a script", async () => {
+  assert.deepEqual(await styleRules("app/assets/css/components/board.css", ".a { scroll-behavior: smooth; }\n"), ["declaration-property-value-disallowed-list"]);
+  assert.deepEqual(await styleRules("app/assets/css/components/board.css", ".a { scroll-behavior: auto; }\n"), []);
+  assert.deepEqual(await eslintRules("app/composables/useBad.ts", 'export const useBad = (el: HTMLElement) => el.scrollTo({ top: 0, behavior: "smooth" });\n'), ["debussy/scroll-at-once"]);
+  assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue("const el = useTemplateRef<HTMLElement>('el');", "<p ref=\"el\" @click=\"el?.scrollIntoView({ behavior: 'smooth' })\" />"))).includes("debussy/scroll-at-once"));
+  assert.deepEqual(await eslintRules("app/composables/useGood.ts", "export const useGood = (el: HTMLElement) => el.scrollTo({ top: 0 });\n"), []);
+});
+
 test("a bare [data-state], which Reka writes on every trigger, is refused; scoped to a class, it is not (UX 96)", async () => {
   for (const css of ["[data-state=\"closed\"] { color: inherit; }\n", "button[data-state] { color: inherit; }\n", ".a, [data-state=\"open\"] { color: inherit; }\n"]) {
     assert.deepEqual(await styleRules("app/assets/css/components/board.css", css), ["selector-disallowed-list"], css);
@@ -157,6 +178,24 @@ test("a :has() whose subject's every child or descendant is styled is refused; a
     assert.ok((await styleRules("app/assets/css/components/bad.css", css)).includes("selector-disallowed-list"), css);
   }
   for (const css of [".a[data-b] > * { flex: none; }\n", ".a:has(.b) > .c { flex: none; }\n", ".a:has(> *) { gap: 4px; }\n", ".a:has(.b), .c > * { flex: none; }\n", ".a:has(.b) :is(.c, .d) { flex: none; }\n", ".a:has(.b) li .c { flex: none; }\n", ".a > li:has(+ .b) { flex: none; }\n", ".page:has(.b) { flex: none; }\n", ".page[data-fit=\"b\"] .c { flex: none; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/good.css", css), [], css);
+  }
+});
+
+test("a structural pseudo-class above a subject nothing names is refused; an attribute above it, or a subject with a name, is not", async () => {
+  for (const css of [".a > .b:first-child .c > :first-child { margin: 0; }\n", ".a:last-child > :last-child { margin: 0; }\n", ".a:nth-child(2) * { margin: 0; }\n", ".a:not(:last-child) > :not(.b, .c) { margin: 0; }\n", ".a:last-child > *, .b { margin: 0; }\n"]) {
+    assert.ok((await styleRules("app/assets/css/components/bad.css", css)).includes("selector-disallowed-list"), css);
+  }
+  for (const css of [".a[data-last] > :last-child { margin: 0; }\n", ".a > :first-child :is(svg, .b) { margin: 0; }\n", ".a > li:last-child .c { margin: 0; }\n", ".a:last-child, .b > * { margin: 0; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/good.css", css), [], css);
+  }
+});
+
+test("under an attribute of the page or of the shell that comes and goes, a subject nothing names is refused; under one the part carries, or that never leaves the page, it is not", async () => {
+  for (const css of [".page[data-compact] .a > :not(.b, :focus-within) { margin: 0; }\n", ".page[data-folded] .a > :not(.b), .c { margin: 0; }\n", ".shell[data-slim] * { margin: 0; }\n", ".page[data-rail][data-folded] > :first-child { margin: 0; }\n"]) {
+    assert.ok((await styleRules("app/assets/css/components/bad.css", css)).includes("selector-disallowed-list"), css);
+  }
+  for (const css of [".page-head[data-tight] .a > :not(.b) { margin: 0; }\n", ".page[data-compact] .a { margin: 0; }\n", ".page[data-compact] .a:not(.b) { margin: 0; }\n", ".page[data-head=\"line\"] .a > :not(.b) { margin: 0; }\n", ".page[data-compact] .a, .b > * { margin: 0; }\n"]) {
     assert.deepEqual(await styleRules("app/assets/css/components/good.css", css), [], css);
   }
 });
@@ -371,6 +410,12 @@ test("a text is written in <BaseComposer>: a bare <textarea> or <UTextarea> is r
   assert.deepEqual(await eslintRules("layers/agent/app/components/agent/Good.vue", vue("const t = ref('');", '<UTextarea v-model="t" data-editor :rows="20" />')), []);
   assert.deepEqual(await eslintRules("layers/agent/app/components/agent/Good.vue", vue("const t = ref('');", '<textarea v-model="t" data-editor />')), []);
   assert.deepEqual(await eslintRules("app/components/base/Composer.vue", vue("const t = ref('');", '<UTextarea v-model="t" />')), []);
+});
+
+test("a <select> says its choice by v-model: a `:value` is refused, which no server draws, an option's is not", async () => {
+  const options = '<option v-for="o in options" :key="o" :value="o">{{ o }}</option>';
+  assert.deepEqual(await eslintRules("app/components/base/Bad.vue", vue('defineProps<{ of: string; options: string[] }>();', `<select :value="of">${options}</select>`)), ["debussy/select-model"]);
+  assert.deepEqual(await eslintRules("layers/plan/app/components/plan/Good.vue", vue('defineProps<{ options: string[] }>();\nconst of = defineModel<string>({ required: true });', `<select v-model="of">${options}</select>`)), []);
 });
 
 test("only utils/format.ts reads a time zone: Intl, timeZone, toLocale*String and the local accessors of Date are refused elsewhere", async () => {

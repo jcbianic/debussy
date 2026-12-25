@@ -5,6 +5,7 @@ definePageMeta({
   crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("session.title") }],
   commands: SESSIONS_COMMANDS,
   observability: { label: tk("session.title"), order: 0, command: "go.sessions", keys: ["g s"] },
+  reads: ({ query }) => [sessionReads().table(parseTableState(query))],
 });
 const { t } = useI18n();
 useHead({ title: () => t("shell.titleIn", { page: t("session.title"), section: t("shell.observability.label") }) });
@@ -56,7 +57,9 @@ async function create() {
       <BaseFold v-if="ceilings.ceilings.value" v-model:open="ceilingsOpen" name="session-page-ceilings" :title="t('session.page.ceilings')" icon="i-lucide-gauge">
         <SessionCeilings :ceilings="ceilings.ceilings.value" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" @budget="ceilings.setBudget" @no-budget="ceilings.clearBudget" />
       </BaseFold>
-      <SessionRunnersRegion />
+      <BaseFold name="session-page-runners" :title="t('session.page.runners')" icon="i-lucide-server">
+        <SessionRunnersRegion />
+      </BaseFold>
       <SessionPeek v-if="selected" :session="selected" :owners="owners" :sub-sessions="open.has(selected.id) ? (subs[selected.id] ?? []) : undefined" :now="now"
                    @close="table.select(selected.id)" @copy="copy" @select="table.select" @toggle="table.toggle" />
       <SessionState v-else-if="listing" :summary="listing.summary" :capacity="listing.capacity" :status="state.status" @filter="table.setStatus" />

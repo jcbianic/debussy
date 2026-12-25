@@ -1,28 +1,19 @@
 // read when the tab is shown (on the server too: it is what an address without `?view=` shows), never on a tick
-import type { AgentAssignments } from "../utils/assignments";
-
 export function useAgentMissions(id: Ref<string>, shown: Ref<boolean>, version?: Ref<number | null>) {
-  const api = useAssignmentsApi();
+  const reads = agentReads(useAssignmentsApi());
   const list = useListPage();
   const { at } = list;
-  const held: { data?: Ref<AgentAssignments | null | undefined>; read?: string } = {};
+  const asked = computed(() => reads.missions(id.value, at.value, version?.value));
+  const wanted = computed(() => shown.value && (!version || !!version.value));
+  const read = shallowRef(asked.value);   // what the tab asked last: while it is hidden, the address's page is another list's
+  watch([wanted, asked], () => { if (wanted.value) read.value = asked.value; }, { flush: "sync" });
   let stale = false;
-  const asyncData = useRead(
-    () => (version ? `agent-missions-${id.value}-v${version.value}` : `agent-missions-${id.value}`),
-    async () => {
-      const wanted = `${at.value.page}/${at.value.size}/${version?.value ?? ""}`;
-      if (!shown.value || (version && !version.value) || (held.data?.value && !stale && held.read === wanted)) return held.data?.value ?? null;
-      stale = false;
-      held.read = wanted;
-      return api.agentAssignments(id.value, { among: "own", limit: at.value.size, offset: (at.value.page - 1) * at.value.size, ...(version?.value ? { version: version.value } : {}) });
-    },
-    { watch: version ? [shown, at, version] : [shown, at], fresh: true },   // its total brings the address's page back (useListPage): never a kept one's
-  );
-  held.data = asyncData.data as Ref<AgentAssignments | null | undefined>;
+  const asyncData = useRead(() => read.value.key, () => { stale = false; return read.value.fetch(); }, { immediate: wanted.value, fresh: true });   // its total brings the address's page back (useListPage): never a kept one's
+  watch(wanted, (on) => { if (on && (stale || ["idle", "error"].includes(asyncData.status.value))) void asyncData.refresh(); });
   const bounds = list.bound(() => (shown.value && asyncData.data.value ? asyncData.data.value.total : undefined));
   async function reload() {
     stale = true;
-    if (shown.value) await asyncData.refresh();
+    if (wanted.value) await asyncData.refresh();
   }
   const ready = asyncData.then(() => undefined);
   return { ready, data: asyncData.data, error: asyncData.error, at, bounds, show: list.show, resize: list.resize, reload };

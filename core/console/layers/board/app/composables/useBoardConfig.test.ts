@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
+import { createSSRApp, defineComponent, ref } from "vue";
+import { renderToString } from "vue/server-renderer";
 import { gateway, mountComposable, nuxt, tick, startEach } from "../../../../test/composable.ts";
+import { i18n } from "../../../../test/i18n.ts";
 import { useBoardConfig } from "./useBoardConfig.ts";
 
 startEach(import.meta.url);
@@ -233,6 +235,23 @@ test("the agent lit in the drawing is let go once the drawing read again no long
 
 const placed = (places: Record<string, number>) => ({ name: "b", start: "a", states: ["a"], workflow: { states: [], edges: [], types: [] }, places });
 
+test("the page opens on one check: the active definition's says its places and the workflow drawn first; a file that is not it has a check of its own", async () => {
+  gateway.on("POST /api/boards/check", (req: { body: { text: string } }) => ({ ...flowOf(req.body.text), places: { "board.name": 2 } }));
+  const opens = async (id: string, text: string) => {
+    gateway.on(`GET /api/boards/${id}`, board("active"));
+    gateway.on(`GET /api/boards/${id}/file`, file(text));
+    const from = gateway.to("POST /api/boards/check").length;
+    let atReady: string | undefined;
+    const { result, unmount } = await mountComposable(() => { const c = useBoardConfig(ref(id)); void c.ready.then(() => { atReady = c.flow.value?.states[0]!.id; }); return c; });
+    await tick(600);
+    const seen = [atReady, result.flow.value!.states[0]!.id, gateway.to("POST /api/boards/check").slice(from).map((c) => (c.body as { text: string }).text)];
+    await unmount();
+    return seen;
+  };
+  assert.deepEqual(await opens("b1", "active"), ["active", "active", ["active"]]);
+  assert.deepEqual(await opens("b2", "edited by hand"), [undefined, "edited by hand", ["active", "edited by hand"]]);
+});
+
 test("places are those of the active definition, not of the draft: the draft's typing does not ask for them again", async () => {
   gateway.on("GET /api/boards/b1", board("active"));
   gateway.on("GET /api/boards/b1/file", file("active"));
@@ -324,16 +343,29 @@ test("revealing a line goes to the file mode, where the editor is, and sets the 
   await unmount();
 });
 
-test("when its read is ready (the server's last word), the places are those of the definition and the draft is the file's: the client renders the same", async () => {
+test("a configuration seen again is drawn on the check the tab keeps, then on the one it has just read: an agent renamed meanwhile is said", async () => {
+  nuxt.kept = true;
+  gateway.on("GET /api/boards/b1", board("v1"));
+  gateway.on("GET /api/boards/b1/file", file("v1"));
+  gateway.on("POST /api/boards/check", flowOf("bach"));
+  const first = await open();
+  await first.unmount();
+  gateway.on("POST /api/boards/check", flowOf("clara"));
+  const again = await open();
+  assert.deepEqual(again.result.flow.value, flowOf("clara").workflow);
+  await again.unmount();
+});
+
+test("the server, where no watcher runs, draws the page once it is ready with the definition's places, the file's draft and the workflow: the client renders the same", async () => {
   gateway.on("GET /api/boards/b1", board("v1"));
   gateway.on("GET /api/boards/b1/file", file("v1"));
   gateway.on("POST /api/boards/check", placed({ "board.name": 3 }));
-  let atReady: { places: unknown; draft: string; dirty: boolean } | undefined;
-  const { unmount } = await mountComposable(() => {
+  let drawn: unknown;
+  await renderToString(createSSRApp(defineComponent({ async setup() {
     const c = useBoardConfig(ref("b1"));
-    void c.ready.then(() => { atReady = { places: c.places.value, draft: c.draft.value, dirty: c.dirty.value }; });
-    return c;
-  });
-  assert.deepEqual(atReady, { places: { "board.name": 3 }, draft: "v1", dirty: false });
-  await unmount();
+    await c.ready;
+    drawn = { places: c.places.value, draft: c.draft.value, dirty: c.dirty.value, flow: c.flow.value };
+    return () => null;
+  } })).use(i18n));
+  assert.deepEqual(drawn, { places: { "board.name": 3 }, draft: "v1", dirty: false, flow: placed({}).workflow });
 });

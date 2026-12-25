@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { Change, Instance } from "../../utils/instance";
 
+/** `changes`: undefined while they are not read. */
 const props = defineProps<{
-  running: Instance; defined: Instance | null; changes: readonly Change[]; problem: string; busy: boolean; restarting: boolean; sending: boolean;
+  running: Instance; defined: Instance | null; changes: readonly Change[] | undefined; problem: string; busy: boolean; restarting: boolean; sending: boolean;
 }>();
 const emit = defineEmits<{ restart: []; icon: [image: File] }>();
 const picker = useTemplateRef<HTMLInputElement>("picker");
@@ -13,9 +14,9 @@ function picked() {
 }
 const { t } = useI18n();
 const tongue = useTongue();
-const facts = computed(() => instanceDefinitionFacts(props.defined ?? props.running, props.changes, tongue.value));
+const facts = computed(() => instanceDefinitionFacts(props.defined ?? props.running, props.changes ?? [], tongue.value));
 const state = computed(() =>
-  props.problem ? { tone: "bad" as const, text: t("instance.definition.unreadable") } : props.changes.length ? { tone: "active" as const, text: t("instance.definition.changed") } : { tone: "ok" as const, text: t("instance.definition.applied") });
+  props.problem ? { tone: "bad" as const, text: t("instance.definition.unreadable") } : !props.changes ? { tone: "neutral" as const, text: "…" } : props.changes.length ? { tone: "active" as const, text: t("instance.definition.changed") } : { tone: "ok" as const, text: t("instance.definition.applied") });
 </script>
 
 <template>
@@ -29,6 +30,7 @@ const state = computed(() =>
     </dl>
     <p class="instance-panel__hint">
       <template v-if="problem">{{ t("instance.definition.hintProblem") }}</template>
+      <template v-else-if="!changes">…</template>
       <template v-else-if="changes.length">{{ t("instance.definition.hintChanges") }}</template>
       <i18n-t v-else keypath="instance.definition.hintSame" tag="span"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t>
     </p>

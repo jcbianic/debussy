@@ -43,26 +43,21 @@ test("346:C2 with a conversation open, the team shrinks to faces, the one spoken
   assert.deepEqual(emitted["update:recruit"], [["ravel"]]);
 });
 
-test("346:C1 a plan with no team is a closed section counting 0; unfolded it is one line, which gives the file and the line to write when asked", async () => {
+test("346:C1 a plan with no team is one line, which gives the file and the line to write when asked", async () => {
   gateway.on("GET /api/plan/recruits", []);
   const { find } = await region();
-  const fold = find("section.fold")!;
-  const click = async (selector: string) => { (find(selector) as HTMLElement).click(); await settle(); };
-  assert.equal(fold.hasAttribute("data-open"), false);
-  assert.equal(find(".fold__head .num")!.textContent, "0");
-  assert.equal(find("pre"), null);
-  await click(".fold__head");
-  assert.equal(fold.hasAttribute("data-open"), true);
+  assert.equal(!!find("pre"), false);
   assert.equal(find("[data-test=plan-team-empty]")!.textContent?.trim(), "Pas d'équipe du plan · comment en déclarer une");
-  await click("[data-test=plan-team-empty] button");
+  (find("[data-test=plan-team-empty] button") as HTMLElement).click();
+  await settle();
   assert.match(find("[data-test=plan-team-empty] pre")!.textContent ?? "", /plans\/plan\.toml\s+recruits = \[/);
 });
 
-test("a plan with a team opens its section, which says how many they are", async () => {
-  gateway.on("GET /api/plan/recruits", [recruit("satie", "Satie"), recruit("ravel", "Ravel")]);
+test("a plan whose team does not read says why, and not that it has none", async () => {
+  gateway.on("GET /api/plan/recruits", () => { throw gateway.failure(422, "plans/plan.toml ne se lit pas"); });
   const { find } = await region();
-  assert.equal(find("section.fold")!.hasAttribute("data-open"), true);
-  assert.equal(find(".fold__head .num")!.textContent, "2");
+  assert.equal(!!find("[data-test=plan-team-empty]"), false);
+  assert.match(find("[data-test=plan-team] [role=alert]")!.textContent!, /plan\.toml ne se lit pas/);
 });
 
 test("393:C1 a recruit with a title shows it after its name, one without shows none", async () => {

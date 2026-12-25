@@ -9,13 +9,11 @@ const { director: who } = useDirectorSpeaker();
 const { extensionNav } = useAppConfig();
 const boardsNav = useBoardNav();
 const planNav = usePlanNav();
-const drawn = ref(false);   // the upkeep is read in the browser, or put in the payload by a page the layout is drawn before: the sidebar names who holds the instance's post once mounted, onto its role that the server drew
-onMounted(() => { drawn.value = true; });
 const operationNav = [useAgentNav(), useLibraryNav(), useObservabilityNav()];
 const sections = computed<NavSection[]>(() => [
   { id: "home", items: [homeEntry(hand.value, tongue.value), ...extensionEntries(extensionNav, about.value?.extensions, tongue.value), planNav.value] },
   { id: "boards", label: t("shell.sidebar.boards"), items: boardsNav.value.items },
-  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: stewardNamed(drawn.value ? steward.agent.value : null, tongue.value) }] },
+  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: stewardNamed(steward.agent.value, tongue.value) }] },
 ]);
 
 provide(MENTIONS, useMentions());
@@ -33,10 +31,13 @@ const cardShown = useCardTrail(() => (String(route.name ?? "").startsWith("cards
 const trail = computed(() => (said.value?.path === route.path ? said.value : cardShown.value));
 const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "observability-sessions-key" ? String(route.params.key) : ""));
 const tongue = useTongue();
+const speaker = computed(() => directorVoice(who.value, tongue.value));
 const { to: arriving, late: arrivingLate } = useArrival();
 const place = computed(() => arriving.value ?? route);   // where the Director is going, as soon as he clicked: the sidebar and the crumbs answer before the page
 const here = computed(() => navPath(place.value.path, trail.value));
-const crumbs = computed(() => shapeCrumbs(trail.value?.path === place.value.path ? trail.value.crumbs : (!arriving.value && homeCrumbs.value) || resolveCrumbs(place.value.meta.crumbs, place.value.params, crumbNames.value, tongue.value), tongue.value));
+const names = computed(() => ({ ...Object.fromEntries(boards.value.map((b) => [b.id, b.name])), ...crumbNames.value }));   // a board's is known before its page is
+const crumbs = computed<Crumb[]>((before) => keepSame(before, shapeCrumbs(trail.value?.path === place.value.path ? trail.value.crumbs : (!arriving.value && homeCrumbs.value) || resolveCrumbs(place.value.meta.crumbs, place.value.params, names.value, tongue.value), tongue.value)));
+const crumbsNow = () => crumbs.value;
 
 const { palette: colours, palettes, style, styles, curtain, curtains, loadPulled } = useAppearance();   // not `palette`: that is the commands' (⌘K)
 const { mode, modes } = useMode();
@@ -46,34 +47,32 @@ const drawer = useNavDrawer();
 useWindowWidth();
 const aside = useAsideDrawer();
 const { folded: collapsed, toggle } = useSidebar(() => route.meta.wide === true);
-const onHome = () => route.path === "/";
+const onHome = () => place.value.path === "/";   // from the click that goes there: what it draws is read while its page comes
 const onObservability = () => route.path.startsWith("/observability");
-// The Library's eight lists are read here, once on each arrival on one of its views (the route's meta, never its path or its query), so that a tab's click reads nothing; each layer reads its own, the tabs wear their counts, and a page that acted tells `changed`.
+// The Library's lists are held here, read once on each arrival on one of its views (the route's meta, never its path or its query), so that a tab's click reads nothing; each layer reads its own, the server those the view draws (its meta's `reads`), the tabs wear their counts, and a page that acted tells `changed`.
 const onLibrary = () => !!route.meta.library;
 const libraryTerm = () => libraryFilterOf(route.query).q;
 const agentLibrary = useAgentLibrary(onLibrary, libraryTerm);
 const libraryReads = [agentLibrary, useBoardLibraryTally(onLibrary, libraryTerm), useInstanceSkinsTally(onLibrary, libraryTerm)];
-provideLibraryBar({ said: agentLibrary.said, tallies: Object.assign({}, ...libraryReads.map((r) => r.tallies)), sources: () => agentLibrary.sources.value?.map((s) => s.source), changed: () => Promise.all(libraryReads.map((r) => r.refresh())) });   // the sources plugged, as the selector of the bar and the address's `?source=` know them
+provideLibraryBar({ said: agentLibrary.said, tallies: Object.assign({}, ...libraryReads.map((r) => r.tallies)), sources: () => agentLibrary.sources.value?.map((s) => s.source), refused: () => libraryReads.map((r) => r.refused.value).find(Boolean), changed: () => Promise.all(libraryReads.map((r) => r.refresh())) });   // the sources plugged, as the selector of the bar and the address's `?source=` know them
 // One rule for the tabs of Observabilité: what asks for attention, or no badge (`useObservabilityCounts`). The cards' is the rail's own count, those that wait for the Director; the missions have none.
 const awaitingOff = useBoardAwaiting();
 provideObservabilityCounts({
-  ...browserReads(() => ({ [tk("session.title")]: useSessionRunning(), [tk("queue.title")]: useQueueWaiting(onObservability) }), onObservability()),
+  [tk("session.title")]: useSessionRunning(),
+  [tk("queue.title")]: browserReads(() => useQueueWaiting(onObservability), onObservability()),
   [tk("card.title")]: () => (awaitingOff.value ? { count: awaitingOff.value, title: t("shell.observability.blocked", { n: awaitingOff.value }) } : undefined),
 });
 provideOwners({ card: cardOwner, board: boardOwner });
-// The header's tools are read in the browser, once the page is drawn, and drawn there under one `<ClientOnly>`: a key a page reads at the server (the upkeep on the Instance page) would else reach the browser in the payload, which would hydrate the header onto other data (card 596, ADR 0104 D1). Nothing here is read by the server: the Home (`/`) is `ssr: false`, so `onHome()` only says where the browser reads them at once.
-const { host, hostError, capacity, capacityError, ceilings, steward, providers, vibeQuota, quotaQueued, quota, reloadQuota, pace, relaunch, relaunching, tried, refusedAt, dismiss, restartInstance, restartFailure } = browserReads(() => {
-  const { host, error: hostError } = useHost();
-  const { capacity, error: capacityError } = useSessionCapacity();
-  const ceilings = useSessionCeilings();
-  const steward = useInstanceSteward();
-  const quotaQueued = computed(() => steward.upkeep.value?.attention.find((a) => a.kind === "quota")?.count ?? 0);
-  const { providers } = useAccountProviders();
-  const vibeQuota = useAccountQuota({ harness: "vibe" }).quota;
-  const { quota, reload: reloadQuota, pace, relaunch, measuring: relaunching, tried, refusedAt, dismiss } = useAccountQuota({ look: true, queued: quotaQueued });
-  const { restart: restartInstance, restartFailure } = useInstanceUpkeep();
-  return { host, hostError, capacity, capacityError, ceilings, steward, providers, vibeQuota, quotaQueued, quota, reloadQuota, pace, relaunch, relaunching, tried, refusedAt, dismiss, restartInstance, restartFailure };
-}, onHome());
+// The header's tools, which the Home reads too, for its health and its notices. As all that stands around the page, the server asks them ahead and waits for them a moment only (plugins/first.server.ts): the header keeps the place of what comes after.
+const { host, error: hostError } = useHost();
+const { capacity, error: capacityError } = useSessionCapacity();
+const ceilings = useSessionCeilings();
+const steward = useInstanceSteward();
+const quotaQueued = computed(() => steward.upkeep.value?.attention.find((a) => a.kind === "quota")?.count ?? 0);
+const { providers } = useAccountProviders();
+const vibeQuota = useAccountQuota({ harness: "vibe" }).quota;
+const { quota, read: quotaRead, reload: reloadQuota, pace, relaunch, measuring: relaunching, tried, refusedAt, dismiss } = useAccountQuota({ look: true, queued: quotaQueued });
+const { restart: restartInstance, restartFailure } = useInstanceUpkeep();
 provide(QUOTA_RESET, computed(() => quota.value?.closed?.until ?? ""));
 const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });
 const leave = () => logout().then(() => reloadQuota());
@@ -82,17 +81,22 @@ const leave = () => logout().then(() => reloadQuota());
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
 const clock = () => now.value;   // the header's clock, a getter that does not change: the layout is not drawn again every second
-const instanceDraft = browserReads(() => useInstanceDraft(() => about.value?.instance?.id ?? ""));
+const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");
 const { awaiting, stats, conversations } = browserReads(() => ({
   awaiting: useCardsAwaiting(onHome),
   stats: useCardStats(onHome),
-  conversations: useInstanceConversations(onHome),   // the Home's threads: the instance's conversations, one call; read on every page since the rail and the tab's title count those at the Director's hand (a read of the ledger alone, on `/changes`); the server reads it on the Home alone
+  conversations: useInstanceConversations(onHome),   // its threads: the instance's conversations, one call
 }), onHome());
-const hand = computed(() => (onHome() && !home.loading.value ? home.hand.value : homeHandOff(awaitingOff.value, conversations.conversations.value, now.value)));
-const { boards } = useBoardList();
+const threadsOff = useInstanceConversationsAwaiting();
+const hand = computed(() => {   // what the Home would count, without what it reads: one of the two alone would be another count
+  if (onHome() && !home.loading.value) return home.hand.value;
+  return awaitingOff.value === undefined || threadsOff.value === undefined ? null : awaitingOff.value + threadsOff.value;
+});
+const { boards, ready: boardsRead } = useBoardList();
 provideEvolution(boards);
 const threadBoards = computed(() => homeThreadBoards(boards.value).map((b) => b.id));
-const cardThreads = browserReads(() => useCardsOfBoards(() => threadBoards.value, onHome), onHome());
+if (onHome()) await boardsRead;   // the next read is of the boards this one names: a server follows no key that changes
+const cardThreads = browserReads(() => useCardsOfBoards(() => threadBoards.value, CLOSED_THREAD_DAYS, onHome), onHome());
 const resumeOnHome = async (id: string) => { await resumeBoard(`board-${id}`); await stats.refresh(); };
 const refreshThreads = () => Promise.all([conversations.refresh(), cardThreads.refresh(), awaiting.refresh()]);
 const { agents: agentApi } = useAssignmentsApi();
@@ -102,14 +106,14 @@ const openDemand = async () => {
   if (!demandOptions.value.length) demandOptions.value = await agentApi().then((l) => demandAgents(l.agents, tongue.value)).catch(() => []);
   demand.show();
 };
-// `steward.ready` is awaited below (it resolves at once off the Home, where the upkeep is read in the browser): no upkeep after it is a read that failed
 const homeReads: HomeReads = {
   cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, answered: computed(() => awaiting.data.value?.answered), refresh: awaiting.refresh,
   lines: stats.lines, linesError: stats.error, resumeBoard: resumeOnHome, boards,
   conversations: conversations.conversations, direct: conversations.direct, conversationsError: conversations.error, cardThreads: computed(() => cardThreads.data.value ?? undefined),
   refreshThreads, openDemand, fresh: demand.fresh,
+  arrived: () => Promise.all([awaiting, stats, conversations, cardThreads].map((read) => readSoon(read.ready))),
   setup: resolveComponent("InstanceSetupRegion") as Component, conversation: resolveComponent("SessionConversationRegion") as Component,
-  upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota, relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,
+  upkeep: computed(() => steward.upkeep.value ?? (steward.error.value ? null : undefined)), capacity, capacityError, host, hostError, quota: computed(() => quota.value ?? (quotaRead.value ? null : undefined)), relaunch: () => { relaunch(quotaQueued.value); }, relaunching, refusedAt,
 };
 provideHome(homeReads);
 const home = useHome(homeReads);
@@ -131,7 +135,7 @@ const hubOpen = useHubOpen();
 // The path, never the full path: a page that rewrites its query on arrival would close the lake the door has just opened.
 watch(() => route.path, () => (hubOpen.value = false));
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
-const { shortcuts } = browserReads(() => useInstanceShortcuts({ follow: true }));   // the keys are drawn in tooltips and `aria-keyshortcuts` alone: the defaults until they are read
+const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observabilityTabs = useObservabilityTabs();
 const observability = computed(() => observabilityTabs.value.map((tab) => ({ ...tab, label: t("shell.observabilityTab", { tab: tab.label }), icon: OBSERVABILITY_NAV.icon })));
 const parent = computed(() => parentPath(crumbs.value));
@@ -153,40 +157,39 @@ const { bound, catalogue, run } = useKeymap({
   chosen: () => shortcuts.value?.chosen,
 });
 provideKeyboard({ bound, catalogue });   // the pages read the keymap and the catalogue (useKeyboard)
-// What the sidebar and the header draw of the keymap, made when it moves: a list made in the template would be a new one at each render of
-// the layout, drawing the whole sidebar again for nothing.
-const keyedSections = computed(() => sections.value.map((s) => ({ ...s, items: navWithKeys(s.items, bound.value) })));
-const footLinks = computed(() => navWithKeys([instanceLink.value, extensionsNav.value], bound.value));
+// What the sidebar and the header draw of the keymap: an arrival moves it four times (the page left takes its commands back, the next one
+// says its own), and says the same of the sidebar each time (`keepSame`): it draws again the entries whose place changes, not all of them.
+const keyedSections = computed<typeof sections.value>((before) => keepSame(before, sections.value.map((s) => ({ ...s, items: navWithKeys(s.items, bound.value) }))));
+const footLinks = computed<NavItem[]>((before) => keepSame(before, navWithKeys([instanceLink.value, extensionsNav.value], bound.value)));
 const HUNG: Record<string, Landmark> = { home: "house", plan: "moon", library: "peaks", observability: "boat", organisation: "heron" };
 const hub = computed(() => hubOf(keyedSections.value, footLinks.value, (item, section) => (section.id === "boards" ? "bank" : HUNG[item.id])));
-const foldKeys = computed(() => commandKbds(bound.value, "sidebar"));
-const paletteKeys = computed(() => commandKbds(bound.value, "palette"));
+const foldKeys = computed<string[]>((before) => keepSame(before, commandKbds(bound.value, "sidebar")));
+const paletteKeys = computed<string[]>((before) => keepSame(before, commandKbds(bound.value, "palette")));
 const { scene: curtainScene } = useInstanceCurtain();
 const kept = useCurtain(() => ({ scene: curtainScene.value, name: about.value ? (about.value.instance?.name ?? null) : undefined, version: about.value?.debussy, language: language.value }));
 const reach = useReachable();
-await steward.ready;   // the Home's: a `useRead`, which `settledReads` does not count
+// What the first screen of the Home draws: the server waits for it, a moment only for the instance's notices (`steward`), and so does the curtain of a cold start, which nothing half drawn follows. The rest (the health, the quota) is the header's: waited for a moment only, and drawn after in its place where it is late.
+if (onHome()) await Promise.all([awaiting.ready, stats.ready, conversations.ready, cardThreads.ready, steward.ready]);
 await settledReads();
 </script>
 
 <template>
-  <div class="shell" :data-collapsed="collapsed || undefined">
+  <div class="shell" :data-slim="collapsed || undefined">
     <a href="#main" class="shell__skip">{{ t('shell.skip') }}</a>
     <AppSidebar :sections="keyedSections" :brand="brand" :path="here" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value"
                 :fold-keys="foldKeys" @toggle="toggle" @close="drawer.open.value = false" @resume="resumeBoard">
       <template #foot>
-        <AppRailLink :item="footLinks[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppRailLink :item="footLinks[1]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppRailLink :item="footLinks[0]!" :current="isCurrent(footLinks[0]!, here)" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppRailLink :item="footLinks[1]!" :current="isCurrent(footLinks[1]!, here)" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="here.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
         <AppAppearance v-model:palette="colours" v-model:style="style" v-model:curtain="curtain" v-model:mode="mode" v-model:language="language" :curtains="curtains" :populated="hubOpen" :reduced="reducedMotion" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" @open="loadPulled" @toggle="hubOpen = !hubOpen" />
       </template>
     </AppSidebar>
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
     <div class="shell__col" :inert="drawer.open.value || undefined">
-      <AppHeader :crumbs="crumbs" :narrow="drawer.narrow.value" :open="drawer.open.value" :aside="aside.owner.value !== 0 && aside.narrow.value" :aside-open="aside.open.value"
-                 :palette-keys="paletteKeys" :director="directorVoice(who, tongue)" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
-        <template #tools><ClientOnly>
-          <template #fallback><div class="topbar__late" /></template>
-          <div class="topbar__late">
+      <AppHeader :crumbs="crumbsNow" :open="drawer.open.value" :aside-open="aside.open.value"
+                 :palette-keys="paletteKeys" :director="speaker" @open="drawer.open.value = true" @aside="aside.open.value = true" @palette="palette = true">
+        <template #tools><div class="topbar__late">
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :providers="providers ?? []" :quota="quota" :vibe="vibeQuota" :clock="clock" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" :queued="quotaQueued" :relaunching="relaunching" :tried="tried" @open="readAccount()" @logout="leave" @pace="pace" @relaunch="relaunch(quotaQueued)" @settled="dismiss()" />
@@ -197,12 +200,11 @@ await settledReads();
           <InstanceRepositoryRegion />
           <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :clock="clock" :checking="checking" :check-error="failure" :applying="applying"
                               :apply-error="applyFailure" @check="check" @apply="apply" @copy="copy" />
-          </div>
-        </ClientOnly></template>
+        </div></template>
       </AppHeader>
       <main id="main" class="shell__main" :aria-busy="arrivingLate || undefined"><slot /><AppArrival v-if="arrivingLate" :name="crumbs.at(-1)?.label ?? ''" /></main>
     </div>
-    <BoardNewCardFab v-model:open="fab.open.value" v-model:board="fab.board.value" v-model:form="fab.form.value" :boards="fab.targets.value" :busy="fab.adding.busy.value"
+    <BoardNewCardFab v-model:open="fab.open.value" v-model:board="fab.board.value" v-model:form="fab.form.value" :boards="fab.targets.value" :read="fab.read.value" :unread="fab.unread.value" :busy="fab.adding.busy.value"
                      :error="fab.adding.failure.value" @submit="fab.add" />
     <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />

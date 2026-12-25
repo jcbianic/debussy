@@ -2,7 +2,7 @@
 
 const { t } = useI18n();
 const tongue = useTongue();
-definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { param: "name", verbatim: true }] });
+definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { param: "name", verbatim: true }], reads: ({ params }) => { const read = agentLibraryReads(); return [read.skill(String(params.name)), read.candidates()]; } });
 const route = useRoute();
 const name = computed(() => String(route.params.name));
 const skill = useSkill(name);
@@ -10,6 +10,7 @@ const s = computed(() => skill.detail.value?.skill);
 const dropping = ref(false);
 const drop = async () => { if (await skill.drop()) { dropping.value = false; await navigateTo("/library/skills"); } };
 useHead({ title: name });
+await skill.ready;
 </script>
 
 <template>
@@ -34,7 +35,7 @@ useHead({ title: name });
         <p class="agent-title">{{ t("agent.skillPage.dropNote", { what: s.state === "own" ? t("agent.skillPage.dropOwnNote") : t("agent.skillPage.dropNoteLibrary") }) }} <BaseDraftLink v-if="s.state === 'own'" /></p>
       </BaseFormDialog>
     </template>
-    <AgentSkill v-if="skill.detail.value" :detail="skill.detail.value" :agents="skill.agents.value" :busy="skill.busy.value" :error="dropping ? '' : skill.failure.value"
+    <AgentSkill v-if="skill.detail.value" :detail="skill.detail.value" :agents="skill.agents.value" :busy="skill.busy.value" :error="(!dropping && skill.failure.value) || skill.agentsUnread.value"
                 @install="skill.install" @uninstall="skill.uninstall" @save="skill.edit" />
     <BaseEmpty v-else-if="skill.missing.value" data-test="skill-missing">{{ t("agent.skillPage.missing", { name }) }} <NuxtLink to="/library/skills" class="link-button">{{ t("agent.skillPage.all") }}</NuxtLink></BaseEmpty>
     <BaseNotice v-else-if="skill.unread.value" tone="bad" icon="i-lucide-circle-alert" data-test="skill-unread">{{ skill.unread.value }}</BaseNotice>

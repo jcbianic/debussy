@@ -2,7 +2,7 @@
 defineProps<{ label?: string; hint?: string; dense?: boolean; shortcut?: string }>();
 const open = defineModel<boolean>("open", { default: false });
 const body = useId();
-const fine = ref(false);   // a precise pointer (a mouse, a physical keyboard): read once mounted, never on the server
+const fine = ref(true);   // a precise pointer (a mouse, a physical keyboard): so the server draws it, and the sheet hides the key where there is none, until the page lives and says so
 onMounted(() => { fine.value = window.matchMedia?.("(pointer: fine)").matches ?? true; });
 </script>
 

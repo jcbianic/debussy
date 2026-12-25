@@ -2,12 +2,12 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { cleanEnv, e2ePorts, ended, launched, onKilled, up } from "./env.mjs";
+import { cleanEnv, e2ePorts, ended, launched, onKilled, putAway, up } from "./env.mjs";
 import { warm } from "./warm.mjs";
 
 const EACH = { timeout: 120_000 };
@@ -65,7 +65,7 @@ const teardown = () => (tidying ??= (async () => {
   if (env) spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, timeout: 3000, stdio: "ignore" });
   await ended(procs);
   if (process.env.E2E_KEEP) console.log(`kept: ${tmp}`);
-  else if (tmp) rmSync(tmp, { recursive: true, force: true });
+  else if (tmp) await putAway(tmp);
 })());
 onKilled(teardown);
 after(teardown);
@@ -390,7 +390,7 @@ test("511:C3 at 1440 px the rail stays open to sort and folds for the road; at 1
 
 // The conversation with a recruit opens a rail of 480 px, and the sidebar folds for it; nothing is remembered.
 const railWidth = async (p) => Math.round((await p.locator("[data-test=page-rail]").boundingBox()).width * 10) / 10;   // a layout unit is 1/64 px: 480 is read 479.99994 on some machines
-const sidebarFolded = (p) => p.locator(".shell").evaluate((el) => el.hasAttribute("data-collapsed"));
+const sidebarFolded = (p) => p.locator(".shell").evaluate((el) => el.hasAttribute("data-slim"));
 
 const teamRead = async () => { for (let i = 0; i < 100 && !(await (await gateway("/plan/recruits")).json()).length; i++) await new Promise((r) => setTimeout(r, 200)); };
 
@@ -402,6 +402,7 @@ test("539:C1 at 1440 px a recruit open: the rail is 480 px and stays open beside
       await p.locator(".page[data-rail-wide]").waitFor();
       await settled(p);
       assert.equal(await railWidth(p), 480, path);
+      assert.deepEqual(await p.locator(".fold[data-test=plan-team]").evaluate((el) => [el.hasAttribute("data-open"), el.querySelector(".fold__head .num").textContent]), [true, "1"], `${path}: 346:C1, the team's section`);
       assert.equal(await folded(p), false, `${path}: the rail is open`);
       assert.equal(await sidebarFolded(p), true, `${path}: the sidebar is folded`);
     });

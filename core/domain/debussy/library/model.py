@@ -23,6 +23,7 @@ import re
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 
 from debussy.kernel.errors import invalid
 
@@ -114,6 +115,12 @@ class Line:
 def read(text: str, kind: str, check: Callable[[str], str], file: str = FILE) -> tuple[list[str], list[Line]]:
     """The sources the lockfile plugs in and the lines of `kind` it holds, each name through `check`; INVALID, saying where, when it
     does not read so; `file` is the name said then."""
+    refs, lines = _parsed(text, kind, check, file)
+    return list(refs), list(lines)
+
+
+@lru_cache(maxsize=64)  # one page asks for the same text five to ten times, and forty lines take 3 ms to parse
+def _parsed(text: str, kind: str, check: Callable[[str], str], file: str) -> tuple[tuple[str, ...], tuple[Line, ...]]:
     try:
         table = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
@@ -129,7 +136,7 @@ def read(text: str, kind: str, check: Callable[[str], str], file: str = FILE) ->
         lines.append(
             Line(check(str(fields["name"])), str(fields["source"]), str(fields["path"]), str(fields["version"]), t.get("own") is True)
         )
-    return [str(r).strip() for r in refs], lines
+    return tuple(str(r).strip() for r in refs), tuple(lines)
 
 
 def others(text: str, kind: str) -> list[tuple[str, Line]]:

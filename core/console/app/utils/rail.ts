@@ -2,13 +2,16 @@ import { computed, inject, onBeforeUnmount, provide, shallowReactive, shallowRef
 
 export interface RailFlag { kind: "awaits" | "new" | "other"; label: string }
 export interface RailSection { readonly name: string; readonly icon: string; readonly title: string; readonly flag?: RailFlag; readonly alert?: { count: string | number; label: string }; open: Ref<boolean>; el: Readonly<Ref<HTMLElement | null>> }
-interface Rail { sections: RailSection[]; peek: ShallowRef<RailSection | null>; into: ShallowRef<HTMLElement | null> }
+/** What a folded rail draws of a section. */
+export type RailIcon = Pick<RailSection, "name" | "icon" | "title" | "flag" | "alert">;
+interface Rail { sections: RailSection[]; peek: ShallowRef<RailSection | null>; into: ShallowRef<HTMLElement | null>; shown: () => boolean }
 const RAIL_SECTIONS: InjectionKey<Rail> = Symbol("rail-sections");
 
-export function provideRailSections() {
+/** `shown`: whether the rail shows its sections, or their icons alone (folded), or nothing (a panel that is closed). */
+export function provideRailSections(shown: () => boolean) {
   const sections = shallowReactive<RailSection[]>([]);
   const peek = shallowRef<RailSection | null>(null), into = shallowRef<HTMLElement | null>(null);
-  provide(RAIL_SECTIONS, { sections, peek, into });
+  provide(RAIL_SECTIONS, { sections, peek, into, shown });
   const ordered = computed(() => [...sections].sort((a, b) => (a.el.value && b.el.value ? (a.el.value.compareDocumentPosition(b.el.value) & 4 ? -1 : 1) : 0)));
   return {
     sections: ordered, peek, into,
@@ -23,10 +26,12 @@ export function provideRailSections() {
   };
 }
 
+export type RailSections = ReturnType<typeof provideRailSections>;
+
 export type RailShow = "panel" | "peek" | "open" | "none";
 const railShow = (state: { narrow: boolean; folded: boolean }, found: boolean): RailShow => (!found ? "none" : state.narrow ? "panel" : state.folded ? "peek" : "open");
 
-export function useRailSection(section: RailSection): { peeked: ComputedRef<boolean>; into: ComputedRef<HTMLElement | null> } | null {
+export function useRailSection(section: RailSection): { peeked: ComputedRef<boolean>; into: ComputedRef<HTMLElement | null>; shown: () => boolean } | null {
   const rail = inject(RAIL_SECTIONS, null);
   if (!rail) return null;
   rail.sections.push(section);
@@ -35,7 +40,7 @@ export function useRailSection(section: RailSection): { peeked: ComputedRef<bool
     if (i >= 0) rail.sections.splice(i, 1);
     if (rail.peek.value === section) rail.peek.value = null;
   });
-  return { peeked: computed(() => rail.peek.value === section), into: computed(() => rail.into.value) };
+  return { peeked: computed(() => rail.peek.value === section), into: computed(() => rail.into.value), shown: rail.shown };
 }
 
 /** Escape closes the popover unless an element of the section took it already (a mention menu, the composer's proposal). */
@@ -58,10 +63,15 @@ const RAIL = 320, RAIL_WIDE = 480, RAIL_MARGIN = 24;
  * then the rail folds for room (AppPage's `needs`, a board's columns). Nothing needed, never. `wide`: the column is the wide one. */
 export const railSqueezed = (width: number, padding: number, needs: number, wide = false): boolean => needs > 0 && width - padding - (wide ? RAIL_WIDE : RAIL) - RAIL_MARGIN < needs;
 
-const SIDEBAR = 304, SIDEBAR_FOLDED = 68, PAGE_PADDING = 56, DRAWER = 900;
+const SIDEBAR = 304, SIDEBAR_FOLDED = 68, PAGE_PADDING = 56, DRAWER = 900, RAIL_FOLDED = 48, RAIL_DRAWER = 1100;
+const besideSidebar = (window: number, folded: boolean): number => window - (window <= DRAWER ? 0 : folded ? SIDEBAR_FOLDED : SIDEBAR);
 
-export const railSqueezedIn = (window: number | undefined, folded: boolean, needs: number): boolean | null =>
-  window ? railSqueezed(window - (window <= DRAWER ? 0 : folded ? SIDEBAR_FOLDED : SIDEBAR), PAGE_PADDING, needs) : null;
+export const railSqueezedIn = (window: number | null, folded: boolean, needs: number): boolean | null =>
+  window ? railSqueezed(besideSidebar(window, folded), PAGE_PADDING, needs) : null;
+
+/** What the content of a page with a rail has in a window `window` wide, as the sheet lays it out (page.css): what is drawn by its own width is drawn on it before it is measured. */
+export const pageRoom = (window: number, folded: { sidebar: boolean; rail: boolean }): number =>
+  besideSidebar(window, folded.sidebar) - PAGE_PADDING - (window <= RAIL_DRAWER ? 0 : (folded.rail ? RAIL_FOLDED : RAIL) + RAIL_MARGIN);
 
 export const railName = (s: Pick<RailSection, "title" | "flag" | "alert">): string => [s.title, s.flag?.label ?? s.alert?.label].filter(Boolean).join(" · ");
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import cloned, committed
+from conftest import cloned, committed, touching
 from debussy import agent as agent_brick
 from debussy.agent import AgentPost, AssignmentTell, Birth, FromTemplate, parse_agent
 from debussy.agent import templates as templates_module
@@ -500,8 +500,8 @@ def test_an_agent_pulled_from_a_source_answers_to_the_word_of_its_template_and_i
     t = instance.assignments._templates
     assert instance.assignments.declared() == sorted(x.id for x in t.list() if not x.source)
     assert [a.state for a in instance.assignments.answers(["ravel"]).agents] == ["to_pull"]
-    t.pull("ravel", DIRECTOR, source="acme/templates")
-    assert [a.state for a in instance.assignments.answers(["ravel"]).agents] == ["here"]
+    id = t.pull("ravel", DIRECTOR, source="acme/templates").agent
+    assert [(a.state, a.agent) for a in instance.assignments.answers(["ravel"]).agents] == [("here", id)]
     assert "ravel" in instance.assignments.declared()
 
 
@@ -539,7 +539,7 @@ def test_two_agents_pulled_from_two_sources_for_one_word_are_refused_naming_both
     (agents_of(instance) / f"{second}.toml").write_text(RAVEL)
     t._up.edit(lambda refs, lines: (refs, [*lines, Line(second, "other/templates", "agents/ravel.toml", "a" * 40)]))
     [ravel] = instance.assignments.answers(["ravel"]).agents
-    assert ravel.state == "two" and first in ravel.why and second in ravel.why
+    assert (ravel.state, ravel.agent) == ("two", min(first, second)) and first in ravel.why and second in ravel.why
 
 
 @pytest.mark.parametrize(
@@ -554,6 +554,14 @@ def test_two_agents_pulled_from_two_sources_for_one_word_are_refused_naming_both
 def test_a_missing_skill_is_to_plug_where_a_block_is_unsatisfied(instance, requires, state, sources):
     [pr] = instance.library.skills.needs(["pr"], requires)
     assert (pr.state, pr.sources) == (state, sources)
+
+
+def test_what_the_libraries_offer_is_read_only_for_a_skill_the_instance_lacks(instance):
+    skills = instance.library.skills
+    skills.pull(["tdd"], DIRECTOR)
+    with touching() as touched:
+        assert [n.state for n in skills.needs(["tdd"])] == ["here"] and skills.needs([]) == []
+    assert {t.rsplit("/", 1)[-1] for t in touched} == {"library.toml"}, touched
 
 
 def test_a_skill_a_plugged_source_offers_is_to_pin_whatever_requires_says(instance):

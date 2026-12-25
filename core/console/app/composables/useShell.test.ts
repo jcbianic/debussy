@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
-import { useWindowWidth, asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim, useCrumbName, useCrumbNames, useCrumbs, useCrumbTrail } from "./useShell.ts";
+import { createSSRApp, h, ref } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { useDrawnWidth, useWindowWidth, useRailIcons, asideFocus, asideShow, type useAside, useAsideClaim, useAsideDrawer, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim, useCrumbName, useCrumbNames, useCrumbs, useCrumbTrail } from "./useShell.ts";
+import type { RailSection } from "../utils/rail.ts";
 import { nuxt } from "../../test/nuxt.ts";
 import { mountComposable, startEach, tick, settle } from "../../test/composable.ts";
 
@@ -102,18 +104,62 @@ test("532 the window's width is written at the mount, once a burst of resizes ha
   const set = (w: number) => { Object.defineProperty(window, "innerWidth", { configurable: true, value: w }); window.dispatchEvent(new Event("resize")); };
   try {
     set(1200);
-    const { unmount } = await mountComposable(() => useWindowWidth());
+    nuxt.states.set("cookie:debussy-width", ref(390));   // another window's
+    let drawn: number | null = null;
+    const { result, unmount } = await mountComposable(() => { useWindowWidth(); const width = useDrawnWidth(); drawn = width.value; return { width }; });
     const written = () => nuxt.states.get("cookie:debussy-width")?.value;
+    assert.deepEqual([drawn, result.width.value], [390, 1200], "drawn on what the browser last said, then on its own");
     assert.equal(written(), 1200);
     set(1300); set(1440);
     assert.equal(written(), 1200, "a resize in motion writes nothing yet");
     await tick(250);
-    assert.equal(written(), 1440, "the width it came to rest at");
+    assert.deepEqual([written(), result.width.value], [1440, 1440], "the width it came to rest at");
     set(1500);
     await unmount();
     await tick(250);
     assert.equal(written(), 1440, "the layout is gone: nothing is written");
   } finally { Object.defineProperty(window, "innerWidth", { configurable: true, value: was }); }
+});
+
+test("a page that hydrates keeps its rail as the server drew it, then takes the cookies of now: one the browser kept was drawn before the rail was folded, or the window's width known", async (t) => {
+  Object.assign(globalThis, { defineShortcuts: () => {} });   // Nuxt UI's: Escape closes the panel, the e2e's
+  t.after(() => { Reflect.deleteProperty(globalThis, "defineShortcuts"); });
+  for (const hydrating of [false, true]) {
+    nuxt.states.clear();
+    nuxt.hydrating = hydrating;
+    for (const [cookie, said] of [["debussy-aside-folded", true], ["debussy-width", 1200]] as const) nuxt.states.set(`cookie:${cookie}`, ref(said));
+    let atSetup: boolean[] = [];
+    const { result, unmount } = await mountComposable(() => {
+      const aside = useAsideDrawer();
+      useAsideClaim(1156);
+      atSetup = [aside.folded.value, aside.squeezed.value];
+      return aside;
+    });
+    assert.deepEqual(atSetup, hydrating ? [false, false] : [true, true]);
+    assert.equal(result.folded.value, true, "once mounted");
+    assert.equal(nuxt.states.get("cookie:debussy-aside-folded")!.value, true, "and what is remembered is left as it was");
+    await unmount();
+  }
+});
+
+test("the server draws the icons of a folded rail once its regions have said their sections, and the page hydrates onto those, whichever it has set up itself by then", async () => {
+  const section = (name: string, more: Partial<RailSection> = {}): RailSection => ({ name, title: name.toUpperCase(), icon: `i-${name}`, open: ref(true), el: ref(null), ...more });
+  const sections = [section("ceilings", { alert: { count: 2, label: "2 à voir" } })];
+  const html = renderToString(createSSRApp({ setup() {
+    const icons = useRailIcons(() => sections, true);
+    setTimeout(() => { sections.push(section("runners")); }, 0);   // a region's, its reads there
+    return () => h("nav", icons.value.map((s) => [s.title, s.alert?.count].join(" ")).join());
+  } }));
+  await settle();
+  await tick(1);
+  assert.equal(await html, "<nav>CEILINGS 2,RUNNERS </nav>");
+  for (const [hydrating, drawn, atSetup] of [[true, true, ["ceilings", "runners"]], [false, true, ["ceilings"]], [true, false, ["ceilings"]]] as const) {   // the last: a cold start's page, which no server drew
+    Object.assign(nuxt, { hydrating, drawn });
+    let first: string[] = [];
+    const { result, unmount } = await mountComposable(() => { const icons = useRailIcons(() => sections.slice(0, 1), false); first = icons.value.map((s) => s.name); return icons; });
+    assert.deepEqual([first, result.value.map((s) => s.name)], [atSetup, ["ceilings"]]);
+    await unmount();
+  }
 });
 
 test("a page names its crumb and its trail at once at a navigation, and only once mounted when it hydrates: the header hydrates onto what the server drew", async () => {

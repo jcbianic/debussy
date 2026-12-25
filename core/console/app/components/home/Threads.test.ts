@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { idling } from "../../../test/idle.ts";
 import { mount } from "../../../test/mount.ts";
 import { homeThreadGroups, homeThreads, homeThreadView, THREAD_TYPES, type HomeScope, type HomeThread } from "../../utils/home.ts";
 import { inLanguage } from "../../../test/i18n.ts";
+import { listsDrawnTo } from "../../utils/fromTop.ts";
+import { ROWS_AT_ONCE } from "../../utils/near.ts";
 import Threads from "./Threads.vue";
 
 const NOW = Date.parse("2026-11-27T12:00:00Z");
@@ -159,4 +162,55 @@ test("563:C9 cards not read and nothing at the hand: the notice stands alone, «
 test("631:C4 the row of the conversation read is marked, and no other", async () => {
   const { findAll } = await mount(Threads, { ...props(mixed), current: "b" });
   assert.deepEqual(findAll("li[aria-current=true]").map((l) => l.getAttribute("data-key")), ["b"]);
+});
+
+test("the first rows of the list are whole at once, all its groups together and the folded ones aside; the others are light until they come near", async (t) => {
+  const before = globalThis.IntersectionObserver;
+  t.after(() => { globalThis.IntersectionObserver = before; });
+  Object.assign(globalThis, { IntersectionObserver: class { observe() { /* nothing comes near */ } unobserve() {} disconnect() {} } });
+  const cards = [...Array.from({ length: 5 }, (_, i) => waits(100 + i, "site", 900 - i)), ...Array.from({ length: 5 }, (_, i) => waits(200 + i, "debussy", 600 - i))];
+  const list = Array.from({ length: 20 }, (_, i) => conv(`c${i}`, "talk", "idle", 5 + i));
+  const whole = async (folded: string[]) => {
+    const { findAll } = await mount(Threads, props(list, { cards, folded }));
+    const rows = findAll("li[data-test=thread]");
+    const drawn = rows.filter((l) => !l.hasAttribute("data-far"));
+    assert.deepEqual(drawn, rows.slice(0, drawn.length), "the first ones, no other");
+    return [drawn.length, rows.length];
+  };
+  assert.deepEqual(await whole([]), [ROWS_AT_ONCE, 30]);
+  assert.deepEqual(await whole(["board:site"]), [ROWS_AT_ONCE, 25]);
+});
+
+test("a long list is drawn from its top, its groups one after the other and the folded ones aside, then whole", async (t) => {
+  idling(t);
+  const cards = Array.from({ length: 20 }, (_, i) => waits(100 + i, "site", 900 - i)), list = Array.from({ length: 40 }, (_, i) => conv(`c${i}`, "talk", "idle", 5 + i));
+  const drawn = async (folded: string[]) => {
+    const m = await mount(Threads, props(list, { cards, folded }));
+    const rows = () => m.findAll(".hand-group").map((g) => g.querySelectorAll("li[data-test=thread]").length);
+    const first = rows();
+    await listsDrawnTo();
+    const then = rows();
+    m.unmount();
+    return [first, then];
+  };
+  assert.deepEqual(await drawn([]), [[20, 10], [20, 40]]);
+  assert.deepEqual(await drawn(["board:site"]), [[0, 30], [0, 40]]);
+});
+
+test("a group unfolded once the list is whole is whole at once: its rows were counted while it was folded", async (t) => {
+  idling(t);
+  const cards = Array.from({ length: 35 }, (_, i) => waits(100 + i, "site", 900 - i)), list = Array.from({ length: 40 }, (_, i) => conv(`c${i}`, "talk", "idle", 5 + i));
+  const m = await mount(Threads, props(list, { cards, folded: ["board:site"] }));
+  await listsDrawnTo();
+  await m.set({ folded: [] });
+  assert.deepEqual(m.findAll(".hand-group").map((g) => g.querySelectorAll("li[data-test=thread]").length), [35, 40]);
+});
+
+test("a view where one row changed draws that row again, and no other", async () => {
+  const at = props(mixed);
+  const m = await mount(Threads, at);
+  m.updates();
+  const groups = at.view.groups.map((g) => ({ ...g, rows: g.rows.map((r) => (r.key === "b" ? { ...r, minutes: r.minutes + 1 } : r)) }));
+  await m.set({ view: { ...at.view, groups } });
+  assert.equal(m.updates().ThreadRow, 1);
 });

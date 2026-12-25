@@ -1,14 +1,7 @@
-// read when its tab is shown and its window changes, never on a tick; an answer that says the same leaves the data as it is (`keepSame`), so the charts are not drawn again
-import { toCostsQuery, type AgentCosts, type CostWindow } from "../utils/assignments";
+import type { CostWindow } from "../utils/assignments";
 
 export function useAgentCosts(id: Ref<string>, window: Ref<CostWindow>, shown: Ref<boolean>) {
-  const api = useAssignmentsApi();
-  const held: { data?: Ref<AgentCosts | null | undefined> } = {};
-  const asyncData = useRead(
-    () => `agent-costs-${id.value}-${window.value}`,
-    async () => (shown.value ? keepSame(held.data?.value, await api.costs(id.value, toCostsQuery(window.value))) : (held.data?.value ?? null)),
-    { watch: [shown], lazy: true, server: false },
-  );
-  held.data = asyncData.data as Ref<AgentCosts | null | undefined>;
-  return { data: asyncData.data, error: asyncData.error };
+  const reads = agentReads();
+  const { data, error, ready } = useAgentShown(() => shown.value, () => reads.costs(id.value, window.value));
+  return { data, error, ready };
 }

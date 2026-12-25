@@ -24,7 +24,9 @@ test("470:C4 each card is a link to its page with its number, state and date; th
   assert.equal(cut.find("[data-test=routine-cards-count]")!.textContent!.trim(), "· 2 sur 47");
   const none = await mount(RoutineCards, { ...base, cards: [], total: 0 });
   assert.equal(none.findAll("[data-test=routine-card]").length, 0);
-  assert.ok(none.find("[data-test=routine-cards-none]"));
+  assert.match(none.find("[data-test=routine-cards-none]")!.textContent!, /pas encore passé/);
+  const unread = await mount(RoutineCards, { ...base, cards: null, total: 0 });
+  assert.equal(unread.find("[data-test=routine-cards-none]")!.textContent!.trim(), "…", "none was said of cards not read yet");
 });
 
 test("a failed read says so", async () => {

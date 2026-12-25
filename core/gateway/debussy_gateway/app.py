@@ -17,7 +17,8 @@
     …               the routes of the extensions that are loaded (extension.py, ADR 0057)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
-A GET of the ledger takes its turn in the readers' lane, the others read beside it (lanes.py, ADR 0095 D4).
+A GET of the ledger takes its turn in the readers' lane, the others read beside it, and a few that cost less than their hop on the loop
+(`AT_ONCE`; lanes.py, ADR 0095 D4); what the console asks again and again is given again while the ledger stands (kept.py, ADR 0126).
 
 The director is the caller of every route, and whoever presents a Director's badge alone reaches one: to anyone else, every
 route but /health and /director answers 401 (`director.opens`). A refusal (`kernel.errors.DomainError`) becomes HTTP in one place,
@@ -25,9 +26,10 @@ route but /health and /director answers 401 (`director.opens`). A refusal (`kern
 is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_every` seconds: `DEBUSSY_GATEWAY_PASS`, 2 by default,
 0.5 in the e2e, most of whose waits are for one) settles runs and delivers what waits,
 so the console needs no other tick; a third reads where the ledger stands every `watch_every` seconds, which `/changes` tells
-the console. Another checks Debussy's published versions at start and then every `update_every` seconds
-(6 h), so the console knows at once when the instance lags (`GET /instance/update`); another reads the instance's folder against the branch it follows, fetching after `repository_delay` seconds (60) and then
-every `repository_every` seconds (10 min, `GET /instance/repository`).
+the console, and beside it a fourth reads again what the last pages were drawn on before it is too old (`Kept.refresh`). Another checks
+Debussy's published versions at start and then every `update_every` seconds (6 h), so the console knows at once when the instance lags
+(`GET /instance/update`); another reads the instance's folder against the branch it follows, fetching after `repository_delay` seconds
+(60) and then every `repository_every` seconds (10 min, `GET /instance/repository`).
 
 `main` serves it (`serve`, the door's too) on `Server`, uvicorn's with a main loop that sleeps a second at a time: at rest the
 gateway wakes only for its tasks."""
@@ -71,6 +73,7 @@ from debussy_gateway import (
     host,
     instance,
     journal,
+    kept,
     lanes,
     limits,
     plan,
@@ -140,13 +143,16 @@ class Door:
 class Timed:
     """Says in `Server-Timing` what the request took of the ledger's lock (ms), has a GET read apart (ADR 0095), and records it (timing,
     card 162), a pure ASGI middleware. Both are taken when the answer starts, as a stream's body is not the route's time. A GET's answer
-    also says where the ledger stood before it was read (`changes.MARK`, the mark `/changes` sends, by `mark`), so that the console's
-    first mark wakes no read when the ledger has not moved since its server's render (ADR 0087); only to a caller the door knew
-    (`director.opens`), as `/changes` is behind it: neither its refusal nor an open route answered without a badge says it. `/changes`, a
-    stream, is left alone."""
+    also says where the ledger stood before it was read (`changes.MARK`, the mark `/changes` sends), so that the console's
+    first mark wakes no read when the ledger has not moved since its server's render (ADR 0087), and a write's where it left it; only to a
+    caller the door knew (`director.opens`), as `/changes` is behind it: neither its refusal nor an open route answered without a badge
+    says it. An answer of before says that it is one (`kept.PAST`). A write of theirs that moved it, or made on the instance, lets the
+    answers of before go. `/changes`, a stream, is left alone."""
 
-    def __init__(self, app: ASGIApp, bricks: Callable[[], Debussy], record: Callable[..., None], mark: Callable[[], str]) -> None:
-        self.app, self.bricks, self._record, self.mark = app, bricks, record, mark  # the relevé's `record`
+    def __init__(
+        self, app: ASGIApp, bricks: Callable[[], Debussy], record: Callable[..., None], watch: changes.Watch, answers: kept.Kept
+    ) -> None:
+        self.app, self.bricks, self._record, self.watch, self.answers = app, bricks, record, watch, answers  # the relevé's `record`
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] == "/changes":
@@ -154,7 +160,9 @@ class Timed:
             return
         began, recorded = time.perf_counter(), False
         # Taken before the route reads: a move while it reads leaves the mark older than what it read, never newer (a read again, not one missed).
-        stood = self.mark() if scope["method"] == "GET" else ""
+        # Read afresh for a write: what others moved since the watch's last turn is none of its doing.
+        reads = scope["method"] == "GET"
+        stood = self.watch.now if reads else self.watch.left()
 
         def record(error: bool) -> float:
             nonlocal recorded
@@ -172,13 +180,19 @@ class Timed:
                     "Server-Timing",
                     f"lock-wait;dur={took.waited * 1000:.1f}, lock-hold;dur={took.held * 1000:.1f}, total;dur={elapsed * 1000:.1f}",
                 )
-                if stood and scope.get("state", {}).get("known"):  # none until the watch first read the ledger
-                    headers.append(changes.MARK, stood)
+                mark = stood if reads else self.watch.left() if message["status"] < 300 else ""
+                state = scope.get("state", {})
+                if state.get("past"):
+                    headers.append(kept.PAST, "1")
+                if mark and state.get("known"):  # none until the watch first read the ledger
+                    headers.append(changes.MARK, mark)
+                    if not reads and (mark != stood or scope["path"].startswith("/instance/")):  # a pull moves what no mark tells
+                        self.answers.acted()
             await send(message)
 
         with contextlib.ExitStack() as stack:
             took = stack.enter_context(self.bricks().metered())
-            if scope["method"] == "GET":  # every GET reads on a connection of its own, waiting for no lock (ADR 0095)
+            if reads:  # every GET reads on a connection of its own, waiting for no lock (ADR 0095)
                 stack.enter_context(self.bricks().reading())
             try:
                 await self.app(scope, receive, timed)
@@ -207,7 +221,7 @@ def create_app(
     edges = extension.Edges(found)
     bricks = lazily(debussy)
 
-    watch = changes.Watch(lambda wait: bricks().mark(wait))
+    watch = changes.Watch(lambda: bricks().mark())
     version, commit = debussy_build()
     recorder = timing.wire(lambda: bricks().settings.runtime / "timings", version=f"{version}@{commit}" if commit else version)
 
@@ -240,13 +254,27 @@ def create_app(
                 logging.getLogger("debussy.gateway").warning("the repository check failed", exc_info=True)
             await asyncio.sleep(repository_every)
 
+    async def ready_loop() -> None:
+        while True:
+            await asyncio.sleep(kept.LOOK)
+            try:
+                await answers.refresh(app)
+            except Exception:  # what failed is asked no more; the rest is, at the next look
+                logging.getLogger("debussy.gateway").exception("what a page is drawn on could not be read again")
+
+    def warm() -> None:
+        """It asks git the commit that runs, once: `GET /instance` is on the loop."""
+        with bricks().reading():
+            bricks().instance.about()
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         lanes.bounded()
+        await asyncio.to_thread(warm)
         tasks = [asyncio.create_task(pass_loop())] if sweep_every > 0 else []
         tasks += [asyncio.create_task(update_loop())] if update_every > 0 else []
         tasks += [asyncio.create_task(repository_loop())] if repository_every > 0 else []
-        tasks += [asyncio.create_task(watch.run(watch_every))] if watch_every > 0 else []
+        tasks += [asyncio.create_task(watch.run(watch_every)), asyncio.create_task(ready_loop())] if watch_every > 0 else []
         served = [
             r for r in iter_route_contexts(app.routes) if r.endpoint
         ]  # an included router is lazy: its routes are read through the context
@@ -263,9 +291,16 @@ def create_app(
     # no OpenAPI served (`/openapi.json`, `/docs`, `/redoc`): nothing reads it; the contract is `debussy_gateway.openapi`, for the console's types
     app = FastAPI(title="debussy gateway", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
+    def stands() -> str:
+        """The mark last read, and the ledger's read now: a write is seen at once whoever made it; an instance's file, written by a request
+        too, by another hand at the watch's next turn."""
+        return f"{watch.now}/{bricks().ledger_mark()}" if watch.now else ""
+
+    app.state.kept = answers = kept.Kept(stands)
+
     app.add_middleware(Door, directors=directors)
     # added last, it is outermost: a refusal at the door is timed too
-    app.add_middleware(Timed, bricks=bricks, record=recorder.record, mark=lambda: watch.now)
+    app.add_middleware(Timed, bricks=bricks, record=recorder.record, watch=watch, answers=answers)
     translate(app)
 
     @app.get("/health")

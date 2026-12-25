@@ -17,8 +17,9 @@ import hashlib
 import json
 import re
 import tomllib
-from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Literal, NamedTuple, Protocol
 from urllib.parse import urlsplit
 
@@ -477,53 +478,50 @@ def _step(t: Step) -> dict[str, Any]:
     }
 
 
+# How each form of `content` is read back, by the key it is kept under, which is the field it fills.
+_READERS: dict[str, Callable[[Any], Any]] = {
+    "questions": lambda v: tuple(_question_of(q) for q in v),
+    "nodes": lambda v: tuple(
+        Node(n["id"], n["label"], tuple(n["needs"]), n["context"], tuple(_question_of(q) for q in n["questions"]), n["reopen"]) for n in v
+    ),
+    "dropped": tuple,
+    "path": str,
+    "proposals": lambda v: tuple(Proposal(p["id"], p["line"], p["text"]) for p in v),
+    "criteria": lambda v: tuple(Criterion(c["id"], c["line"], tuple(c["proofs"]), c["text"]) for c in v),
+    "findings": lambda v: tuple(Finding(f["id"], f["line"], tuple(f["criteria"]), f["text"]) for f in v),
+    "preamble": str,
+    "steps": lambda v: tuple(
+        Step(
+            t["title"],
+            t["line"],
+            t["why"],
+            t["attention"],
+            tuple(Anchor(a["path"], a["side"], a["line"], a["end"], a["text"], a.get("legend", "")) for a in t["anchors"]),
+            tuple(Context(c["lang"], c["path"], c["line"], c["end"], c["body"]) for c in t["contexts"]),
+        )
+        for t in v
+    ),
+    "tickets": lambda v: tuple(
+        Ticket(t["id"], tuple(t["criteria"]), tuple(t["bricks"]), tuple(t["edges"]), tuple(t["interfaces"])) for t in v
+    ),
+    "plan": lambda v: Plan(
+        tuple((a, tuple(values)) for a, values in v["axes"].items()),
+        tuple(Proof(k["id"], k["label"], k["expect"], tuple(k["configs"])) for k in v["keys"]),
+    ),
+    "shot": lambda v: Shot(v["key"], v["description"], v["side"], v["config"], v["expect"], v["ref"]),
+}
+
+
+@lru_cache(maxsize=1024)
+def _forms(text: str) -> dict[str, Any]:
+    """What `content` wrote, read back, by the field it fills. Kept by its text: the same deposits are read at every page, and what is read
+    never changes."""
+    return {k: _READERS[k](v) for k, v in json.loads(text).items() if v and k in _READERS}
+
+
 def held(type: str, file: str, url: str, token: str, interactive: bool, text: str, commit: str, commit_at: str) -> Deposit:
     """A deposit read back from its row: `text`, its `content`."""
-    x = json.loads(text)
-    plan = x.get("plan")
-    shot = x.get("shot")
-    return Deposit(
-        type=type,
-        file=file,
-        questions=tuple(_question_of(q) for q in x.get("questions", ())),
-        set=token,
-        url=url,
-        plan=Plan(
-            tuple((a, tuple(v)) for a, v in plan["axes"].items()),
-            tuple(Proof(k["id"], k["label"], k["expect"], tuple(k["configs"])) for k in plan["keys"]),
-        )
-        if plan
-        else None,
-        shot=Shot(shot["key"], shot["description"], shot["side"], shot["config"], shot["expect"], shot["ref"]) if shot else None,
-        interactive=interactive,
-        commit=commit,
-        commit_at=commit_at,
-        nodes=tuple(
-            Node(n["id"], n["label"], tuple(n["needs"]), n["context"], tuple(_question_of(q) for q in n["questions"]), n["reopen"])
-            for n in x.get("nodes", ())
-        ),
-        dropped=tuple(x.get("dropped", ())),
-        path=x.get("path", ""),
-        proposals=tuple(Proposal(p["id"], p["line"], p["text"]) for p in x.get("proposals", ())),
-        criteria=tuple(Criterion(c["id"], c["line"], tuple(c["proofs"]), c["text"]) for c in x.get("criteria", ())),
-        findings=tuple(Finding(f["id"], f["line"], tuple(f["criteria"]), f["text"]) for f in x.get("findings", ())),
-        preamble=x.get("preamble", ""),
-        steps=tuple(
-            Step(
-                t["title"],
-                t["line"],
-                t["why"],
-                t["attention"],
-                tuple(Anchor(a["path"], a["side"], a["line"], a["end"], a["text"], a.get("legend", "")) for a in t["anchors"]),
-                tuple(Context(c["lang"], c["path"], c["line"], c["end"], c["body"]) for c in t["contexts"]),
-            )
-            for t in x.get("steps", ())
-        ),
-        tickets=tuple(
-            Ticket(t["id"], tuple(t["criteria"]), tuple(t["bricks"]), tuple(t["edges"]), tuple(t["interfaces"]))
-            for t in x.get("tickets", ())
-        ),
-    )
+    return Deposit(type, file, set=token, url=url, interactive=interactive, commit=commit, commit_at=commit_at, **_forms(text))
 
 
 _PROPOSAL = re.compile(r"[-*] \[(P\d+)\]\s+(.*\S)\s*")

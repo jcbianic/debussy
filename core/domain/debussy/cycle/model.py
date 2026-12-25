@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import ClassVar, Literal, Protocol, get_args
 
 from debussy.artifact import ArtifactType
@@ -493,6 +494,22 @@ class JournalKind:
     answers: str = ""
 
 
+class _Declared(Protocol):
+    """What a board's file declares under an id."""
+
+    @property
+    def id(self) -> str: ...
+
+
+def by_id[T: _Declared](declared: Iterable[T]) -> dict[str, T]:
+    """What a file declares, by its id (the first of an id declared twice). A cycle and a type keep it: a board judged asks them the same
+    few ids for each line of each journal."""
+    found: dict[str, T] = {}
+    for x in declared:
+        found.setdefault(x.id, x)
+    return found
+
+
 @dataclass(frozen=True)
 class CardType:
     """What a card of this type carries (its types of artifact, its decisions, the kinds of line of its journal, its handler) and
@@ -507,18 +524,36 @@ class CardType:
     states: tuple[str, ...] = ()  # its path; empty: every state (a card off its type, moved by the board alone)
     sources: tuple[tuple[str, tuple[str, ...]], ...] = ()  # (state, from) its own; the others keep the board's, kept to its path
 
+    @cached_property
+    def _artifacts(self) -> dict[str, ArtifactType]:
+        return by_id(self.artifacts)
+
+    @cached_property
+    def _decisions(self) -> dict[str, Decision]:
+        return by_id(self.decisions)
+
+    @cached_property
+    def _kinds(self) -> dict[str, JournalKind]:
+        return by_id(self.journal)
+
+    @cached_property
+    def _answers(self) -> dict[str, tuple[JournalKind, ...]]:
+        """The kinds that answer a kind, by its id: only those that something answers."""
+        asked = dict.fromkeys(k.answers for k in self.journal if k.answers)
+        return {a: tuple(k for k in self.journal if k.answers == a) for a in asked}
+
     def artifact(self, id: str) -> ArtifactType | None:
-        return next((a for a in self.artifacts if a.id == id), None)
+        return self._artifacts.get(id)
 
     def decision(self, id: str) -> Decision | None:
-        return next((x for x in self.decisions if x.id == id), None)
+        return self._decisions.get(id)
 
     def kind(self, id: str) -> JournalKind | None:
-        return next((k for k in self.journal if k.id == id), None)
+        return self._kinds.get(id)
 
     def answering(self, id: str) -> tuple[JournalKind, ...]:
         """The kinds that answer the kind `id`, in the order the type declares them."""
-        return tuple(k for k in self.journal if k.answers == id)
+        return self._answers.get(id, ())
 
     def question(self) -> JournalKind | None:
         """The kind of line the Director answers (a kind of the type, `by` the Director, that answers another): the kind to ask him with;

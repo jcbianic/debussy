@@ -12,7 +12,8 @@ tables, `quota_samples`, `quota_probe`, `account`, `quota_pace`, `account_provid
 
     store.expected()           model.Expected, whether they differ computed
     store.expect(email)        the account to expect ("" none)
-    store.saw(email, at)       who Claude Code was logged in to when it was asked ("" nobody)
+    store.saw(email, at, said) who Claude Code was logged in to when it was asked ("" nobody), and all it said of the account (None: it did not answer)
+    store.said()               the last it said, None while it never answered
     store.pacing()             model.Pacing, burn on the seven-day window when none was set
     store.pace(mode, kind, at) the pace asked of the quota
     store.providers(); store.add(harness, at); store.remove(harness)   the providers added to the instance
@@ -69,6 +70,10 @@ SCHEMA_V6 = """
     CREATE TABLE account_seed (id INTEGER PRIMARY KEY CHECK (id = 1));
     INSERT INTO account_seed (id) SELECT 1 WHERE EXISTS (SELECT 1 FROM account) OR EXISTS (SELECT 1 FROM quota_probe)
       OR EXISTS (SELECT 1 FROM quota_samples);
+"""
+# what Claude Code last said of its account (`provider.Status`, as JSON): a page is drawn on it while Claude Code, a process, is asked again (ADR 0126).
+SCHEMA_V7 = """
+    ALTER TABLE account ADD COLUMN said TEXT;
 """
 
 
@@ -135,15 +140,19 @@ class AccountStore:
             "INSERT INTO account (id, expected) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET expected = excluded.expected", (email,)
         )
 
-    def saw(self, email: str, at: str) -> None:
+    def saw(self, email: str, at: str, said: str | None) -> None:
         """Who Claude Code was seen logged in to, kept in a transaction of its own: `show` is a GET, which reads apart, and a write
         outside a transaction is refused there (ADR 0095)."""
         with self._ledger.transaction():
             self._db.execute(
-                "INSERT INTO account (id, seen, seen_at) VALUES (1, ?, ?) "
-                "ON CONFLICT (id) DO UPDATE SET seen = excluded.seen, seen_at = excluded.seen_at",
-                (email, at),
+                "INSERT INTO account (id, seen, seen_at, said) VALUES (1, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET "
+                "seen = excluded.seen, seen_at = excluded.seen_at, said = COALESCE(excluded.said, account.said)",
+                (email, at, said),
             )
+
+    def said(self) -> str | None:
+        r = self._db.execute("SELECT said FROM account WHERE id = 1").fetchone()
+        return r["said"] if r else None
 
     def pacing(self) -> Pacing:
         r = self._db.execute("SELECT mode, kind, set_at FROM quota_pace WHERE id = 1").fetchone()

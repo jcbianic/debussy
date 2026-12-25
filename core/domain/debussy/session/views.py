@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, field_validator
@@ -19,7 +18,7 @@ from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
 from debussy.kernel.views import View
 from debussy.session import model as d
-from debussy.session.model import Effort, Event, Listed, Message, MessageState, Run, RunStatus, SessionEntry, SessionStatus, Working
+from debussy.session.model import Effort, Event, Listed, Message, MessageState, Run, RunStatus, SessionEntry, SessionStatus
 from debussy.session.places import PlaceKey, is_key, well_formed
 
 _VARIABLE = re.compile(r"\$\{([A-Z_][A-Z0-9_]*)\}")
@@ -398,79 +397,6 @@ class StepView(View):
     line: str = ""
 
 
-@dataclass(frozen=True)
-class SessionState:
-    """What a brick above reads of a session to know what works and what waits (`Sessions.states`): its status, its messages, its tree,
-    and why its last run failed or was cut. A dataclass, not a view: nothing crosses the gateway. `label` is its name until the owner
-    gives one."""
-
-    id: str
-    name: str
-    owner: str
-    role: str
-    status: SessionStatus
-    started_at: str
-    ended_at: str | None
-    archived: bool
-    pending: int
-    pending_since: str
-    tree_active: int
-    tree_pending: int
-    tree_cost_usd: float
-    failure: str
-    cut_at: str
-    label: str
-    said: str = ""
-    awaits: bool = False
-    heard: str = ""
-    held: str = ""  # the barrier that holds its messages now (`barriers.Held.code`: CAPACITY, BUDGET, PACE), empty when none does
-    held_why: str = ""
-    held_at: str = ""
-    run_started_at: str = ""
-    run_ended_at: str | None = None
-    title: str = ""
-
-    @property
-    def live(self) -> bool:
-        """A run of it is going."""
-        return self.status in d.LIVE
-
-    @property
-    def busy(self) -> bool:
-        """It is at work: going or held, or a session below it runs or has a message waiting (`model.busy`)."""
-        return d.busy(self.status, self.tree_active, self.tree_pending)
-
-    @classmethod
-    def of(cls, x: Working) -> SessionState:
-        return cls(
-            id=x.id,
-            name=x.name,
-            owner=x.owner,
-            role=x.role,
-            status=x.status,
-            started_at=x.started_at,
-            ended_at=x.ended_at,
-            archived=x.archived,
-            pending=x.pending,
-            pending_since=x.pending_since,
-            tree_active=x.tree_active,
-            tree_pending=x.tree_pending,
-            tree_cost_usd=x.tree_cost,
-            failure=x.failure,
-            cut_at=x.cut_at,
-            label=x.name,
-            said=x.said,
-            awaits=d.awaits(x.status, x.pending, x.said != ""),
-            heard=x.heard,
-            held=x.held,
-            held_why=x.held_why,
-            held_at=x.held_at,
-            run_started_at=x.run_started_at,
-            run_ended_at=x.run_ended_at,
-            title=x.title,
-        )
-
-
 class SessionView(View):
     id: str
     name: str
@@ -713,10 +639,12 @@ class TraceStep(View):
 
 
 class TracedRun(View):
-    """What one run did on the way, in the order it happened: what it said, and the tools it called."""
+    """What one run did on the way, in the order it happened: what it said, and the tools it called. `status`: how the run stood when its
+    stream was read, so that who follows it knows whether it says the run's end."""
 
     id: str
     n: int
+    status: RunStatus
     steps: list[TraceStep]
 
 

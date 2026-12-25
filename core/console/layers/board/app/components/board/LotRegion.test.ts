@@ -151,6 +151,15 @@ test("598:C4 a lot the board does not know is a notice, not an error, with the w
   assert.equal(find("[data-test=lot-error]"), null);
 });
 
+for (const [when, answer, why] of [["not read yet", () => new Promise(() => undefined), ""], ["refused", () => { throw gateway.failure(422, "flux.toml ne se lit pas"); }, "flux.toml ne se lit pas"]] as const) {
+  test(`a board ${when} is not said to have no such lot`, async () => {
+    gateway.on("GET /api/boards/flux", answer);
+    const { find } = await mount(LotRegion, { clock, board: "flux", lot: "1.9.0" });
+    await settle();
+    assert.deepEqual([!!find("[data-test=lot-unknown]"), find("[data-test=lot-error]")?.textContent!.trim() ?? ""], [false, why]);
+  });
+}
+
 test("598:C4 a lot with a dot, an accent and a blank is found by its name as the route hands it back", async () => {
   serve([lot("1.9.0", "open", "a"), lot("Lot été 2", "open", "b")]);
   for (const name of ["1.9.0", "Lot été 2"]) {

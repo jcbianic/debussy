@@ -7,9 +7,8 @@ const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
 const { copy } = useNotify();
 const now = useNow();
-useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
 const { mode, data, error, file, flow, flowProblem, selected, lit, flowType, zonesFolded, cursor, draft, dirty, editing, paths, cloning, grouping, groupForm } = c;
-const talk = useBoardSteward(data, c.refresh, true);
+const talk = useBoardSteward(data, c.refresh, true, c.ready);
 const narrow = useAside().narrow;
 const speaker = useDirectorSpeaker();
 const director = computed(() => directorVoice(speaker.director.value, tongue.value));
@@ -18,7 +17,7 @@ const dropped = ref(false);
 const about = computed(() => { const s = dropped.value ? undefined : flow.value?.states.find((x) => x.id === selected.value); return s ? { id: s.id, label: s.label } : null; });
 watch(selected, () => { dropped.value = false; });
 const tongue = useTongue();
-const stewardFace = computed(() => talk.stewardPersona.value ?? flowPersona(flow.value, flow.value?.steward ?? ""));
+const stewardFace = computed(() => boardFaceOf(team.recruits.value, data.value?.board.steward?.agent ?? "") ?? talk.stewardPersona.value);
 const send = async (text: string, attached: File[]) => { await c.tell(aboutMessage(text, about.value, tongue.value), attached, talk.target.value); await talk.told(); };
 const message = ref("");
 const files = ref<File[]>([]);
@@ -39,7 +38,6 @@ const settings = useTemplateRef("settings");
 const gotoFamily = async (id: string) => { if (mode.value !== "view") await c.setMode("view"); await nextTick(); settings.value?.goto(id); };
 const label = useLabel();
 useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? id.value }) });
-useCrumbName(id, () => data.value?.board.name);
 </script>
 
 <template>
@@ -53,7 +51,7 @@ useCrumbName(id, () => data.value?.board.name);
     </template>
     <template #description><BoardDescription :text="data.board.description" /></template>
     <template #actions>
-      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace" :presence="boardAgentPresence(team.recruits.value, flow?.steward ?? '')" :tally="talk.tally.value" @open="talk.open.value = true" />
+      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace" :presence="boardAgentPresence(team.recruits.value, data.board.steward.agent)" :tally="talk.tally.value" @open="talk.open.value = true" />
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
       <BoardMore :editable="false" :configurable="false" :to="boardConfigPath(data.board.id)" @copy="copy(data.board.id)" />
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />

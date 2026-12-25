@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from conftest import touching
 from debussy.kernel import director as module
 from debussy.kernel.director import Directors
 from debussy.kernel.errors import DomainError, Kind
@@ -366,7 +367,10 @@ def test_the_avatar_is_kept_per_login_replaced_and_cleared_readable_by_its_user_
     d.set_avatar("jc", JPEG, "IMAGE/JPEG; charset=x")  # replaced, whatever the type: one image at a time
     assert d.avatar("jc") == (JPEG, "image/jpeg") and len(list(d.runtime.glob("directors.avatar.jc.*"))) == 1
     d.set_avatar("jc", WEBP, "image/webp")
-    assert d.avatar("jc") == (WEBP, "image/webp") and [x.has_avatar for x in d.logins()] == [True, False]
+    assert d.avatar("jc") == (WEBP, "image/webp")
+    with touching() as touched:
+        assert [x.has_avatar for x in d.logins()] == [True, False]
+    assert not any("avatar" in t for t in touched)  # the list says who has one, and reads none
     d.clear_avatar("jc")
     assert d.avatar("jc") is None
     d.clear_avatar("jc")

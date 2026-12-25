@@ -18,8 +18,15 @@ test("the repository, the engine and the state, the long paths short and whole o
   assert.match(find("[data-test=rail-state]")!.textContent!, /…\/debussy\/demo[\s\S]*Pauseoui/);
 });
 
+test("the pause is not said before it is read", async () => {
+  const { find, set } = await mount(Rail, { about, upkeep: null, update: null, clock: () => 0 });
+  assert.match(find("[data-test=rail-state]")!.textContent!, /Pause…$/);
+  await set({ upkeep: { paused: false, attention: [] } });
+  assert.match(find("[data-test=rail-state]")!.textContent!, /Pausenon$/);
+});
+
 test("bare, installed, not checked: only what is known", async () => {
-  const { find } = await mount(Rail, { about: { ...about, instance: null, checkout: null, commit: null, runtime: null }, upkeep: null, update: null, clock: () => 0 });
+  const { find } = await mount(Rail, { about: { ...about, instance: null, checkout: null, commit: null, runtime: null }, upkeep: { paused: false, attention: [] }, update: null, clock: () => 0 });
   assert.equal(find("[data-test=rail-repo]"), null);
   assert.doesNotMatch(find("[data-test=rail-engine]")!.textContent!, /Checkout|Suit/);
   assert.match(find("[data-test=rail-state]")!.textContent!, /Pausenon/);
@@ -57,6 +64,18 @@ test("343:C9 a gone upstream is said, no badge; so are a detached HEAD, no upstr
   assert.match(squash(find("[data-test=rail-repo]")), /Pasundépôtgit/);
   await set({ repository: null });
   assert.doesNotMatch(squash(find("[data-test=rail-repo]")), /Commit|Position/);
+});
+
+test("while git answers, its facts keep their place; when it does not, they are not said", async () => {
+  const update = { by: "tag", channel: "stable", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "origin/v5", checked_at: "2026-11-09T11:59:30Z" };
+  const { findAll, set } = await mount(Rail, { about, upkeep: null, clock: () => NOW });
+  const facts = () => findAll("[data-test=rail-repo] dt, [data-test=rail-engine] dt").map((dt) => dt.textContent);
+  const place = facts();
+  assert.deepEqual(findAll("[data-test=rail-repo] dd").slice(2).map((dd) => dd.textContent), ["…", "…", "…", "…"]);
+  await set({ update, repository: repo() });
+  assert.deepEqual(facts(), place);
+  await set({ update: null, repository: null });
+  assert.deepEqual(facts(), ["Id", "Dossier", "Debussy", "Tourne", "Checkout"]);
 });
 
 test("343:C1 a gap puts its figure on the fold's header, kept when the fold is closed", async () => {

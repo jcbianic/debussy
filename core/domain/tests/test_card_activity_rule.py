@@ -101,37 +101,14 @@ def link(url: str, type: str = "link") -> Any:
     return Row(Held(type, url))
 
 
-def read(journal: Any = (), held: Any = None, **kw: Any) -> j.ActivityFacts:
+def read(journal: Any = (), held: Any = None, *, c: CardEntry | None = None, cycles: Cycles | None = CYCLES, **kw: Any) -> j.ActivityFacts:
+    """What the reader gathers of a card: its journal and its deposits judged by its board's cycles, the rest as the test gives it."""
     held = held or {}
-    found = j.facts("doing", journal, held, "")
-    base = {
-        "journal": list(journal),
-        "held": held,
-        "facts": found,
-        "awaited": [],
-        "asked": [],
-        "said": None,
-        "owned": [],
-        "handler": None,
-        "below": [],
-        "agent": "",
-        "agent_names": {},
-        "jobs": [],
-        "cost": 0.0,
-        "missed": [],
-        "turn": 0,
-        "queued_paused": False,
-        "aside": None,
-        "spoke": "",
-        "kept": "",
-        "told": None,
-        "stage": "",
-    }
-    return j.ActivityFacts(**{**base, **kw})
+    return j.ActivityFacts(judged=j.judged(c or card(), j.facts("doing", journal, held, ""), journal, held, cycles), **kw)
 
 
 def test_a_card_on_no_board_shows_an_empty_activity():
-    a = j.activity(card(board=""), read(), None, NOW)
+    a = j.activity(card(board=""), read(c=card(board=""), cycles=None), None, NOW)
     assert (a.word, a.handler, a.handler_name, a.deposited, a.at_work, a.jobs, a.kept_by, a.failure) == (
         "manual",
         "",
@@ -161,8 +138,8 @@ def test_a_card_put_aside_says_since_when_and_why():
 
 def test_the_task_steward_keeps_a_stalled_card_only_once_told_of_its_stop():
     seat = Seat(status="failed", ended_at=THEN)
-    told = j.activity(card(), read(owned=[seat], handler=seat, kept="gardien", told=("doing", "1", THEN)), WATCHED, NOW)
-    untold = j.activity(card(), read(owned=[seat], handler=seat, kept="gardien"), WATCHED, NOW)
+    told = j.activity(card(), read(cycles=WATCHED, owned=[seat], handler=seat, kept="gardien", told=("doing", "1", THEN)), WATCHED, NOW)
+    untold = j.activity(card(), read(cycles=WATCHED, owned=[seat], handler=seat, kept="gardien"), WATCHED, NOW)
     assert (told.stalled, told.kept_by, untold.kept_by) == (True, "gardien", "")
 
 
@@ -195,7 +172,7 @@ def demand(place: int, required: str = "", optional: str = "") -> Entry:
 
 
 def shown(journal: Any) -> list[tuple[str, int, str]]:
-    return [(x.id, x.count, x.asked) for x in j.activity(card(), read(journal), ASKS, NOW).deposited]
+    return [(x.id, x.count, x.asked) for x in j.activity(card(), read(journal, cycles=ASKS), ASKS, NOW).deposited]
 
 
 def test_only_the_types_deposited_are_shown_the_others_stay_out():
@@ -215,7 +192,8 @@ def test_a_demand_alone_shows_its_type_and_a_deposit_after_it_makes_it_an_ordina
 
 
 def test_a_card_that_is_archived_shows_no_pending_demand():
-    got = j.activity(card(archived_at=THEN), read([demand(1, required="shots")]), ASKS, NOW).deposited
+    c = card(archived_at=THEN)
+    got = j.activity(c, read([demand(1, required="shots")], c=c, cycles=ASKS), ASKS, NOW).deposited
     assert got == []
 
 

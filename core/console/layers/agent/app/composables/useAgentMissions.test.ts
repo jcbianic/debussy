@@ -93,3 +93,30 @@ test("the missions of one version are read under their own key, with the version
   assert.equal(result.data.value?.total, 5);
   await unmount();
 });
+
+test("while no version is open, the list of a version's missions reads nothing, and does not draw the agent's own", async () => {
+  nuxt.route.query = {};
+  gateway.on(route, answer(5) as never);
+  const { result, unmount } = await mountComposable(() => ({ own: useAgentMissions(ref("lead"), ref(true)), version: useAgentMissions(ref("lead"), ref(true), ref(null)) }));
+  await settle();
+  assert.equal(result.own.data.value?.total, 5);
+  assert.equal(result.version.data.value ?? null, null);
+  assert.equal(gateway.to(route).length, 1);
+  await unmount();
+});
+
+test("the page of another tab's list, which the address says while the missions are hidden, is not read for them; shown again, theirs is", async () => {
+  nuxt.route.query = {};
+  gateway.on(route, answer(120) as never);
+  const shown = ref(true);
+  const { result, unmount } = await mountComposable(() => useAgentMissions(ref("lead"), shown));
+  await settle();
+  shown.value = false;
+  nuxt.route.query = { page: "2" };
+  await settle();
+  assert.deepEqual([gateway.to(route).length, result.data.value?.assignments.length], [1, 50]);
+  shown.value = true;
+  await settle();
+  assert.deepEqual(queries().map((q) => q?.offset), [0, 50]);
+  await unmount();
+});

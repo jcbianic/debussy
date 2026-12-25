@@ -5,6 +5,7 @@ import type { StyleOffer } from "../../utils/styles";
 definePageMeta({
   crumbs: [{ label: tk("instance.skins.parent"), to: "/library/skills" }, { label: tk("instance.skins.kind") }],
   library: { label: tk("instance.skins.kind"), order: 110, kinds: { palette: tk("instance.palettes.count"), style: tk("instance.styles.count") } },
+  reads: () => { const read = instanceReads(); return [read.palettes(), read.styles()]; },
 });
 const { t } = useI18n();
 const bar = useLibraryBar();
@@ -36,13 +37,13 @@ useHead({ title: () => t("instance.skins.kind") });
         <h2 id="skins-palettes">{{ t("instance.palettes.kind") }}</h2>
         <BaseNotice v-if="palettes.lib.failure.value && !paletteScreening" tone="bad" icon="i-lucide-circle-alert" data-test="library-palettes-error">{{ palettes.lib.failure.value }}</BaseNotice>
         <InstanceLibraryPalettes v-if="palettes.lib.offers.value" :offers="shownPalettes" :busy="palettes.lib.busy.value" @open="palettes.see" @source="bar.setSource" />
-        <BaseEmpty v-else>{{ t("instance.palettes.reading") }}</BaseEmpty>
+        <BaseEmpty v-else-if="!bar.failure.value">{{ t("instance.palettes.reading") }}</BaseEmpty>
       </section>
       <section class="library-skins__kind" aria-labelledby="skins-styles" data-test="skins-styles">
         <h2 id="skins-styles">{{ t("instance.styles.kind") }}</h2>
         <BaseNotice v-if="styles.lib.failure.value && !styleScreening" tone="bad" icon="i-lucide-circle-alert" data-test="library-styles-error">{{ styles.lib.failure.value }}</BaseNotice>
         <InstanceLibraryStyles v-if="styles.lib.offers.value" :offers="shownStyles" :busy="styles.lib.busy.value" @open="styles.see" @source="bar.setSource" />
-        <BaseEmpty v-else>{{ t("instance.styles.reading") }}</BaseEmpty>
+        <BaseEmpty v-else-if="!bar.failure.value">{{ t("instance.styles.reading") }}</BaseEmpty>
       </section>
     </div>
     <InstancePaletteScreen v-model:open="paletteScreening" :screen="paletteScreen" :busy="palettes.lib.busy.value" :error="paletteScreening ? palettes.lib.failure.value : ''" @pull="palettes.pull" />

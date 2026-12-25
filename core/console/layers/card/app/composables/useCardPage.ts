@@ -4,7 +4,6 @@ export function useCardPage(id: Ref<string>) {
   const route = useRoute();
   const card = useCard(id);
   const { data } = card;
-  const waiting = browserReads(() => useCardAwaiting(id, () => data.value?.card.board));   // the pill arrives after the page, to the right of the title (card 596)
   // Read once its tab is open (a card never opens on it unless its address says so, `cardOpening`): its lines and their digest are the slowest reads of the page, and no other tab draws them.
   const journal = useJournal(() => `card:${id.value}`, { changed: () => data.value?.journal.length, shown: () => route.query.vue === CARD_JOURNAL_TAB });
   const talking = ref(false);   // whether the talk tab is open: set below, for the tab is computed from what is seen
@@ -73,15 +72,12 @@ export function useCardPage(id: Ref<string>) {
     ...dag.acts(),
     ...cardViewActs(data.value && ((to) => void setTab(to)), data.value?.groups.some((g) => g.types.some((t) => t.count)) ? cardArtifactsFocus : undefined),
   }));
-  // A dag is always read at its last version (the boxes as they are now), whatever the version pinned.
-  const texts = useCardTexts(() => id.value, () => (shelf.value?.form === "dag" ? shelf.value.versions.at(-1) : shelf.value?.versions.find((v) => v.n === version.shown.value))?.deposits.filter((d) => !d.pruned) ?? []);
-  const sources = useCardSources(() => id.value, () => (shelf.value && cardLineCommentable(shelf.value.form) ? shelf.value.versions.find((v) => v.n === version.shown.value)?.deposits.filter((d) => !d.pruned) ?? [] : []));
+  const { documents: reading, ready: read } = useCardDocuments(() => id.value, () => ({ form: shelf.value?.form, deposits: shelf.value?.versions.find((v) => v.n === version.shown.value)?.deposits.filter((d) => !d.pruned) ?? [] }), card.ready);
   // What it offers is known once the sources are read, so the address is believed until then.
   const { view } = useCardView(() => {
     const open = shelf.value?.versions.find((v) => v.n === version.shown.value);
-    return open && shelf.value && shelf.value.form !== "link" ? cardViewsOf(open.deposits, shelf.value.form, sources.value) : null;
+    return open && shelf.value && shelf.value.form !== "link" ? cardViewsOf(open.deposits, shelf.value.form, reading.value.sources) : null;
   });
-  const reading = computed(() => ({ texts: texts.value, sources: sources.value }));
   const linked = () => data.value?.groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions.flatMap((v) => v.deposits.map((d) => d.id))) ?? [];
   const links = useCardLinks(() => id.value, linked);
   const api = useCardsApi();
@@ -92,8 +88,8 @@ export function useCardPage(id: Ref<string>) {
   });
   const timeline = computed(() => timed.data.value ?? null);
   const changes = computed(() => (data.value ? `${data.value.journal.length}|${data.value.sessions.map((s) => `${s.id}:${s.runs}:${s.status}`).join(",")}` : ""));
-  const recapped = useCardRecap(id, () => data.value?.recapped_at);
-  const costed = useCardCost(id, computed(() => !!data.value), () => changes.value);
+  const recapped = useCardRecap(id, () => data.value?.recapped_at, card.ready);
+  const costed = useCardCost(id, computed(() => !!data.value), () => changes.value, timing.value, card.ready);
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
   const { lecture, centre } = useCardLecture();
   // The tree is drawn from the same reading, so it is read while either view is the one shown.
@@ -121,12 +117,12 @@ export function useCardPage(id: Ref<string>) {
     await card.prototyped(m);
   };
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
+  const ready = Promise.all([card.ready, journal.ready, timed.ready, read, recapped.ready]).then(() => undefined);
   useCrumbs(() => (data.value ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups, tongue.value, cardMother(data.value)) : undefined));
   const answer: typeof card.answer = async (a) => {
     const done = await card.answer(a);
     if (done) box.value = "";
     return done;
   };
-  return { ...card, band, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, news, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, reading, view, links, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, band, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, news, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, reading, view, links, timeline, cost: costed.data, recap: recapped.data };
 }

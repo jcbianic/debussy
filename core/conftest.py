@@ -235,8 +235,8 @@ class Played:
 
 def outside(ledger: Ledger, what: str, f: Any, *, noted: bool = True, network: bool = False) -> Any:
     """`f`, slow and outside the ledger (a process, a file, the network), watched: called with the ledger's lock held, a breach; called
-    while `touching()` is open, noted there (`noted=False`: a read of the ledger itself, through another brick, which only the first
-    watch applies to). `network`: the network played, which a read in the readers' lane never reaches (`unlaned`)."""
+    while `touching()` is open, noted there (`noted=False`: a read of the ledger itself, through another brick, or a `stat`, which only the
+    first watch applies to). `network`: the network played, which a read in the readers' lane never reaches (`unlaned`)."""
 
     def call(*args: Any, **kwargs: Any) -> Any:
         if held(ledger.lock):
@@ -852,7 +852,7 @@ class World:
         self.draft = draft
         self.ledger = ledger = open_ledger(ledger_at or ":memory:")
         self.agent = FakeAgent()
-        for verb in ("launch", "send", "observe", "kill"):
+        for verb in ("launch", "send", "observe", "skills", "kill"):
             setattr(self.agent, verb, outside(ledger, f"the runner's {verb}", getattr(self.agent, verb)))
         self.paused = False
         self.at = ""
@@ -970,8 +970,8 @@ class World:
             clones_at=state / "clones",
             folders_at=state / "boards",
             groups=lambda: self.groups,
-            first=outside(ledger, "the instance's artifacts list", lambda: self.first),
-            bound=outside(ledger, "the instance's bound of its routines", lambda: routines_live(home)),
+            first=outside(ledger, "the instance's artifacts list", lambda: self.first, noted=False),
+            bound=outside(ledger, "the instance's bound of its routines", lambda: routines_live(home), noted=False),
             cards=lambda: self.cards,
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
@@ -982,12 +982,12 @@ class World:
         )
         self.confining = confined  # the rule Card is handed for the threads that write on a card's lot and message alone
         self.media = state / "media" / "cards"
-        self.cards = Cards(
+        self.cards: Cards = Cards(
             ledger,
             self.sessions,
             self.assignments,
             self.boards,
-            cycle_for=self.boards.cycles,
+            cycle_for=lambda board: self.boards.cycles(board),
             post_of=post_of,
             confined=lambda thread: self.confining(thread),
             media=self.media,
@@ -1000,6 +1000,7 @@ class World:
             where=lambda key: self.atelier.get(key, ""),
             runners=self.runners,
             copy_url=lambda name: f"file://{self.copy_of.get(name, home / 'absent')}",
+            mark=outside(ledger, "the mark", lambda: marking(ledger.mark, self.instance.stamp)(), noted=False),
         )
         self.journal = Journal(ledger, readers=(self.cards.reader(), self.boards.reader()), clock=clock)
         self.machine = Reading(at="", cores=4, load=1.0)
@@ -1039,7 +1040,7 @@ class World:
         self.running = "0.0.0"
         self.clock = clock
         bare = Settings(home=None, runtime=state)
-        self.instance = self.keeper(bare)
+        self.instance: instance.Keeper = self.keeper(bare)
         self.ledger = ledger
         self._made: list[account.Accounts] = []
         self._played: account.Accounts | None = None
@@ -1061,6 +1062,7 @@ class World:
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
             mark=marking(ledger.mark, self.instance.stamp),  # as `build.py` hands it: the instance's files with the ledger
+            ledger_mark=ledger.mark,
             metered=ledger.metered,
             reading=ledger.reading,
             extensions=Extensions(),
@@ -1283,6 +1285,7 @@ class World:
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=settings,
             mark=marking(self.ledger.mark, keeper.stamp),
+            ledger_mark=self.ledger.mark,
             metered=self.ledger.metered,
             reading=self.ledger.reading,
             extensions=extensions,

@@ -27,6 +27,7 @@ test("the selector offers every source, each with what the shelves hold from it,
   assert.deepEqual(findAll("option").map((o) => [o.getAttribute("value"), o.textContent]), [["", "Toutes les sources"], ["acme/s", "acme/s · 4 éléments"], ["acme/t", "acme/t · 1 élément"]]);
   assert.equal(choice(find).value, "acme/t");
   assert.equal(choice(find).getAttribute("aria-label"), "Source");
+  assert.equal((await mount(LibraryBar, { tabs, sources: [{ source: "acme/s", n: null }] })).findAll("option")[1]!.textContent, "acme/s", "not counted yet: never « 0 élément »");
 });
 
 test("choosing a source emits it, and all of them emits none", async () => {
@@ -99,4 +100,13 @@ test("a live region says how many answer while a term is typed, and nothing othe
   assert.equal(find('[data-test="library-live"]')!.textContent, "1 élément répond");
   await set({ found: 0 });
   assert.equal(find('[data-test="library-live"]')!.textContent, "Rien ne répond");
+  await set({ found: null });
+  assert.equal(find('[data-test="library-live"]')!.textContent, "", "a list that is not read yet may answer");
+});
+
+test("the bar, which every view draws, says why a list of the Library was refused", async () => {
+  const { find, set } = await mount(LibraryBar, { tabs, sources });
+  assert.equal(!!find('[data-test="library-refused"]'), false);
+  await set({ failure: "library.toml ne se lit pas" });
+  assert.equal(find('[data-test="library-refused"]')!.textContent!.trim(), "library.toml ne se lit pas");
 });

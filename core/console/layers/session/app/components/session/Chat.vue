@@ -8,6 +8,8 @@ const props = defineProps<{ chat: Chat; session: string; now: number; reads?: Re
 defineEmits<{ unfold: [n: number, i: number]; retry: [n: number, i: number] }>();
 const scroller = ref<HTMLElement>();
 const { atBottom, measure, toBottom, follow, leave } = useStickyScroll(scroller);
+// The server draws the thread from its first message, and the page would live before it jumps to the last: the browser goes there as it reads the page.
+onPrehydrate((el) => { const thread = el.querySelector(".chat__scroll")!; thread.scrollTop = thread.scrollHeight; });
 const current = ref(props.chat.runs.length);
 const anchors = () => [...(scroller.value?.querySelectorAll<HTMLElement>("[data-run]") ?? [])].map((el) => ({ n: Number(el.dataset.run), top: el.offsetTop }));
 function onScroll() {
@@ -18,8 +20,8 @@ function jump(n: number) {
   current.value = n;  // right away: a thread too short to scroll would never change it
   const top = anchors().find((a) => a.n === n)?.top;
   if (top === undefined) return;
-  if (n !== props.chat.runs.length) leave();  // a read arriving while it scrolls must not pull it back to the bottom
-  scroller.value?.scrollTo({ top: top - 8, behavior: "smooth" });
+  if (n !== props.chat.runs.length) leave();  // a read arriving before the scroll is heard of must not pull it back to the bottom
+  scroller.value?.scrollTo({ top: top - 8 });
 }
 watch(() => props.chat, () => { follow(); void nextTick(onScroll); }, { flush: "post" });
 const inForceOpen = ref(false);
@@ -49,7 +51,7 @@ defineExpose({ follow: () => { follow(); void nextTick(onScroll); } });
       <slot name="tail" />
     </div>
     <div class="chat__footer">
-      <UButton v-if="!atBottom" class="chat__down" size="sm" variant="outline" color="neutral" icon="i-lucide-arrow-down" :label="$t('session.chat.recent')" @click="toBottom(true)" />
+      <UButton v-if="!atBottom" class="chat__down" size="sm" variant="outline" color="neutral" icon="i-lucide-arrow-down" :label="$t('session.chat.recent')" @click="toBottom()" />
       <slot name="footer" />
     </div>
   </section>

@@ -77,7 +77,7 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.unfilled()            the agents that hold posts and have no file, each with the template to pull
 
-    assignments.declared()            the agents a post may name; assignments.kinds(), the kind of post each holds
+    assignments.declared()            the agents a post may name; assignments.filed(), those a file of the instance declares; assignments.kinds(), the kind of post each holds
 
     PostWork(scope=, post=, owners=[OwnerWork(owner="ticket:7", outcome="…", interventions=1)])
                               a post's work as a brick above says it: how each of its owners ended
@@ -99,7 +99,7 @@ Its interface is this package, and nothing else may be imported from outside the
                               the instance's agents in its `agents/` (the core declares none),
                               the kinds of post they give (labels), the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
-    SCHEMA_V1…SCHEMA_V15      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V16      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
@@ -141,6 +141,7 @@ from debussy.agent.store import (
     SCHEMA_V13,
     SCHEMA_V14,
     SCHEMA_V15,
+    SCHEMA_V16,
 )
 from debussy.agent.templates import remember as remember_commands
 from debussy.agent.views import (
@@ -261,6 +262,7 @@ __all__ = [
     "SCHEMA_V13",
     "SCHEMA_V14",
     "SCHEMA_V15",
+    "SCHEMA_V16",
     "Agent",
     "AgentAssignments",
     "AgentConnectors",

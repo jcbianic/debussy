@@ -47,7 +47,7 @@ label = "Fini"
 states = ["done"]
 `;
 
-let instance, browser, context, card;
+let instance, browser, context, card, agent;
 
 before(async () => {
   instance = await throwaway();
@@ -56,7 +56,7 @@ before(async () => {
     assert.equal(r.status, 0, `debussy ${args.join(" ")} : ${r.stderr}${r.stdout}`);
     return r.stdout;
   };
-  const agent = JSON.parse(d("agent", "create", "--name", "Ravel", "--json")).id;
+  agent = JSON.parse(d("agent", "create", "--name", "Ravel", "--json")).id;
   mkdirSync(join(instance.instance, "boards"), { recursive: true });
   writeFileSync(join(instance.instance, "boards", `${BOARD}.toml`), toml(agent));
   assert.equal(instance.adopt("board", BOARD).status, 0);
@@ -97,6 +97,18 @@ test("the sidebar's links and « Nouvelle carte » are not written in the colour
   await page.close();
 });
 
+test("a page names in its first byte the fonts it is drawn with: the browser looks for none of them at its first style, so it draws the page once", EACH, async () => {
+  const { page, answer } = await visit(`/boards/${BOARD}`);
+  const named = [...(await answer.text()).matchAll(/<link rel="preload" as="font"[^>]* href="([^"]+)">/g)].map(([, href]) => href);
+  assert.equal(named.length, 3, "the text's, the titles' and the code's");
+  const asked = await page.evaluate(() => {
+    const [{ startTime: drawn }] = performance.getEntriesByName("first-contentful-paint");   // the other weights and the documents' font are asked once it rests
+    return performance.getEntriesByType("resource").filter((r) => r.name.includes("/_fonts/") && r.startTime < drawn).map((r) => [new URL(r.name).pathname, r.initiatorType]);
+  });
+  assert.deepEqual(asked.map(([path, by]) => (by === "link" ? path : `${path} (${by})`)).sort(), named.sort());
+  await page.close();
+});
+
 test("a state, its birth mark and a lateness are 12 px at least, and in no spaced capitals (UX 101)", EACH, async () => {
   const { page } = await visit(`/boards/${BOARD}`);
   await page.locator("[data-test=board-card]").first().waitFor();
@@ -112,12 +124,52 @@ test("a state, its birth mark and a lateness are 12 px at least, and in no space
 test("every link of the folded sidebar has an accessible name (UX 100)", EACH, async () => {
   const { page } = await visit("/agents");
   await page.locator("#rail .rail__fold").click();
-  await page.locator("#rail[data-collapsed]").waitFor();
+  await page.locator("#rail[data-slim]").waitFor();
   const names = await page.locator("#rail a").evaluateAll((links) => links.map((a) => [a.getAttribute("href"), (a.getAttribute("aria-label") ?? a.textContent).trim()]));
   assert.ok(names.length > 6);
   assert.deepEqual(names.filter(([, name]) => !/\p{L}/u.test(name)), [], "a name says a word, not a number alone");
   assert.equal(await page.locator("[data-test=nav-organisation]").getAttribute("aria-label"), "Agents");
   await page.locator("#rail .rail__fold").click();   // kept by the browser: unfolded again for the tests after
+  await page.close();
+});
+
+/** A page as the server drew it: it has run no script before `run()`. */
+async function drawn(path) {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let run;
+  const held = new Promise((done) => { run = done; });
+  await page.route("**/_nuxt/*.js", async (route) => { await held; await route.continue(); });
+  await page.goto(`${instance.url}${path}`, { waitUntil: "commit" });
+  return { page, run };
+}
+
+test("what is pressed and typed on a page the server drew, before it has run a script, is answered once it is live", EACH, async () => {
+  const { page, run } = await drawn("/observability/sessions");
+  const search = page.locator("[data-test=search] input, input[data-test=search]");
+  await search.pressSequentially("coque");
+  await page.locator("#rail .rail__fold").click();
+  assert.equal(await page.locator("#rail[data-slim]").count(), 0, "nothing hears it yet");
+  run();
+  await page.locator("#rail[data-slim]").waitFor();
+  await page.waitForURL(/[?&]q=coque/);
+  assert.equal(await search.inputValue(), "coque");
+  await page.locator("#rail .rail__fold").click();   // kept by the browser: unfolded again for the tests after
+  await page.close();
+});
+
+test("a menu that has the focus and a button the pointer rests on before the page has run a script open once it is live", EACH, async () => {
+  const { page, run } = await drawn(`/agents/${agent}`);
+  const fold = page.locator("#rail .rail__fold");
+  await page.locator("[data-test=agent-tab-more]").focus();
+  await fold.hover();
+  run();
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  const at = await fold.boundingBox();
+  await page.mouse.move(at.x + at.width / 2 + 2, at.y + at.height / 2 + 2);
+  await page.getByRole("tooltip").waitFor();
+  await page.keyboard.press("ArrowDown");
+  await page.getByRole("menuitem").first().waitFor();
   await page.close();
 });
 
@@ -238,7 +290,28 @@ test("in English, a tile says what its card waits for in English (UX 107)", EACH
   });
 });
 
-// Last: from here the instance's steward is an agent with a name of its own. The Instance page puts the upkeep in the payload, after the layout was drawn without it.
+test("a page loaded anew is found where it was read, opened by its address or reached by a link: its long list is drawn down to there", EACH, async () => {
+  const whole = (page) => page.waitForFunction(() => window.useNuxtApp?.()?.isHydrating === false && document.documentElement.scrollHeight > 4000);
+  for (const by of ["address", "link"]) {
+    const { page } = await visit(by === "address" ? "/instance/shortcuts" : "/instance");
+    if (by === "link") await page.locator("[data-test=instance-shortcuts-link]").click();
+    await whole(page);
+    await page.evaluate(() => window.scrollTo(0, 2500));
+    await page.waitForTimeout(300);
+    const read = () => page.locator("[data-test=shortcuts] li").evaluateAll((rows) => rows.find((r) => r.getBoundingClientRect().top > 200).innerText);
+    const [place, row] = [await page.evaluate(() => window.scrollY), await read()];
+    assert.ok(place > 2000, `the page is long enough (${place})`);
+    await page.reload();
+    await whole(page);
+    await page.waitForTimeout(300);
+    const back = await page.evaluate(() => window.scrollY);
+    assert.ok(Math.abs(back - place) <= 40, `${by}: back at ${back}, left at ${place}`);
+    assert.equal(await read(), row, by);
+    await page.close();
+  }
+});
+
+// Last: from here the instance's steward is an agent with a name of its own.
 test("the sidebar names the agent that holds the instance's post, and the browser hydrates onto what the server drew (UX 99)", EACH, async () => {
   const made = instance.debussy("agent", "create", "--name", "Satie", "--json");
   assert.equal(made.status, 0, made.stderr);

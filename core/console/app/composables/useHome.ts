@@ -1,5 +1,5 @@
 import type { InjectionKey } from "vue";
-import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, homeBoardLines, homeCardThreads, homeDirectThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFailed, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
+import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, homeBoardLines, homeCardThreads, homeDirectThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadGroups, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFailed, type HomeFilter, type HomeHealth, type HomeSource, type HomeThread, type HomeThreadGroup, type HomeThreadView, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
 import type { AskReply } from "../utils/receipt";
 import type { Schemas } from "../utils/gateway.gen";
 
@@ -23,7 +23,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   // read; if that read failed they stay in a group, never lost.
   const threadBoards = computed(() => homeThreadBoards(reads.boards.value));
   const cardReads = computed(() => reads.cardThreads?.value);
-  const threaded = computed(() => new Set((cardReads.value ?? []).filter((r) => !r.failed && r.listing).map((r) => r.board)));
+  const threaded = computed(() => new Set((cardReads.value ?? []).filter((r) => !r.failed).map((r) => r.board)));
   const groups = computed(() => homeGroups((reads.cards.value ?? []).filter((a) => !lined.value.has(a.card.board) && !threaded.value.has(a.card.board)), looks.value));
   const boardLines = computed(() => homeBoardLines(reads.lines?.value ?? [], looks.value, reads.cards.value ?? []));
   const unfolded = ref<string[]>([]);
@@ -37,9 +37,11 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     ...((cardReads.value ?? []).some((r) => r.failed && !threadBoards.value.find((b) => b.id === r.board)?.is_self) ? ["requests" as const] : []),
   ]);
   const threadsRead = computed<HomeRead>(() => (notices.value.length ? "failed" : reads.conversations.value && !cardsLoading.value ? "ok" : "loading"));
-  const threads = computed(() => [...homeThreads(reads.conversations.value ?? [], now.value), ...homeDirectThreads(reads.direct?.value ?? [], now.value), ...homeCardThreads(cardReads.value ?? [], threadBoards.value, reads.cards.value ?? [], now.value)]);
+  // What is drawn of the threads is made again at each second, for their ages, and kept where it says the same (`keepSame`): a tick draws again the
+  // rows whose age it moved, and those alone, never the list, on a page at rest or being left.
+  const threads = computed<HomeThread[]>((before) => keepSame(before, [...homeThreads(reads.conversations.value ?? [], now.value), ...homeDirectThreads(reads.direct?.value ?? [], now.value), ...homeCardThreads(cardReads.value ?? [], threadBoards.value, reads.cards.value ?? [], now.value)]));
   const cardsWaiting = computed(() => (reads.cards.value ?? []).filter((a) => !threaded.value.has(a.card.board)).length);
-  const counts = computed(() => homeThreadCounts(threads.value, cardsWaiting.value));
+  const counts = computed<Record<HomeFilter, number>>((before) => keepSame(before, homeThreadCounts(threads.value, cardsWaiting.value)));
   const total = computed(() => counts.value.hand + items.value.length);
   /** What the title says: the Director's hand, the number of the sidebar and of its tile, then the instance's notices apart. */
   const title = computed(() => [counts.value.hand ? t("shell.home.yours", { n: counts.value.hand }) : "", items.value.length ? t("shell.home.notices", { n: items.value.length }) : ""].filter(Boolean).join(" · "));
@@ -48,10 +50,10 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const types = ref<ThreadType[]>([...THREAD_TYPES]);
   const listsCards = computed(() => scope.value === "" || scope.value === "hand");
   // The filters count what the band does: « À vous » lists the boards' cards too.
-  const threadView = computed(() => {
+  const threadView = computed<HomeThreadView & { groups: HomeThreadGroup[] }>((before) => {
     const view = homeThreadView(threads.value, scope.value, types.value);
     const waiting = (reads.cards.value ?? []).filter((a) => !threaded.value.has(a.card.board));
-    return { ...view, counts: counts.value, groups: homeThreadGroups(view.rows, scope.value, waiting, looks.value, now.value, held.hold.value) };
+    return keepSame(before, { ...view, counts: counts.value, groups: homeThreadGroups(view.rows, scope.value, waiting, looks.value, now.value, held.hold.value) });
   });
   // A change of filter starts again: nothing held, no refusal kept.
   const held = useThreadHold();
@@ -93,17 +95,19 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   watch(made, (m) => { if (m) { scope.value = ""; types.value = [...THREAD_TYPES]; } });
   const openDemand = () => reads.openDemand?.();
   const setScope = (s: HomeScope) => { scope.value = s; };
-  const health = computed(() => homeHealth({
+  // The health is made of what the header reads, which no page waits for more than a moment: none until its four parts have answered, or failed to.
+  const measured = computed(() => (reads.capacity.value || reads.capacityError.value) && (reads.host.value || reads.hostError.value) && reads.quota.value !== undefined && attention.value !== "loading");
+  const health = computed<HomeHealth | null>(() => (!measured.value ? null : homeHealth({
     capacity: reads.capacityError.value ? null : reads.capacity.value, host: reads.hostError.value ? null : reads.host.value, quota: reads.quota.value,
     held: reads.upkeep.value ? heldWhy(items.value.find((a) => a.kind === "queue_held")) : null,
-  }, tongue.value));
-  // The band. What runs, waits and failed are the threads'. Loading until the cards, the attention and the threads are read; a read that failed is not loading, and is never calm.
-  const loading = computed(() => cards.value === "loading" || attention.value === "loading" || threadsRead.value === "loading");
+  }, tongue.value)));
+  // The band. What runs, waits and failed are the threads'. Loading until the cards and the threads are read; a read that failed is not loading, and is never calm.
+  const loading = computed(() => cards.value === "loading" || threadsRead.value === "loading");
   const band = computed(() => homeBand({ loading: loading.value, ...counts.value, cards: cardsWaiting.value, calm: calm.value, quota: reads.quota.value }, tongue.value));
   const filter = scope;
   const pick = (key: HomeFilter) => { scope.value = scope.value === key ? "" : key; };
-  // A new instance has no board of its own (the posts' boards are the core's) and nothing to attend to; a board list that was not read (or failed) may hide one, so it is never new then.
-  const fresh = computed(() => boardsRead.value === "ok" && lined.value.size === 0 && homeMadeBoards(reads.boards.value).length === 0 && cards.value === "ok" && attention.value === "ok" && threadsRead.value === "ok" && threads.value.length === 0 && total.value === 0);
+  // A new instance has no board of its own (the posts' boards are the core's) and nothing to attend to; a board list that was not read (or failed) may hide one, so it is never new then. The attention comes after the page: until it does it hides nothing of a new instance, and what it then says to attend to is shown.
+  const fresh = computed(() => boardsRead.value === "ok" && lined.value.size === 0 && homeMadeBoards(reads.boards.value).length === 0 && cards.value === "ok" && attention.value !== "failed" && threadsRead.value === "ok" && threads.value.length === 0 && total.value === 0);
   const relaunch = () => reads.relaunch?.();
   const relaunching = computed(() => reads.relaunching?.value ?? false);
   const refusedAt = computed(() => reads.refusedAt?.value ?? "");
@@ -212,7 +216,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     if (a.act === "pull") return openPull(a.thread.card ?? 0);
     if (a.thread.type === "learning" && a.thread.card) return readPull(a.thread.card);
   };
-  return { setup: reads.setup, conversation: reads.conversation, failed, drafts, pointer: held.pointer, hold: held.hold, reading, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, title, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, moved, pageThread, folded, fold, listRead, listNotices };
+  return { setup: reads.setup, conversation: reads.conversation, arrived: () => reads.arrived?.(), failed, drafts, pointer: held.pointer, hold: held.hold, reading, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, title, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, moved, pageThread, folded, fold, listRead, listNotices };
 }
 
 const heldWhy = (a: { why?: string } | undefined): string => a?.why ?? "";

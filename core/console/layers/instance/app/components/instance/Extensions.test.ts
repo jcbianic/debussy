@@ -53,3 +53,8 @@ test("« Réglages » leads to the address an extension declares for them, and a
   assert.match(link.textContent!, /Réglages/);
   assert.equal(findAll("[data-test$=-settings]").length, 1);
 });
+
+test("the extensions are not read yet: not said to be none", async () => {
+  const { find } = await mount(Extensions, { ...props, extensions: undefined });
+  assert.equal(find("[data-test=extensions-none]")!.textContent, "…");
+});

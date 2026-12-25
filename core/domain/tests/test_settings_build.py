@@ -97,9 +97,9 @@ def test_a_pass_with_nothing_to_do_writes_nothing_so_the_ledgers_mark_stays(tmp_
     # open, every 2 s, at rest.
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
     d.sweep()  # the first keeps what it found: its cursor, the machine's sample of the slot
-    before = d.mark(True)
+    before = d.mark()
     if d.sweep()["host"] == host.Sampled():  # the same slot of 5 minutes: the machine sampled nothing new
-        assert d.mark(True) == before
+        assert d.mark() == before
 
 
 def test_the_mark_moves_with_a_file_the_consoles_shell_reads_and_a_pass_with_nothing_to_do_leaves_it(tmp_path):
@@ -115,14 +115,13 @@ def test_the_mark_moves_with_a_file_the_consoles_shell_reads_and_a_pass_with_not
     build.init_ledger(s)
     d = build.build(s)
     d.sweep()  # the first adopts the board and keeps what it found
-    before = d.mark(True)
+    before = d.mark()
     if d.sweep()["host"] == host.Sampled():  # the same slot of 5 minutes: the machine sampled nothing new
-        assert d.mark(True) == before
-    before = d.mark(True)
+        assert d.mark() == before
+    before = d.mark()
     (folder / "boards" / "brouillon.toml").write_text("")  # a file of the folder that is no board yet: `unloaded`
-    assert d.mark(True) != before
-    assert build.marking(lambda wait: None, lambda: "x")(False) is None  # the ledger's lock held: no mark yet, the stamp not read
-    assert build.marking(lambda wait: "3.7", lambda: "ab12")(True) == "3.7.ab12"
+    assert d.mark() != before
+    assert build.marking(lambda: "3.7", lambda: "ab12")() == "3.7.ab12"
 
 
 def test_the_labels_of_the_kinds_of_post_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):

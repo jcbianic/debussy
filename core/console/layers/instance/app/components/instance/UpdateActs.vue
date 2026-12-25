@@ -4,7 +4,7 @@ const emit = defineEmits<{ check: []; apply: [version?: string] }>();
 const { t } = useI18n();
 const confirming = ref(false);
 const chosen = ref("");
-const target = computed(() => (props.versions?.includes(chosen.value) ? chosen.value : props.versions?.at(-1) ?? ""));
+const target = computed({ get: () => (props.versions?.includes(chosen.value) ? chosen.value : props.versions?.at(-1) ?? ""), set: (version: string) => { chosen.value = version; } });
 function confirm() {
   confirming.value = false;
   if (target.value) emit("apply", target.value);
@@ -19,7 +19,7 @@ function confirm() {
       <UButton v-if="!confirming" size="sm" color="neutral" variant="outline" icon="i-lucide-download" :label="t('instance.update.apply')" :loading="applying || updating" :disabled="updating"
                data-test="apply" @click="confirming = true" />
       <template v-else>
-        <select v-if="versions && versions.length > 1" :value="target" class="select" :aria-label="t('instance.definition.version')" data-test="apply-version" @change="(e) => (chosen = (e.target as HTMLSelectElement).value)">
+        <select v-if="versions && versions.length > 1" v-model="target" class="select" :aria-label="t('instance.definition.version')" data-test="apply-version">
           <option v-for="v in versions" :key="v" :value="v">{{ v }}</option>
         </select>
         <UButton size="sm" icon="i-lucide-download" :label="target ? t('instance.update.confirmTo', { target }) : t('instance.update.confirmPull')" data-test="apply-confirm" @click="confirm" />

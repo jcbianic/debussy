@@ -1,11 +1,11 @@
-// The guard against layout shifts: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an artifact; the Home is read, never guarded) at 1200 and 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails.
+// The guard against layout shifts: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an artifact, the page of the instance; the Home, loaded directly) at 1200 and 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails.
 // The way back from a card to the board is guarded by a probe of state, not by the score: the sidebar unfolds in a microtask after the card unmounts, maybe before the first paint, so the score could stay blind. Every measure is reported (`t.diagnostic`).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { answered, launched, onKilled } from "./env.mjs";
+import { answered, declared, launched, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { watch, read, markLeaving, withoutArrivalFold, shiftScore, shiftSources, shiftTable } from "./shift.mjs";
 
@@ -89,6 +89,7 @@ const SCREENS = {
   home: { path: () => "/", ready: "[data-test=page-rail], main", from: { screen: "board", click: () => `a[href="/"]` } },
   board: { path: () => `/boards/${BOARD}`, ready: "[data-test=board-new-card], [data-test=board-card]", from: { screen: "home", click: () => `a[href="/boards/${BOARD}"]` } },
   "card-echange": { path: () => `/cards/${withoutPlan}`, ready: "[data-test=card-panel]", from: { screen: "board", click: () => `a.cardtile__title:has-text("Une carte sans plan")` } },
+  instance: { path: () => "/instance", ready: "[data-test=attention]", from: { screen: "board", click: () => `#rail a[href="/instance"]` } },
   "card-artifact": { path: () => `/cards/${withPlan}?vue=plan`, ready: "[data-test=card-panel]", from: { screen: "board", click: () => `.cardtile:has-text("Une carte avec un plan") a.cardtile__deposit` } },
 };
 
@@ -103,7 +104,7 @@ async function measure(screen, width, mode) {
     if (mode === "direct") {
       await page.goto(`${instance.url}/`);
       await hydrated(page);
-      await page.goto(`${instance.url}${s.path()}`);
+      for (let i = 0; i < 5 && (i === 0 || (await declared(page)).some((read) => !read.given)); i++) await page.goto(`${instance.url}${s.path()}`);   // what the server had no time to read on a busy machine comes once the page is there, and moves what stands below it
     } else {
       await page.goto(`${instance.url}${SCREENS[s.from.screen].path()}`);
       await hydrated(page);
@@ -124,17 +125,15 @@ async function measure(screen, width, mode) {
   }
 }
 
-const GUARDED = ["board", "card-echange", "card-artifact"];
 for (const width of [1200, 1440]) {
   for (const mode of ["direct", "nav"]) {
-    for (const screen of ["home", ...GUARDED]) {
+    for (const screen of Object.keys(SCREENS)) {
       if (screen === "home" && mode === "nav") continue;
       const key = `${screen}@${width}/${mode}`;
       test(`532:C1 ${key} no shift without a gesture in the first ${WINDOW / 1000} s`, { timeout: 120_000 }, async (t) => {
         const m = await measure(screen, width, mode);
         if (m.score > THRESHOLD) t.diagnostic(`${key} timeline\n${m.timeline.join("\n")}`);
         t.diagnostic(`${key} score ${m.score.toFixed(3)}${m.reached === null ? "" : `, reached in ${m.reached} ms`}; ${m.sources.map((x) => `${x.node} ${x.moved}px`).join(", ") || "-"}`);
-        if (screen === "home") return;
         assert.ok(m.score <= THRESHOLD, `${key}: ${m.score.toFixed(3)} > ${THRESHOLD}\n${shiftTable([{ screen: key, score: m.score, sources: m.sources }])}`);
       });
     }
@@ -207,6 +206,7 @@ test("532:C5 a card that becomes due while the board is open moves no tile; a re
     await page.reload();
     await hydrated(page);
     await page.locator("[data-test=board-pinned]").waitFor();
+    await page.locator("[data-test=board-pinned] [data-test=board-card-deposits]").waitFor();   // drawn first on the board of a moment ago (ADR 0126), its tile gains what came before the page
   } finally {
     await context.close();
   }
@@ -328,7 +328,7 @@ async function backFromCard(width) {
       const tile = document.querySelector("[data-test=board-card]");
       if (!tile) return;
       const r = tile.getBoundingClientRect();
-      const now = [!!document.querySelector(".shell[data-collapsed]"), !!document.querySelector(".page[data-folded]"), Math.round(r.x), Math.round(r.width)].join(" ");
+      const now = [!!document.querySelector(".shell[data-slim]"), !!document.querySelector(".page[data-folded]"), Math.round(r.x), Math.round(r.width)].join(" ");
       if (window.__board.at(-1) !== now) window.__board.push(now);
     };
     window.__log = log;
@@ -340,11 +340,11 @@ async function backFromCard(width) {
   await page.goto(`${instance.url}/boards/${BOARD3}`);
   await page.locator("[data-test=board-card]").first().waitFor();
   await hydrated(page);
-  assert.ok(await page.locator(".shell:not([data-collapsed])").count(), "the sidebar is not open at the start: the test proves nothing");
+  assert.ok(await page.locator(".shell:not([data-slim])").count(), "the sidebar is not open at the start: the test proves nothing");
   await page.locator("[data-test=board-card] a.cardtile__title").first().click();
   await page.locator("[data-test=card-panel]").waitFor();
   await settle(1000);
-  assert.ok(await page.locator(".shell[data-collapsed]").count(), "the card did not fold the sidebar: the test proves nothing");
+  assert.ok(await page.locator(".shell[data-slim]").count(), "the card did not fold the sidebar: the test proves nothing");
   await page.evaluate(() => { window.__board = []; });
   await page.locator(`.crumbs a[href="/boards/${BOARD3}"]`).click();
   await page.locator("[data-test=board-card]").first().waitFor();
@@ -363,7 +363,7 @@ for (const width of [1200, 1440]) {
       await page.reload();
       await hydrated(page);
       await page.locator("[data-test=board-card]").first().waitFor();
-      assert.ok(await page.locator(".shell:not([data-collapsed])").count(), "a full load does not follow the remembered choice");
+      assert.ok(await page.locator(".shell:not([data-slim])").count(), "a full load does not follow the remembered choice");
     } finally {
       await context.close();
     }

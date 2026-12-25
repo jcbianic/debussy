@@ -4,7 +4,7 @@ defineEmits<{ confirm: []; cancel: [] }>();
 const { t } = useI18n();
 const named = computed(() => props.servers.join(", "));
 const account = computed(() => props.to === "account");
-const focus = (el: unknown) => { (el as { $el?: HTMLElement } | null)?.$el?.focus?.(); };
+const focus = (el: unknown) => { (el as HTMLElement | null)?.focus(); };
 </script>
 
 <template>

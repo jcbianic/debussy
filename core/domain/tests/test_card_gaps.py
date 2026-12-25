@@ -506,3 +506,28 @@ def test_the_board_list_reads_the_state_lines_of_its_delivered_cards_at_once(wor
     for m in (1, 2, 3, 4):
         deliver(m)
     assert reads() == few
+
+
+def test_the_figures_of_a_board_are_read_on_as_many_statements_for_six_cards_as_for_two(world):
+    """The tiles of a board, a page of its list (which counts the figures of the whole list) and the Board Steward's signals say the figures
+    of every card at once: the stay of a card over its target is read from its whole journal, all of them in one read."""
+
+    def statements(n: int) -> list[int]:
+        w = type(world)()
+        w.define("gaps", BOARD + TARGETS + "[targets.usual]\nlines = { side = 'high' }\n")
+        for c in [born(w, at(10, i)) for i in range(n)]:
+            w.cards.set(str(c), Change.to_state("build"))
+        w.at = at(12)
+        with w.ledger.metered() as board:
+            tiles = [p.out for col in w.cards.reads.on_board("gaps").columns for s in col.states for p in s.cards]
+        with w.ledger.metered() as page:
+            listed = w.cards.list(limit=1, activity=True).out
+        with w.ledger.metered() as signals:
+            told = [g.card for g in w.cards.reads.signals("gaps", gaps=True).gaps if g.over]
+        assert (tiles, listed, len(told)) == ([["lead", "stay"]] * n, n, 2 * n)
+        took = [int(m.statements) for m in (board, page, signals)]
+        w.close()
+        return took
+
+    # the whole journal and the deposits of each card were read one by one, whether it was over its target or not
+    assert statements(2) == statements(6)

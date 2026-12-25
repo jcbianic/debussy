@@ -126,6 +126,7 @@ class Upstream:
         self.gestures = Gestures(draft, file.parent if file is not None else None)
         self.fetch, self.refresh = fetch or git.clone, refresh or git.update
         self._offered: dict[str, tuple[Callable[[Path], Mapping[str, Path]], str]] = {}
+        self._walked: dict[tuple[str, str], tuple[tuple[Path, str], Mapping[str, Path]]] = {}
         self.avatars = Avatars(self)
         self.personas = Personas(self, names=names, files=files)
         self.skills = Skills(self, holders=holders, called=called)
@@ -149,8 +150,19 @@ class Upstream:
 
     def offers(self, ref: str) -> dict[str, int]:
         """What the copy of `ref` offers, by kind declared with `offered`; empty when it holds no folder to read."""
-        root = self._root(ref)
-        return {k: len(found(root)) if root is not None else 0 for k, (found, _) in self._offered.items()}
+        return {k: len(self._holds(k, ref)) for k in self._offered}
+
+    def _holds(self, kind: str, ref: str) -> Mapping[str, Path]:
+        """The items of `kind` in the copy of `ref`, by key; none for a kind that does not say what it offers, or a copy with no folder to
+        read. The copy is walked again only once it holds another version, which its stamp says without a process (a read of the readers'
+        lane starts none): `clone` makes it aside, `update` writes its files, then its version."""
+        if kind not in self._offered or (root := self._root(ref)) is None:
+            return {}
+        at = (root, git.stamp(self._copy(ref)))
+        kept = self._walked.get((kind, ref))
+        if kept is None or kept[0] != at or not at[1]:
+            kept = self._walked[kind, ref] = (at, self._offered[kind][0](root))
+        return kept[1]
 
     def _root(self, ref: str) -> Path | None:
         """The folder of a source's copy that the source is limited to; None for a folder of this machine, a copy not made yet, a folder
@@ -315,7 +327,6 @@ class Declared:
         name an earlier source offered is not taken again (within one source, everything stays). With `source`, that source alone."""
         if self._kind not in self._up._offered:
             return []
-        found = self._up._offered[self._kind][0]
         refs, lines = self._read()
         made: dict[tuple[str, str], Line] = {}
         for p in lines:
@@ -326,11 +337,11 @@ class Declared:
         out: list[Offer] = []
         seen: set[str] = set()
         for ref in refs:
-            if (root := self.root(ref)) is None:
+            if is_folder(ref):
                 continue
             copy = self.copy(ref)
-            paths = {k: f.relative_to(copy).as_posix() for k, f in found(root).items()}
-            here = [Offer(k.rsplit("/", 1)[-1], ref, paths[k], f, made.get((ref, paths[k]))) for k, f in found(root).items()]
+            at = {k: (f.relative_to(copy).as_posix(), f) for k, f in self._up._holds(self._kind, ref).items()}
+            here = [Offer(k.rsplit("/", 1)[-1], ref, path, f, made.get((ref, path))) for k, (path, f) in at.items()]
             out.extend(o for o in here if not first or o.name not in seen)
             seen.update(o.name for o in here)
         return out

@@ -2,7 +2,9 @@
 of GitHub, a branch's diff, Debussy's own repository and checkout, the root of a tree."""
 
 import os
+import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -683,8 +685,6 @@ def test_a_commit_made_by_hand_in_the_copy_is_seen_without_anything_clearing_the
 
 
 def test_a_copy_that_is_gone_has_no_revision_even_when_it_was_kept(tmp_path, git_runs):
-    import shutil
-
     copy, _, second, _ = a_library(tmp_path)
     assert revision(copy) == second and revision(copy, f"{second}:skills/tdd")
     shutil.rmtree(copy)
@@ -723,6 +723,42 @@ def test_a_file_is_read_as_it_is_at_a_commit_its_size_known_before_its_content(t
     with pytest.raises(DomainError) as e:
         blob(copy, second, "README.md", 5)
     assert e.value.kind == Kind.INVALID and e.value.code == "TOO_BIG"
+
+
+def test_a_small_file_at_a_commit_read_twice_starts_no_git_the_second_time(tmp_path, git_runs):
+    copy, _, second, _ = a_library(tmp_path)
+    read = blob(copy, second, "README.md", 1000)
+    started = len(git_runs)
+    assert read and blob(copy, second, "README.md", 1000) == read and len(git_runs) == started
+    with pytest.raises(DomainError):
+        blob(copy, second, "README.md", 5)  # what it is held to is asked again
+    assert blob(copy, "HEAD", "README.md", 1000) == blob(copy, "HEAD", "README.md", 1000) == read
+    assert len(git_runs) == started + 6  # a branch moves: read each time
+    shutil.rmtree(copy)
+    assert blob(copy, second, "README.md", 1000) is None
+
+
+def test_the_small_files_kept_are_let_go_once_there_are_too_many(tmp_path, git_runs, monkeypatch):
+    monkeypatch.setattr("debussy.git.repository._BLOBS", {})
+    monkeypatch.setattr("debussy.git.repository._BLOBS_MAX", 2)
+    copy, _, second, _ = a_library(tmp_path)
+    git_runs.clear()
+    readme, skill, notes = "README.md", "skills/tdd/SKILL.md", "skills/tdd/notes.md"
+    started = []
+    for path in (readme, skill, readme, notes, readme):  # two are kept; the third read lets them go
+        assert blob(copy, second, path, 1000)
+        started.append(len(git_runs))
+    assert started == [2, 4, 4, 6, 8]
+
+
+def test_a_file_too_big_to_be_kept_is_read_each_time(tmp_path, git_runs):
+    copied(tmp_path, "main")
+    origin, g = tmp_path / "origin", inside(tmp_path / "origin")
+    (origin / "face.png").write_bytes(b"x" * 70_000)
+    g("add", "-A"), g("commit", "-q", "-m", "a face")
+    at = g("rev-parse", "HEAD")
+    git_runs.clear()
+    assert [len(blob(origin, at, "face.png", 100_000) or b"") for _ in range(2)] == [70_000, 70_000] and len(git_runs) == 4
 
 
 PR_URL = "https://github.com/acme/app/pull/12"
@@ -938,6 +974,28 @@ def test_a_whole_copy_that_fails_leaves_no_folder_and_no_temporary(tmp_path):
     with pytest.raises(DomainError) as e:
         clone(f"file://{tmp_path / 'nowhere'}", copy, whole=True)
     assert e.value.kind is Kind.NOT_FOUND and not copy.exists() and not list(copy.parent.glob(".*"))
+
+
+def test_a_copy_is_there_whole_or_not_at_all(tmp_path, monkeypatch):
+    """A clone writes its commit before its files: one that stops half way (a full disk, a filter that does not answer) would be read at that version with
+    part of them, and what it offers kept so (`Upstream._holds`)."""
+    origin, g = a_remote(tmp_path)
+    (origin / ".gitattributes").write_text("*.bin filter=large\n")
+    (origin / "z.bin").write_text("large")
+    g("add", "-A"), g("commit", "-qm", "a large file")
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "2")
+    for n, (key, value) in enumerate([("filter.large.required", "true"), ("filter.large.smudge", "false")]):
+        monkeypatch.setenv(f"GIT_CONFIG_KEY_{n}", key), monkeypatch.setenv(f"GIT_CONFIG_VALUE_{n}", value)
+    copy = tmp_path / "copy"
+    with pytest.raises(DomainError) as e:
+        clone(f"file://{origin}", copy)
+    assert e.value.code == "UPSTREAM" and not copy.exists() and not list(tmp_path.glob(".*"))
+    monkeypatch.setenv("GIT_CONFIG_VALUE_1", "cat")
+    with ThreadPoolExecutor(3) as pool:  # three reads of a page that finds no copy yet: each has one whole, and none stops another
+        assert [*pool.map(lambda _: clone(f"file://{origin}", copy), range(3))] == [None] * 3
+    assert {"a.txt", "z.bin"} <= {f.name for f in copy.iterdir()} and not list(tmp_path.glob(".*"))
+    with pytest.raises(DomainError, match="UPSTREAM"):  # in use before it is asked for: git refuses it
+        clone(f"file://{origin}", copy)
 
 
 def test_a_refresh_brings_a_new_branch_and_prunes_a_deleted_one(tmp_path):

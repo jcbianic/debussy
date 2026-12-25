@@ -573,7 +573,6 @@ VERBS_FOR_TESTS: dict[str, set[str]] = {
         "head",
         "offers",
         "plug",
-        "refs",
         "unplug",
     },  # the upstream's own, read by the catalogue of skills (`library/skills.py`) beside it, which Agent's library used from outside; a test plugs a source by them
     "board": {
@@ -762,41 +761,43 @@ def test_the_interface_guard_bites():
 # a view (pydantic) and a Protocol (a port) are walked through, not counted, and a function the package exports is a name, not a verb.
 INTERFACE = {
     "session": (
-        67,  # UX 48: + `SCHEMA_V28` (a report's run); card 661: + `SCHEMA_V29`, the request of a session that leaves
-        37,  # card 661: + `leave`, the last run a session is asked for before its relief
+        68,  # UX 48: + `SCHEMA_V28` (a report's run); card 661: + `SCHEMA_V29`, the request of a session that leaves; + `SCHEMA_V30`, the ledger's entry that lets the lists of sessions be cut and counted on an index
+        38,  # card 661: + `leave`, the last run a session is asked for before its relief; `SessionState.said` and `.awaits`, fields until then, are worked out when asked; `SessionState.of` is gone
     ),
     "agent": (
-        67,  # card 661: + `Leave`, that request through the one door `tell`
-        57,  # card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads
+        68,  # card 661: + `Leave`, that request through the one door `tell`; + `SCHEMA_V16`, the ledger's entry that finds a page of the assignments and a thread by an index
+        58,  # card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads; + `filed`: the setup counts the agents the instance declares, without reading what each of them cost
     ),
     "board": (
         86,  # card 670 (T1): + `SCHEMA_V25`, the signed switch of a routine
         # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned
-        78,  # card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show)
+        79,  # card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show); + `issue_groups`,
+        # every board's groups in one read, for the plan: the list, light, no longer says them
     ),
     "card": (
-        124,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of; card 670: + `SCHEMA_V34`, the card that chose
-        78,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link ; card 663: `Cards.relot`, a renamed lot's cards follow it in Board's transaction
+        125,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of; card 670: + `SCHEMA_V34`, the card that chose; + `BoardDoing`,
+        # the Home's cards of a board in the few words its list draws, read with what `waiting` and `awaiting` read of them
+        79,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link ; card 663: `Cards.relot`, a renamed lot's cards follow it in Board's transaction; + `BoardReads.doing`, the same
     ),
     "host": (
         9,
         3,
     ),
     "plan": (
-        22,
-        13,
+        23,  # ADR 0126: + `PlanCounts`
+        14,  # ADR 0126: + `Plan.counts`, what waits in the plan, which the console says on every page: it read the whole plan for it, 64 KB
     ),
     "queue": (
         26,
         14,
     ),
     "account": (
-        19,
+        20,  # ADR 0126: + `SCHEMA_V7`, what Claude Code last said of its account, which a page is drawn on
         21,
     ),
     "instance": (
-        26,
-        41,
+        27,  # ADR 0126: + `ConversationCounts`
+        42,  # ADR 0126: + `Keeper.conversation_counts`, how many conversations wait for the Director, which the console says on every page: it read them all for it, 41 KB
     ),
     "runtime": (
         13,
@@ -827,7 +828,7 @@ INTERFACE = {
     "timing": (6, 0),
     "library": (
         21,  # UX 64: + `flat`, the one rule of where an avatar is kept, come down from Agent: the persona's view and Agent both need it
-        67,
+        68,  # ADR 0126: + `Skills.refs`, the names of the libraries plugged in: the setup, which the Home waits for, asks no more, where `sources` walks the copy of each and runs git in it
     ),
     "documents": (
         6,
@@ -902,10 +903,10 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_board_delete_gateway.py": 15,
     "gateway/tests/test_board_gateway.py": 607,  # card 670 (T1): + `{on, why}` crosses and a two-line reason is 422; card 663 (T1): + the rename route in the lots contract case (200, 404, 409, 422); card 647 (T1): the lots contract case also says the third state and refuses an unknown one; card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
     "gateway/tests/test_card_gateway.py": 1171,  # card 584 (T2): + one contract test for `?lot=` on GET /cards and GET /cards/board/{board} (it reaches the brick; 422 without a board);  # card 568 (T2): + one contract test for POST /cards/{id}/lot (200, 422 unknown, 409 landed, 404, detach); the role rules are the domain's tests;  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
-    "gateway/tests/test_changes_gateway.py": 112,  # a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop while the ledger's lock is free, in a thread while held
+    "gateway/tests/test_changes_gateway.py": 114,  # ADR 0126: a write says the mark it leaves, none when refused; a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop, but the first, which opens the ledger, in a thread
     "gateway/tests/test_cli_gateway.py": 222,  # the folder of the files a run sent is thrown away once its command is over
     "gateway/tests/test_cli_launcher.py": 372,
-    "gateway/tests/test_contract_gateway.py": 403,  # card 663: + the case of POST /boards/{id}/lots/{lot}/rename; card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
+    "gateway/tests/test_contract_gateway.py": 406,  # ADR 0126: + the two cases of what the sidebar counts, GET /plan/counts and GET /instance/conversations/counts; + the case of GET /cards?paused=true, the filter « Gelées » of the cards' page, which the console no longer computes; card 663: + the case of POST /boards/{id}/lots/{lot}/rename; card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
     "gateway/tests/test_director_gateway.py": 469,  # the door reads the key and the logins once a request
     "gateway/tests/test_extension_gateway.py": 94,
     "gateway/tests/test_gateway.py": 733,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log
@@ -913,7 +914,8 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_hub_http.py": 151,
     "gateway/tests/test_instance_draft_gateway.py": 82,
     "gateway/tests/test_journal_gateway.py": 70,
-    "gateway/tests/test_lanes_gateway.py": 199,  # the readers' lane (ADR 0095 D4, amended): its turns, its lease, what goes beside, its guard; a route drawn once, when it is first read, whichever threads read it; one FastAPI refuses to draw says why to each
+    "gateway/tests/test_kept_gateway.py": 451,  # ADR 0126: an answer given again while the ledger stands, and when it is not: its mark moved or unknown, a file's alone, its age, its caller, a run's stream read with it; its one reading for all, of what no mark tells too, its failure with it; what tells it from another; the last one given to a page's render though the ledger moved, and when it is not: a Director's act, a reading begun before it, its age, what a page reads fresh; that of what no mark tells, given to a page's render alone; its reader's alone, and how many are kept; what the last pages were drawn on, read again by the gateway itself once the ledger moved, before it is too old, as its reader; what fails is said and asked no more; how many are kept ready
+    "gateway/tests/test_lanes_gateway.py": 306,  # the readers' lane (ADR 0095 D4, amended): its turns, its lease, what goes beside, its guard; what is answered on the loop, and how little each of them reads; a route drawn once, when it is first read, whichever threads read it; one FastAPI refuses to draw says why to each; the ledger's reads answer while the history of the skills is read; a request tries the patterns of the routes that open as its path alone, once each
     "gateway/tests/test_logins_gateway.py": 148,
     "gateway/tests/test_palette_gateway.py": 53,
     "gateway/tests/test_plan_gateway.py": 129,

@@ -271,6 +271,22 @@ test("a clock of the ledger ticks on its period while the stream is closed, and 
   assert.deepEqual([ticks, m.running()], [5, 0], "stopped: no tick, from the feed or the period");
 });
 
+test("a timer counts from when what it reads was read: at its first period once the ledger moved since, and never later than 30 s after it when nothing moves", () => {
+  const feed = ledgerFeed();
+  feed.said("a:1");
+  const read: string[] = [];
+  for (const age of [Infinity, 27_000, 0]) {
+    const m = manual();
+    let at = 0;
+    const timer = sharedTimers(whileShown(changing(m.clock, feed, () => at), () => page().page)).follow(() => read.push(`${age} at ${at}`), 2000);
+    timer.to("a", age);
+    at = 2000; m.fire();
+    at = 4000; m.fire();
+    timer.release();
+  }
+  assert.deepEqual(read, ["Infinity at 2000", "27000 at 4000"]);
+});
+
 test("moves closer together than the period read once a period: a busy ledger costs no more than polling did", () => {
   const feed = ledgerFeed();
   const m = manual();
@@ -406,6 +422,51 @@ test("a slow read of a ledger that never rests keeps its period, but what this t
   assert.equal(reads, 2, "the next one is another's");
   feed.acted();
   assert.equal(reads, 3, "the stream said the move before the act answered");
+});
+
+test("a write that no act asked and that moved nothing is no act of the tab", () => {
+  const feed = ledgerFeed();
+  feed.said("a:0");
+  feed.acted("a:0");
+  assert.equal(feed.acts, 0, "the shell looked at the quota");
+  const end = feed.acting();
+  feed.acted("a:0");
+  end();
+  assert.equal(feed.acts, 1, "a gesture may have changed what the mark does not say");
+  feed.acted("a:1");
+  feed.acted();
+  assert.equal(feed.acts, 3, "the ledger moved, or may have");
+});
+
+test("what an act of the tab wakes waits for that act to end, then comes once, the page's reads before the shell's", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const feed = ledgerFeed();
+  const m = manual();
+  const read: string[] = [];
+  feed.said("a:0");
+  changing(m.clock, feed, () => 0).start(() => { read.push("shell"); }, 10_000);
+  changing(m.clock, feed, () => 0).start(() => { read.push("page"); }, 2000);
+  const end = feed.acting(), other = feed.acting();
+  feed.said("a:1");   // the stream, before the write's own answer
+  feed.acted("a:1");
+  end(); end();
+  t.mock.timers.tick(0);
+  assert.deepEqual(read, [], "another act still goes");
+  other();
+  assert.deepEqual(read, [], "what its author reads right behind it comes first");
+  t.mock.timers.tick(0);
+  assert.deepEqual(read, ["page", "shell"]);
+  feed.said("a:1");
+  assert.deepEqual(read, ["page", "shell"], "the mark the write left is no move");
+  const long = feed.acting();
+  feed.acted("a:2");
+  t.mock.timers.tick(999);
+  assert.equal(read.length, 2);
+  t.mock.timers.tick(1);
+  assert.deepEqual(read.slice(2), ["page", "shell"], "an act that goes on holds nothing back for more than a second");
+  long();
+  t.mock.timers.tick(0);
+  assert.equal(read.length, 4);
 });
 
 test("a timer runs at the shortest of its readers' periods, and says once more what it may owe when it slows down", () => {

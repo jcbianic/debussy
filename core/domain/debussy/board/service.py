@@ -276,7 +276,6 @@ class Boards:
             folders_at  # where a board with no clone keeps its conversations' folder, `<id>` in it (ADR 0121; None: the instance's)
         )
         self._groups, self._archive, self._first, self._bound = groups, archive, first, bound
-        self._seen: tuple[str, ...] | None = None
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._upstream = upstream
         self._lock = ledger.lock
@@ -654,10 +653,8 @@ class Boards:
             post = _read(b).lots
         except DomainError:
             post = None
-        mine = self._lot_conversations(id, there)
-        known = {a.id: a for a in self._agents.agents().agents} if post else {}
-        who = (a.name if post and (a := known.get(post.agent)) else "") or (post.agent if post else "")
-        return LotTalk(conversations=mine, steward=post.agent if post else "", steward_name=who)
+        mine, steward = self._lot_conversations(id, there), post.agent if post else ""
+        return LotTalk(conversations=mine, steward=steward, steward_name=self._agents.agent_names([steward])[steward] if steward else "")
 
     def note(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardLineView:
         """A line of the board's journal in the words of the session that writes it: what its steward sees or decides. Never the
@@ -1390,7 +1387,7 @@ class Boards:
         for id in x.recruits or ():
             posts.setdefault(id, [])
         known = self._agents.agent_personas(posts)  # the team's agents alone, never all of the instance's (and their assignments)
-        served: Mapping[str, tuple[Sequence[int], bool]] = self._read_cards(lambda c: c.served(b.id), {})
+        served: Mapping[str, tuple[Sequence[int], bool]] = self._read_cards(lambda c: c.reads.served(b.id), {})
         return [
             Recruit(
                 agent=id,
@@ -1484,7 +1481,7 @@ class Boards:
         of its states, its paused states (the others are resumed), and leaves the rest, the board's pause included. Kept by the ledger,
         the machine's: the file is not rewritten. Returns the board."""
         del caller  # a setting of this machine, not of the instance's history
-        first = self._read_first()
+        first = tuple(self._first())
         with self._lock, self._store.transaction():
             b = self._need(key)
             known = () if _problem(b.definition) else _parsed(b.definition).presets
@@ -1817,7 +1814,7 @@ class Boards:
         live = _conversations(self._agents.owned_by([f"board:{b.id}"], archived=False)[f"board:{b.id}"].assignments, b.id)
         return BoardDetail(
             board=self._view(
-                b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._seen_first(), lots
+                b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), tuple(self._first()), lots
             ).with_lots(lots, carried),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
@@ -1862,19 +1859,17 @@ class Boards:
         return FileView(path=path, status="invalid" if problem else "changed", problem=problem, text=text)
 
     def list(self, *, query: str = "", limit: int = 0, offset: int = 0, caller: Caller = DIRECTOR) -> BoardListing:
-        """The boards, in the order of the instance's groups (by id without any), narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
+        """The boards as lists draw them (`ListedBoard`), in the order of the instance's groups (by id without any), narrowed by `query` (a text searched in the id and the name). A page: `limit` boards (0: all) after
         `offset` skipped; `total` says how many match. `hidden` on each board is the `caller`'s own choice (card 287); the anonymous one hides nothing. `pending`: the boards being created (their Board Steward writing their file,
-        until the pass registers them); `unloaded`: the files of the folder that are no board (yet), and why."""
+        until the pass registers them); `unloaded`: the files of the folder that are no board (yet), and why. Every page of the console reads it: it asks the ledger the same few times whatever the number of boards."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des boards, pas {limit}, {offset}")
-        with self._agents.naming():  # the stewards at work and each board's posts name the agents: one `stat` of their files for all
+        with self._agents.naming():  # the boards being created and the files that are no board name agents: one `stat` of their files
             return self._listing(query, limit, offset, caller)
 
     def _listing(self, query: str, limit: int, offset: int, caller: Caller) -> BoardListing:
         with self._lock:
             matching, known = self._store.listed(query=query), self._store.ids()
-            found = self._sorted(matching)[offset : offset + limit if limit else None]
-            total = len(matching)
             pending = [
                 Pending(
                     id=board,
@@ -1885,40 +1880,16 @@ class Boards:
                 for a in self._agents.list(role=d.STEWARD_ROLE, named=False).assignments
                 if a.owner.startswith("board:") and (board := a.owner.removeprefix("board:")) not in known
             ]
-            groups = {b.id: self._store.groups(b.id) for b in found}
-            capacities = {b.id: self._store.capacity(b.id) for b in found}
-            by_state = {b.id: self._state_capacity(b) for b in found}
-            paused = {b.id: self._store.state_pause(b.id) for b in found}
-            halted = {b.id: bool(self._store.board_paused(b.id)) for b in found}
-            applied = {b.id: self._store.preset(b.id) for b in found}
-            lots = {b.id: self._store.lots(b.id) for b in found}
+            paused = self._store.boards_paused()
             hidden = self._store.hidden(caller.ref) if is_director(caller) and caller.ref else set()
-        names = self._names(*found)
-        places = self._places()
-        first = self._read_first()
+        groups = self._groups()
+        place, order = _places(groups), _order(groups)
         return BoardListing(
             boards=[
-                ListedBoard(
-                    **dict(
-                        self._view(
-                            b,
-                            names,
-                            groups[b.id],
-                            capacities[b.id],
-                            by_state[b.id],
-                            paused[b.id],
-                            halted[b.id],
-                            applied[b.id],
-                            places(b.id),
-                            first,
-                            lots[b.id],
-                        )
-                    ),
-                    hidden=b.id in hidden,
-                )
-                for b in found
+                ListedBoard.of(b, _problem(b.definition) or _parsed(b.definition), place(b.id), b.id in paused, b.id in hidden)
+                for b in sorted(matching, key=lambda b: order(b.id))[offset : offset + limit if limit else None]
             ],
-            total=total,
+            total=len(matching),
             unloaded=self._unloaded(known),
             pending=pending,
         )
@@ -1931,13 +1902,13 @@ class Boards:
             halted = self._store.boards_paused()  # every board's pause in one read: as many statements for ten boards as for one
         return [WorkingBoard(id=b.id, name=b.name, paused=b.id in halted, problem=_problem(b.definition)) for b in found]
 
-    def conversations(self) -> builtins.list[BoardConversation]:
-        """The conversations of every working board (`working`) with its steward and with its recruits, archived ones too, newest first
-        within a board: no relief of a stage or a task steward, none for a post's board. Told by the thread each was born with, from
+    def conversations(self, archived: bool | None = None) -> builtins.list[BoardConversation]:
+        """The conversations of every working board (`working`) with its steward and with its recruits, archived ones too unless `archived=False`,
+        newest first within a board: no relief of a stage or a task steward, none for a post's board. Told by the thread each was born with, from
         the ledger alone, the agents' files not read (`named=False`): what the Home polls (card 205, T4a)."""
         found: builtins.list[BoardConversation] = []
         working = self.working()
-        owned = self._agents.owned_by([f"board:{b.id}" for b in working])  # every board's in one read, not one a board
+        owned = self._agents.owned_by([f"board:{b.id}" for b in working], archived=archived)  # every board's in one read, not one a board
         for b in working:
             found += [
                 BoardConversation(kind="steward" if a.thread == "steward" else "recruit", board=b.id, board_name=b.name, assignment=a)
@@ -1975,25 +1946,14 @@ class Boards:
         as `cycle_for` (ADR 0065, D10), so that it judges a card without naming Board."""
         return self._active(board)[1].cycles
 
-    def artifacts_seen(self, board: str) -> builtins.list[str]:
+    def artifacts_first(self, board: str) -> builtins.list[str]:
         """The artifact types the board's cards read first in each group (`[artifacts] first`, card 556): its own list, then the instance's for
-        the types it declares and has not named (`ranked`); empty when neither says one. A reading order only: no gate reads it. No file
-        read, what the console polls (the page of a card) asks: the instance's list is as `list` or `apply_preset` last read it (the console
-        makes such a read at each poll of the boards)."""
-        return self._ranked(board, self._seen_first())
-
-    def _ranked(self, board: str, first: Sequence[str]) -> builtins.list[str]:
+        the types it declares and has not named (`ranked`). Its active definition read from the ledger alone, the instance's list as its file
+        says it now; empty when neither says one. A reading order only: no gate reads it."""
+        first = self._first()
         x = _read(self._need_read(board))  # one read of the board's row: the page of a card counts its queries
         declared = {a.id for t in x.cards.types for a in t.artifacts}
         return [t for t, _ in ranked(x.artifacts_first, first, declared)]
-
-    def _read_first(self) -> tuple[str, ...]:
-        """The instance's list read from its file now, and kept for the polled reads."""
-        self._seen = tuple(self._first())
-        return self._seen
-
-    def _seen_first(self) -> tuple[str, ...]:
-        return self._seen if self._seen is not None else self._read_first()
 
     def test_steps(self, board: str) -> builtins.list[TestStepView]:
         """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger
@@ -2032,6 +1992,13 @@ class Boards:
                 raise not_found("TYPE", f"le board « {x.name} » n'a pas de type de carte {type.strip()!r} : {known}")
             t = found
         return CardTypeText(board=id, type=t.id, text=prompts.card_type(t, x.recipes))
+
+    def issue_groups(self) -> dict[str, builtins.list[str]]:
+        """The issue groups of every board that has some, by its id, in the order of `list`: each group by its id, in the order it was set.
+        Every board's in one read of the ledger, for who asks them all (the plan); what a group filters is said by the board (`get`)."""
+        with self._lock:
+            kept = self._store.issue_groups()
+        return {board: kept[board] for board in sorted(kept, key=_order(self._groups()))}
 
     def issue_group(self, board: str, group: str = "", kind: str = "issues") -> IssueSource:
         """One of the board's groups of `kind` (`issues`, or `pulls`; "" the first of that kind) and the repository it reads on GitHub: what a
@@ -2155,21 +2122,8 @@ class Boards:
         view.artifacts_first = [ArtifactRank(type=t, origin=o) for t, o in ranked(_parsed(b.definition).artifacts_first, first, declared)]
         return view.named(self._agents.agent_names({p.agent for p in view.posts()}))
 
-    def _places(self) -> Callable[[str], tuple[str, int]]:
-        """Where each board stands among the instance's groups, read once: its group's name ("" for none) and its rank. A board no group
-        names is in the one after them all; a group of no board still holds its rank."""
-        found = self._groups()
-        named = {id: (name, n) for n, (name, ids) in enumerate(found) for id in ids}
-        return lambda id: named.get(id, ("", len(found)))
-
     def _place(self, id: str) -> tuple[str, int]:
-        return self._places()(id)
-
-    def _sorted(self, boards: builtins.list[BoardEntry]) -> builtins.list[BoardEntry]:
-        """The boards in the order the instance's groups give: by group, then in the order of its list, then by id."""
-        order = {id: n for _, ids in self._groups() for n, id in enumerate(ids)}
-        place = self._places()
-        return sorted(boards, key=lambda b: (place(b.id)[1], order.get(b.id, 0), b.id))
+        return _places(self._groups())(id)
 
     def _one_self(self, id: str, x: definition.Definition) -> None:
         """Refused (INVALID) when `x`, the definition of board `id`, says `self` and another board of the instance already does: one
@@ -2374,6 +2328,20 @@ def _filled(text: str, slots: Sequence[str], values: Mapping[str, str]) -> str:
     filled = grammar.slots_filled(text, {k: v.strip() for k, v in values.items()})
     grammar.parse(filled)
     return filled
+
+
+def _places(groups: Sequence[Group]) -> Callable[[str], tuple[str, int]]:
+    """Where each board stands among the instance's `groups`: its group's name ("" for none) and its rank. A board no group names is in
+    the one after them all; a group of no board still holds its rank."""
+    named = {id: (name, n) for n, (name, ids) in enumerate(groups) for id in ids}
+    return lambda id: named.get(id, ("", len(groups)))
+
+
+def _order(groups: Sequence[Group]) -> Callable[[str], tuple[int, int, str]]:
+    """What sorts boards, by their ids, as the instance's `groups` say: by group, then in the order of its list, then by id."""
+    order = {id: n for _, ids in groups for n, id in enumerate(ids)}
+    place = _places(groups)
+    return lambda id: (place(id)[1], order.get(id, 0), id)
 
 
 def _is_self(text: str) -> bool:

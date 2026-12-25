@@ -1,6 +1,5 @@
-// The key is the one `useBoardNav` reads: one read, one timer.
-export function useBoardAwaiting(): ComputedRef<number> {
-  const api = useBoardsApi();
-  const { data: counts } = browserReads(() => usePolledRead("boards-counts", () => api.counts().catch(() => null), { ms: SHELL_MS, default: () => null }));
-  return computed(() => boardAwaitingTotal(counts.value));
+/** How many cards wait for the Director, undefined until it is read. The key is the one `useBoardNav` reads: one read, one timer. */
+export function useBoardAwaiting(): ComputedRef<number | undefined> {
+  const { data: counts } = usePolledRead(...readOf(boardReads().counts()), { ms: SHELL_MS });
+  return computed(() => (counts.value ? boardAwaitingTotal(counts.value) : undefined));
 }

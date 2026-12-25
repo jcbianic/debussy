@@ -32,6 +32,6 @@ test("another board is read again, and a failed read says why and keeps nothing"
   id.value = "ghost";
   await settle();
   assert.equal(result.stays.value, null);
-  assert.ok(result.reading.failure.value);
+  assert.ok(result.failure.value);
   await unmount();
 });

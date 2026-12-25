@@ -19,10 +19,10 @@ walks it, so a new change is guarded as it is born."""
 
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass, replace
 from typing import Literal
 
+from debussy.card import model as d
 from debussy.card.board import checked_state
 from debussy.card.model import LINE_MAX, director_only, key
 from debussy.kernel.caller import Caller
@@ -117,8 +117,7 @@ def checked_lot(text: str) -> str:
 
 def fold(theme: str) -> str:
     """A theme as a comparison reads it: lower case, no accent, single spaces. Two spellings that fold alike are one theme."""
-    plain = unicodedata.normalize("NFKD", theme)
-    return " ".join("".join(ch for ch in plain if not unicodedata.combining(ch)).casefold().split())
+    return " ".join(d.fold(theme).split())
 
 
 def checked(change: Change) -> Change:

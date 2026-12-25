@@ -23,8 +23,8 @@ export function useLibrary(onChange: () => Promise<unknown>) {
 
   const usage = useRead<SkillSource[]>("skills-usage", () => api.sourcesUsage(), { server: false, lazy: true, immediate: false });
   let asked = false;
-  const reading = computed(() => usage.status.value === "pending");
-  const readUsage = async () => { asked = true; await usage.refresh(); };
+  const reading = computed(() => usage.status.value === "pending" || (usage.status.value === "idle" && !usage.data.value));   // asked, or about to be
+  const readUsage = async () => { asked = true; if (usage.status.value !== "pending") await usage.refresh(); };
 
   const again = () => Promise.all([onChange(), ...(asked ? [usage.refresh()] : [])]);
   async function act(fn: () => Promise<unknown>): Promise<boolean> {

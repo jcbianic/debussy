@@ -1,10 +1,10 @@
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
-import { boardIcon, boardPath, boardSelfTag, boardsOwn, type BoardCounts, type BoardView, type ListedBoard } from "./boards.ts";
+import { boardIcon, boardPath, boardSelfTag, boardsOwn, type BoardCounts, type ListedBoard } from "./boards.ts";
 
-type Listed = BoardView & Partial<Pick<ListedBoard, "hidden">>;
+type Listed = Pick<ListedBoard, "id" | "name" | "icon" | "color" | "is_self" | "group" | "group_rank" | "paused" | "problem" | "post" | "states" | "columns"> & Partial<Pick<ListedBoard, "hidden">>;
 
-export function boardPipeline(b: Pick<BoardView, "states" | "columns">, counts: Readonly<Record<string, number>>): PipelineSegment[] {
+export function boardPipeline(b: Pick<ListedBoard, "states" | "columns">, counts: Readonly<Record<string, number>>): PipelineSegment[] {
   const labels = new Map(b.states.map((s) => [s.id, s.label]));
   const states = b.columns.flatMap((c) => c.states);
   return states.map((s, i) => ({ id: s, label: labels.get(s) ?? s, n: counts[s] ?? 0, progress: states.length > 1 ? Math.round((i / (states.length - 1)) * 100) : 0 }));
@@ -22,7 +22,7 @@ export const boardNavItems = (boards: readonly Listed[], counts: Readonly<BoardC
     const opens = n === 0 ? b.group !== "" : b.group_rank !== own[n - 1]!.group_rank;
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
       ...(opens && b.group && { heading: b.group }), ...(opens && !b.group && n > 0 && { divider: true }), ...(b.is_self && { tag: boardSelfTag }),
-      ...(paused && { paused }), ...(b.problem && { framed: true }), ...(!b.problem && !paused && { room: true }), ...(waiting > 0 && { badge: waiting, badgeTone: "warn" as const, badgeLabel: t("board.nav.awaiting", { n: waiting }) }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
+      ...(paused && { paused }), ...(!b.problem && !paused && { room: true }), ...(waiting > 0 && { badge: waiting, badgeTone: "warn" as const, badgeLabel: t("board.nav.awaiting", { n: waiting }) }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
   });
 
 export const BOARDS_NAV: NavItem = { id: "boards", to: "/instance/boards", match: "/instance/boards", label: "Gérer les boards", icon: "i-lucide-kanban" };
@@ -34,7 +34,7 @@ export function boardNav(boards: readonly Listed[], counts: Readonly<BoardCounts
   const hidden = own.filter((b) => b.hidden);
   const hint = hidden.length === 0 ? undefined : hidden.length === own.length ? t("board.nav.allHidden") : t("board.nav.hidden", { n: hidden.length });
   return {
-    items: [...boardNavItems(boards, counts ?? null, tongue), { ...BOARDS_NAV, label: t("board.nav.manage"), ...(hint && { hint, framed: true }) }],
+    items: [...boardNavItems(boards, counts ?? null, tongue), { ...BOARDS_NAV, label: t("board.nav.manage"), ...(hint && { hint }) }],
     apart: hidden.map((b) => ({ id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }) })),
   };
 }

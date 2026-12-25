@@ -4,9 +4,11 @@ scan read from the newest row back and stopped by its limit (`ORDER BY id DESC L
 partial index no more than the few rows its WHERE holds: both are bounded."""
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from debussy.agent import AssignmentTell, Birth
+from debussy.artifact import Artifacts
 from debussy.card import NewCard, Split, SubCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import SetCeilings, Start, Tell
@@ -28,7 +30,7 @@ end = "success"
 when = { children = "ended" }
 """
 
-GROWING = {"runs", "messages", "jobs", "cards"}
+GROWING = {"runs", "messages", "jobs", "cards", "a"}  # `a`: the assignments, in the climb below an owner
 BOUNDED = "ORDER BY id DESC LIMIT"
 
 
@@ -114,6 +116,74 @@ def test_the_tree_of_an_assignment_is_computed_once_and_read_by_the_owner_indexe
         assert not [p for p in plan if p.startswith("SCAN") and p.split()[1] in {"assignments", "sessions", "c", "s"}], plan
 
 
+def test_a_list_of_sessions_or_of_assignments_is_cut_and_counted_on_an_index_alone(world):
+    """There are thousands of them, each some 4 KB of what it was launched with: a page, its total and its counts by status read the
+    rows of those they show, never a row to know whether it is one of them."""
+    for n in range(3):
+        _birth(world, f"lead-{n}", f"ticket:{n}")
+    lists = (
+        lambda: world.sessions.list(limit=2),
+        lambda: world.sessions.list(limit=2, roots=True, status="ended"),
+        lambda: world.assignments.list(limit=2),
+        lambda: world.assignments.list(limit=2, archived=True),
+    )
+    for act in lists:
+        sent: list[str] = []
+        world.ledger.db.set_trace_callback(sent.append)
+        try:
+            act()
+        finally:
+            world.ledger.db.set_trace_callback(None)
+        plans = [str(r[3]) for s in dict.fromkeys(sent) if " FROM " in s for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + s)]
+        whole = [p for p in plans if p.startswith("SCAN") and p.split()[1] in {"sessions", "assignments", "s", "x"}]
+        assert whole and all("COVERING INDEX" in p for p in whole), whole
+
+
+def test_the_sessions_below_one_and_their_runs_are_read_from_it_alone(world):
+    """By who their owner is, then by their ids. The reads say in which order the tables are joined: left free, SQLite's planner starts,
+    in some of its versions, from every session or from every run."""
+    told = world.sessions.tell(Tell(name="a", text="x", start=Start(cwd="/w")), DIRECTOR)
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        world.sessions.states([told.session])
+        world.sessions.tree(told.session)
+        world.sessions.trees([told.session])
+        world.sessions.runs_of([told.session])
+        world.sessions.by_model([f"session:{told.session}"])
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    below = [s for s in dict.fromkeys(sent) if s.startswith("WITH RECURSIVE")]
+    assert len(below) == 5
+    for sql in below:
+        plan = [str(r[3]) for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + sql)]
+        assert not [p for p in plan if p.startswith("SCAN") and p.split()[1] in {"sessions", "runs", "s", "r"}], plan
+        assert all("owner_ref=?" in p for p in plan if "sessions_owner" in p), plan
+
+
+def test_what_the_runs_of_a_role_said_of_their_servers_is_found_from_its_sessions(world):
+    _birth(world, "lead-1", "ticket:1")
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        world.sessions.servers_seen(["lead"])
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    plan = [str(r[3]) for s in sent for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + s)]
+    assert any("SEARCH s USING INDEX sessions_role" in p for p in plan), plan
+    assert not [p for p in plan if p.startswith("SCAN") and p.split()[1] in {"s", "r", "x", "y"}], plan
+
+
+def test_what_many_owners_hold_is_read_by_their_key(world):
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    Artifacts(world.ledger, media=Path("unused")).of_each(["ticket:12", "ticket:13"])
+    world.ledger.db.set_trace_callback(None)
+    [read] = sent
+    plan = " / ".join(str(r[3]) for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + read))
+    assert "SEARCH artifacts" in plan and "SCAN artifacts" not in plan, plan
+
+
 def _birth(world, name: str, owner: str):
     return world.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role="lead", owner=owner)), DIRECTOR)
 
@@ -132,6 +202,22 @@ def test_the_owner_of_an_assignment_is_found_by_the_primary_key(world):
         plan = [str(r[3]) for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + sql)]
         assert any("SEARCH o USING INTEGER PRIMARY KEY" in p for p in plan), plan
         assert not any(p.startswith("SCAN o") for p in plan), plan
+
+
+def test_what_an_owner_gave_an_agent_is_found_from_the_owner(world):
+    """An owner has a few assignments, an agent hundreds: SQLite, which keeps no statistics here, would take the agent's index."""
+    _birth(world, "a", "ticket:1")
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        world.assignments.list(owner="ticket:1", role="lead")
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    plans = [
+        str(r[3]) for s in dict.fromkeys(sent) if "FROM assignments x" in s for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + s)
+    ]
+    found = [p for p in plans if p.startswith(("SEARCH x", "SCAN x"))]
+    assert found and all("assignments_owner" in p or "PRIMARY KEY" in p for p in found), plans
 
 
 def test_an_assignment_is_named_for_its_owner_only_by_a_canonical_reference(world):

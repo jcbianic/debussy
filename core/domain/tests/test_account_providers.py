@@ -38,6 +38,36 @@ def migrated(world, tmp_path):
     return world._accounts(tmp_path / "claude", ledger=Ledger(path, MIGRATIONS, migrate=True), added=False)
 
 
+def last(accounts):
+    return next(p.last for p in accounts.providers() if p.harness == "claude")
+
+
+def test_a_provider_is_said_with_what_its_cli_last_said_which_is_not_asked_for_it(world, fresh, tmp_path):
+    """What a page is drawn on: the CLI is a process, which a page would wait for (0.2 to 1.3 s)."""
+    fresh.add("claude")
+    assert last(fresh) is None
+    said = fresh.show()
+    asked = world.claude_said()["status_calls"]
+    world.claude(account={"loggedIn": False, "authMethod": "none"})
+    assert said.logged_in and said.plan and last(fresh) == said and world.claude_said()["status_calls"] == asked
+    out = fresh.show()
+    assert not out.logged_in and last(fresh) == out
+    assert next(p.last for p in fresh.providers() if p.harness == "vibe") is None  # a file says it at once
+    assert last(world._accounts(tmp_path / "other", added=False)) == out  # the ledger's: a Debussy started since reads it
+
+
+def test_what_a_cli_last_said_stands_while_it_does_not_answer_and_who_is_expected_is_said_as_it_is_now(world, fresh):
+    fresh.add("claude")
+    fresh.expect("marie@example.org")
+    said = last(fresh)
+    assert said.logged_in and said.expected.differs
+    world.claude(broken=True)
+    with pytest.raises(DomainError):
+        fresh.show()
+    fresh.sample()
+    assert last(fresh) == said
+
+
 @pytest.mark.proves("463:C11")
 def test_a_new_ledger_has_no_provider_and_nothing_is_probed(world, fresh):
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
@@ -120,3 +150,11 @@ def test_add_while_a_harness_does_not_answer_keeps_the_provider(world, tmp_path)
     world.claude(broken=False)
     accounts.sample()
     assert added(accounts) == ["vibe"]
+
+
+def test_what_a_cli_last_said_kept_by_another_version_is_as_if_it_had_not_been_asked(world, fresh):
+    fresh.show()
+    world.ledger.db.execute("""UPDATE account SET said = '{"logged_in": true, "gone": "since"}'""")
+    assert last(fresh) is None
+    said = fresh.show()
+    assert last(fresh) == said

@@ -151,14 +151,14 @@ test("the popover says the effect comes at the next session, and that a skill to
   assert.match(pr!.querySelector("[data-test=install-note]")!.textContent!, /tiré d'abord/);
 });
 
-test("with no agent that has a file, the icon stays and the popover says so", async () => {
+test("with no agent that has a file, the icon stays and the popover says so, but not of agents that are not read yet", async () => {
   const none = { agents: [{ id: "played", name: "p", shown: "p", department: "", face: "", declared_by: [] }] } as unknown as AgentListing;
-  for (const listing of [none, null]) {
+  for (const [listing, said] of [[none, "Aucun agent n'a de fichier dans l'instance."], [undefined, "…"]] as const) {
     const { findAll } = await mount(SkillsCatalogue, { catalogue, sources, agents: listing });
     const row = findAll("[data-test=skills-row]")[0]!;
     assert.ok(row.querySelector("[data-test=install-trigger]"));
     assert.equal(row.querySelectorAll("[data-test=install-agent]").length, 0);
-    assert.match(row.querySelector("[data-test=install-pop]")!.textContent!, /Aucun agent n'a de fichier dans l'instance/);
+    assert.equal(row.querySelector("[data-test=install-pop]")!.textContent!.trim(), said);
   }
 });
 

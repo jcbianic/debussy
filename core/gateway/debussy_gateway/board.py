@@ -1,7 +1,8 @@
 """board: the Board brick over HTTP. Each route parses, calls `Boards`, returns its view; the director is the caller.
 
-GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most 200), how many match, those being created, and the
-                                     files that are no board
+GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most 200), each as a list draws it (its name, its look, its
+                                     states, its pause: every page reads it, what its card types carry is read on the board), how many
+                                     match, those being created, and the files that are no board
 POST   /boards                       {id, name?, brief?, repository?, clone?}  a board initiated (201): its Board Steward is born in
                                      the instance's repository and writes its file; 404 NO_INSTANCE without an instance
 GET    /boards/{id}                  one board: its active definition (its `repositories`, one by default), its clone, its steward and the sessions it owns, its

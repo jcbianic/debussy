@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Region (ADR 0104 D3): reads alone (useCardColumn), in the browser, and is not awaited (card 596); until the column answers it draws its group empty, to its width. It draws nothing for a card the board does not draw in a column.
+// Region (ADR 0104 D3): reads alone (useCardColumn), and the page does not wait for it (card 596); until the column answers it draws its group empty, to its width. It draws nothing for a card the board does not draw in a column.
 const props = defineProps<{ card: string }>();
 const { t } = useI18n();
 const { place, reading, open } = useCardColumn(computed(() => props.card));

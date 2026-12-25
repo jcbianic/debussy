@@ -1,7 +1,8 @@
 <script setup lang="ts">
 const props = defineProps<{ page: number; pages: number; from: number; to: number; total: number; size: number; sizes: readonly number[] }>();
-defineEmits<{ page: [page: number]; size: [size: number] }>();
+const emit = defineEmits<{ page: [page: number]; size: [size: number] }>();
 const numbers = computed(() => pageWindow(props.page, props.pages));
+const chosen = computed({ get: () => props.size, set: (n: number) => emit("size", n) });
 </script>
 
 <template>
@@ -16,7 +17,7 @@ const numbers = computed(() => pageWindow(props.page, props.pages));
       <button type="button" :disabled="page >= pages" :aria-label="$t('shell.pager.next')" @click="$emit('page', page + 1)"><UIcon name="i-lucide-chevron-right" class="icon-m" /></button>
     </div>
     <label class="pager__size">{{ $t('shell.pager.size') }}
-      <select :value="size" @change="$emit('size', Number(($event.target as HTMLSelectElement).value))">
+      <select v-model="chosen">
         <option v-for="n in sizes" :key="n" :value="n">{{ n }}</option>
       </select>
     </label>

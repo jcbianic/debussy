@@ -2,7 +2,7 @@
 // a last check that failed fades the pill (`data-stale`) and says why in the popover, nothing red
 import type { InstanceAligned, InstanceRepository } from "../../utils/instance";
 
-const props = defineProps<{ repository: InstanceRepository | null; clock: () => number; checking: boolean; failure: string; pulling: boolean; pulled: InstanceAligned | null; refusal: string }>();
+const props = defineProps<{ repository?: InstanceRepository | null; clock: () => number; checking: boolean; failure: string; pulling: boolean; pulled: InstanceAligned | null; refusal: string }>();
 const emit = defineEmits<{ check: []; copy: [command: string]; pull: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();

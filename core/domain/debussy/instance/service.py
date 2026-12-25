@@ -100,9 +100,10 @@ from debussy.instance.scaffold import DEFAULT_LIBRARY
 from debussy.instance.setup import SETUP_THREAD, SETUP_TOPIC, Setup
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
-from debussy.instance.upkeep import STEWARD, Conversations, Reloaded, Upkeep, UpkeepState
+from debussy.instance.upkeep import STEWARD, ConversationCounts, Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director
 from debussy.kernel.clock import now
+from debussy.kernel.director import FILE as LOGINS
 from debussy.kernel.draft import Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.extension import Extension
@@ -323,7 +324,8 @@ class Keeper:
             sorted(here.glob("*.toml")) if here else []
         )  # the root's files of the definition: debussy.toml, library.toml, cast.toml, mcp.toml
         cast = self._lib.personas.stamp() if self._lib is not None else ()  # the cast and the personas, whose names the teams show
-        own = stat_stamp([*root, *([self._pause] if self._pause else [])], [here / d for d in DEFINITION] if here else [], cast)
+        ours = [f for f in (self._pause, self._folder and self._folder / LOGINS) if f]  # the pause, and the Directors' names
+        own = stat_stamp([*root, *ours], [here / d for d in DEFINITION] if here else [], cast)
         return own + self._runtime.stamp() + (self._draft.stamp() if self._draft is not None else "")
 
     def repository(self, fresh: bool = False) -> InstanceRepository:
@@ -434,19 +436,20 @@ class Keeper:
         """Where the instance stands in its setup (setup.py): seven steps worked out from what exists, nothing stored (ADR 0117). NOT_FOUND
         `NO_INSTANCE` when Debussy runs bare."""
         i = self._need()
-        return setup.steps(
-            product=i.product or "",
-            sources=[s.source for s in self._lib.skills.sources()] if self._lib is not None else [],
-            source=DEFAULT_LIBRARY,
-            card=self._carded(),
-            **self._upkeep.setup_facts(),
-        )
+        with self._upkeep.naming():  # as `state`
+            return setup.steps(
+                product=i.product or "",
+                sources=self._lib.skills.refs() if self._lib is not None else [],
+                source=DEFAULT_LIBRARY,
+                card=self._carded(),
+                **self._upkeep.setup_facts(),
+            )
 
     def start_setup(self, text: str, caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()) -> Told:
         """The steward's proposal (ADR 0117 D3): a subject on the thread `setup`, told the Product, the sources and the seven steps'
         states, and the skill that says how. Open to whoever may start an extensions subject."""
         i = self._need()
-        sources = [s.source for s in self._lib.skills.sources()] if self._lib is not None else []
+        sources = self._lib.skills.refs() if self._lib is not None else []
         subject = setup.brief(self.setup(), i.product or "", sources)
         return self._upkeep.start(text, caller, subject=subject, topic=SETUP_TOPIC, thread=SETUP_THREAD, files=files)
 
@@ -479,6 +482,9 @@ class Keeper:
 
     def conversations(self, caller: Caller = DIRECTOR) -> Conversations:
         return self._upkeep.conversations(caller)
+
+    def conversation_counts(self) -> ConversationCounts:
+        return self._upkeep.conversation_counts()
 
     def posts(self) -> list[AgentPost]:
         return self._upkeep.posts()

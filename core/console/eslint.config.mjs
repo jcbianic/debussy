@@ -4,7 +4,7 @@ import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, COMPOSER_HOME, DIRECTOR_HOME, RAW_TEXT, READ_HOME, ROOT, TOAST_HOME, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, regionSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, COMPOSER_HOME, DIRECTOR_HOME, RAW_TEXT, READ_HOME, READS_FIRST, ROOT, TOAST_HOME, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, readsFirstSyntax, regionSyntax, shellSyntax } from "./lint/debussy.mjs";
 import { digest } from "./lint/cache.mjs";
 import { foreign } from "./lint/names.mjs";
 import { declaredInterface, importLines, owners, shellInterface } from "./lint/nuxt-maps.mjs";
@@ -119,11 +119,23 @@ export default withNuxt(
     rules: { "debussy/u-named-whole": "error" },
   },
   {
+    name: "debussy/scroll-at-once",
+    files: ["**/*.{ts,vue}"],
+    plugins: { debussy: plugin },
+    rules: { "debussy/scroll-at-once": "error" },
+  },
+  {
     name: "debussy/one-composer",
     files: ["**/*.vue"],
     ignores: [COMPOSER_HOME],
     plugins: { debussy: plugin },
     rules: { "debussy/one-composer": "error" },
+  },
+  {
+    name: "debussy/select-model",
+    files: ["**/*.vue"],
+    plugins: { debussy: plugin },
+    rules: { "debussy/select-model": "error" },
   },
   {
     name: "debussy/narrow-interface",
@@ -136,6 +148,11 @@ export default withNuxt(
     files: ["app/**/*.{ts,vue}"],
     ignores: ["app/layouts/default.vue"],
     rules: { "no-restricted-syntax": ["error", ...shellSyntax], "vue/no-restricted-syntax": ["error", ...shellSyntax] },
+  },
+  {
+    name: "debussy/reads-first",
+    files: READS_FIRST,
+    rules: { "no-restricted-syntax": ["error", ...readsFirstSyntax], "vue/no-restricted-syntax": ["error", ...readsFirstSyntax] },
   },
   {
     name: "debussy/components-present",

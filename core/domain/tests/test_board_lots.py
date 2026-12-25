@@ -137,9 +137,8 @@ def declare(board, *lots):
 def test_the_lots_read_by_version_not_by_creation(board):
     declare(board, "1.9.0", "1.8.123", "1.8.1")
     answered = board.boards.lot("p", SetLot(name="1.8.2"))
-    (listed,) = (b for b in board.boards.list().boards if b.id == "p")
-    reads = (answered.lots, board.boards.get("p").board.lots, listed.lots, board.boards.lots("p"))
-    assert [names(x) for x in reads] == [["1.8.1", "1.8.2", "1.8.123", "1.9.0"]] * 4
+    reads = (answered.lots, board.boards.get("p").board.lots, board.boards.lots("p"))
+    assert [names(x) for x in reads] == [["1.8.1", "1.8.2", "1.8.123", "1.9.0"]] * 3
 
 
 @pytest.mark.proves("636:C4")

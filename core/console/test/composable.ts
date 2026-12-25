@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, mock } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createApp, defineComponent, nextTick, shallowRef, type App } from "vue";
-import { LEDGER } from "../app/utils/polling.ts";
+import { LEDGER, ledgerFeed } from "../app/utils/polling.ts";
 import { assertNoMissingKey, forgetMissingKeys, i18n } from "./i18n.ts";
 import { gateway, nuxt, reset } from "./nuxt.ts";
 import "./mount.ts";   // its hook before the ones below: what a test left mounted goes while the clock it was mounted under still stands
@@ -12,7 +12,8 @@ export { gateway, nuxt, shallowRef };   // shallowRef: for a layer outside the c
 
 export function start() {
   reset();
-  LEDGER.said(""); LEDGER.lost();   // the console's one feed, fresh: no mark yet (a test's first one is no move), the stream closed
+  // The console's one feed, as it is born: no mark yet (a test's first one is no move), the stream closed, no act of another test under way nor what it woke, whose timer went with that test's clock.
+  Object.defineProperties(LEDGER, Object.getOwnPropertyDescriptors(ledgerFeed()));
   mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"] });
 }
 

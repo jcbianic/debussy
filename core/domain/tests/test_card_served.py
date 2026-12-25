@@ -1,4 +1,4 @@
-"""The missions of an agent on a board (`Cards.served`, card 42): the live cards it serves, as the handler of the card or by a
+"""The missions of an agent on a board (`BoardReads.served`, card 42): the live cards it serves, as the handler of the card or by a
 delegation at any depth, and whether a session of them runs. Through the interface, on an in-memory ledger; the pure rule alone first."""
 
 import pytest
@@ -29,15 +29,28 @@ def make(world, title="Une carte"):
 
 def test_the_handler_serves_its_card_and_works_while_its_session_runs(world):
     n = make(world)
-    assert world.cards.served("ms") == {"card-handler": ([n], True)}
+    assert world.cards.reads.served("ms") == {"card-handler": ([n], True)}
 
 
 def test_a_delegation_two_levels_down_serves_the_card_too(world):
     n = make(world)
     _, key = delegate(world, f"card:{n}", "reviewer", "revue")
     delegate(world, key, "satie", "sous-revue")
-    got = world.cards.served("ms")
+    got = world.cards.reads.served("ms")
     assert got["reviewer"] == ([n], True) and got["satie"] == ([n], True)
+
+
+def test_a_board_that_was_just_read_says_whom_its_cards_are_served_by_and_the_registry_is_not_walked_again(world):
+    """A board's page reads its cards, then its team: the first walked the registry already, of the same cards at the same mark."""
+    n = make(world)
+    _, key = delegate(world, f"card:{n}", "reviewer", "revue")
+    delegate(world, key, "satie", "sous-revue")
+    world.cards.set(str(make(world, "Finie")), Change.to_state("done"))
+    walked = world.cards.reads.served("ms")
+    world.cards.reads.on_board("ms")
+    with world.ledger.metered() as took:
+        assert world.cards.reads.served("ms") == walked == {a: ([n], True) for a in ("card-handler", "reviewer", "satie")}
+    assert took.statements == 0
 
 
 def test_a_card_at_an_end_state_or_archived_serves_nobody_even_with_a_delegation_open(world):
@@ -47,16 +60,16 @@ def test_a_card_at_an_end_state_or_archived_serves_nobody_even_with_a_delegation
     delegate(world, f"card:{m}", "satie", "relecture")
     world.cards.set(str(n), Change.to_state("done"))
     world.cards.set(str(m), Change.archived())
-    assert world.cards.served("ms") == {}
+    assert world.cards.reads.served("ms") == {}
 
 
 def test_an_agent_serving_a_card_twice_counts_it_once_and_another_board_is_not_read(world):
     n = make(world)
     _, key = delegate(world, f"card:{n}", "reviewer", "revue")
     delegate(world, key, "reviewer", "encore")
-    assert world.cards.served("ms")["reviewer"][0] == [n]
+    assert world.cards.reads.served("ms")["reviewer"][0] == [n]
     world.board("build", "other")
-    assert world.cards.served("other") == {}
+    assert world.cards.reads.served("other") == {}
 
 
 def test_the_cards_of_an_agent_are_what_it_serves_and_the_total_follows_the_page(world):

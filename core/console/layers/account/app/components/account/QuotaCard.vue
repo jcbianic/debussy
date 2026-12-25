@@ -25,7 +25,8 @@ const months = computed(() => (has("vibe") && props.vibe && allowanceOf(props.vi
 const vibeSays = computed(() => has("vibe") && !!props.vibe && ["windows", "billed", "denied"].includes(allowanceOf(props.vibe)));
 const claudeSays = computed(() => has("claude") && !!props.quota && !!(props.quota.reading?.windows.length || props.quota.expected.differs || target.value));
 const tone = computed(() => quotaWorst(props.quota ? (closed.value ? "bad" : props.quota.level) : null, ...months.value.map((w) => (props.vibe?.closed ? "bad" : w.level))));
-const who = computed(() => props.account?.email || props.quota?.expected.seen || "");
+const known = computed(() => props.account ?? props.providers.find((p) => p.harness === "claude")?.last ?? null);   // asked as the popover opens: until then, what it last said
+const who = computed(() => known.value?.email || props.quota?.expected.seen || "");
 const title = computed(() => (props.quota ? accountExpectedSaid(props.quota.expected, tongue.value) || t("account.quotaOf", { seen: quotaSeen(props.quota, props.clock(), tongue.value) }) : t("account.quotaOf", { seen: quotaSeen(props.vibe!, props.clock(), tongue.value) })));
 </script>
 
@@ -54,8 +55,8 @@ const title = computed(() => (props.quota ? accountExpectedSaid(props.quota.expe
         <p v-if="vibeSays" class="quota-pop__name">{{ t("account.claudeCode") }}</p>
         <p class="quota-pop__who" data-test="quota-pop-who">
           <UIcon name="i-lucide-user-round" class="icon-s" />
-          <span>{{ who || (account ? t("account.noAccount") : t("account.accountUnread")) }}</span>
-          <BasePill v-if="account && !account.logged_in" tone="neutral">{{ t("account.loggedOut") }}</BasePill>
+          <span>{{ who || (known ? t("account.noAccount") : t("account.accountUnread")) }}</span>
+          <BasePill v-if="known && !known.logged_in" tone="neutral">{{ t("account.loggedOut") }}</BasePill>
         </p>
         <p v-if="accountExpectedSaid(quota.expected, tongue)" class="quota-pop__other" data-test="quota-pop-other">{{ accountExpectedSaid(quota.expected, tongue) }}</p>
         <ul v-if="quota.reading?.windows.length" class="quota-pop__list">
@@ -104,7 +105,7 @@ const title = computed(() => (props.quota ? accountExpectedSaid(props.quota.expe
           <NuxtLink v-if="quota?.expected.differs" to="/account" class="quota-pop__link" data-test="quota-pop-account" @click="open = false">
             {{ t("account.seeAccount") }} <UIcon name="i-lucide-arrow-right" class="icon-s" />
           </NuxtLink>
-          <AccountLogout v-if="account?.logged_in" :busy="leaving" :label="t('account.logOutClaude')" @logout="emit('logout')" />
+          <AccountLogout v-if="known?.logged_in" :busy="leaving" :label="t('account.logOutClaude')" @logout="emit('logout')" />
         </div>
       </div>
     </template>

@@ -9,7 +9,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import { runInNewContext } from "node:vm";
-import { answered, cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, ended, freePort, isFree, launched, metaKey, pressed, up } from "./env.mjs";
+import { answered, cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, ended, freePort, isFree, launched, metaKey, pressed, putAway, up } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -72,7 +72,6 @@ test("a load returns once the console listens, or as soon as what it says it wai
 
 // The limits a wait on a page gives itself, where and how many: each proves something. Any other is a guess at the machine's pace.
 const LIMITS = {
-  "ssr-reads.e2e.test.mjs 8_000": 1,   // the sidebar's counts come before they are read again (10 s)
   "sessions.e2e.test.mjs 20_000": 5,   // a change was heard: a page reads again by itself after 30 s only
   "sessions.e2e.test.mjs 90_000": 3, "shell.e2e.test.mjs 90_000": 1,   // a whole restart
   "sessions.e2e.test.mjs 3000": 1,   // a click tried again (`showTab`)
@@ -130,6 +129,12 @@ test("the ports of an e2e are free ones when the environment names none", async 
   const ports = await e2ePorts("E2E", {});
   assert.notEqual(ports.gateway, ports.console);
   assert.ok(await isFree(ports.gateway) && await isFree(ports.console));
+});
+
+test("a free port is given once: whoever asked for it first may not listen there yet", async () => {
+  const ports = [];
+  for (let i = 0; i < 1500; i++) ports.push(await freePort());   // the system draws among some 28 000, and would give one twice
+  assert.equal(new Set(ports).size, ports.length);
 });
 
 test("a port the environment names is kept when it is free, and refused when another run holds it", async () => {
@@ -194,6 +199,14 @@ for (const [signal, status] of [["SIGTERM", 143], ["SIGINT", 130], ["SIGHUP", 12
     assert.deepEqual(await killed(signal), { status, sig: null, folderLeft: false, runs: 1 });
   });
 }
+
+test("an instance's folder is put away though a run still writes in it, and what cannot be removed is said", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "putaway-")), refusing = (code) => () => { throw Object.assign(new Error(code), { code }); };
+  let born = 2;   // files, while the folder goes
+  await putAway(dir, (...args) => (born-- > 0 ? refusing("ENOTEMPTY")() : rmSync(...args)));
+  assert.deepEqual([existsSync(dir), born], [false, -1]);
+  await assert.rejects(putAway(dir, refusing("EACCES")), { code: "EACCES" });
+});
 
 const shooter = () => ({ evaluate: async () => {}, waitForTimeout: async () => {}, screenshot: async ({ path }) => writeFileSync(path, "x") });
 

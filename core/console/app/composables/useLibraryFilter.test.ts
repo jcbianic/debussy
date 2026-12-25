@@ -41,16 +41,15 @@ test("a source still plugged stays in the address, and so does one while the sou
   await unmount();
 });
 
-test("the term follows the typing at once, and the address 150 ms after the last key, the rest of the query kept", async () => {
+test("the term filters as it is typed, and the address follows 150 ms after the last key, the rest of the query kept", async () => {
   nuxt.route.query = { source: "acme/s", x: "1" };
   const { result, unmount } = await mountComposable(() => useLibraryFilter(() => ["acme/s"]));
   result.setTerm("jus");
-  assert.equal(result.term.value, "jus");
+  assert.deepEqual([result.term.value, result.filter.value], ["jus", { source: "acme/s", q: "jus" }]);
   await tick(100);
   assert.deepEqual(nuxt.route.query, { source: "acme/s", x: "1" }, "the address waits");
   await tick(50);
   assert.deepEqual(nuxt.route.query, { source: "acme/s", x: "1", q: "jus" });
-  assert.deepEqual(result.filter.value, { source: "acme/s", q: "jus" });
   await unmount();
 });
 
@@ -73,8 +72,9 @@ test("a term emptied leaves the address, and the source chosen keeps the term", 
   nuxt.route.query = { q: "tdd" };
   const { result, unmount } = await mountComposable(() => useLibraryFilter(() => ["acme/s"]));
   assert.equal(result.term.value, "tdd", "a link gives the field its term");
+  result.setTerm("tdd!");
   await result.setSource("acme/s");
-  assert.deepEqual(nuxt.route.query, { q: "tdd", source: "acme/s" });
+  assert.deepEqual(nuxt.route.query, { q: "tdd!", source: "acme/s" }, "even one the address does not say yet");
   result.setTerm("");
   await tick(150);
   assert.deepEqual(nuxt.route.query, { source: "acme/s" });
@@ -97,6 +97,6 @@ test("the address of what was typed does not trim the field: a space after a wor
   result.setTerm("deux ");
   await tick(150);
   assert.deepEqual(nuxt.route.query, { q: "deux" });
-  assert.equal(result.term.value, "deux ");
+  assert.deepEqual([result.term.value, result.filter.value.q], ["deux ", "deux"]);
   await unmount();
 });

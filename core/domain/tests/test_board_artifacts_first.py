@@ -3,6 +3,7 @@ type of the board declares; `Cards.get` carries it as `CardDetail.artifacts_firs
 
 import pytest
 
+from conftest import touching
 from debussy import ids
 from debussy.board import grammar, wire
 from debussy.card import NewCard
@@ -67,12 +68,6 @@ def test_an_unknown_key_of_the_table_is_refused():
     assert "artifacts.last" in e.value.why
 
 
-def first_of(boards, id):
-    """The types the board `id` puts first, the instance's list read from its file now (`list` reads it)."""
-    boards.list()
-    return boards.artifacts_seen(id)
-
-
 def card_on(world, id, text, key="1"):
     """The detail of a card of the board `id`, defined as `text`: the cards are numbered in the order they are made."""
     world.define(id, text)
@@ -83,7 +78,7 @@ def card_on(world, id, text, key="1"):
 def test_the_list_of_the_board_reaches_the_card(world):
     detail = card_on(world, "first", board('[artifacts]\nfirst = ["review", "framing"]'))
     assert detail.artifacts_first == ["review", "framing"]
-    assert first_of(world.boards, "first") == ["review", "framing"]
+    assert world.boards.artifacts_first("first") == ["review", "framing"]
 
 
 def test_a_card_of_a_board_without_the_table_has_an_empty_list(world):
@@ -103,20 +98,20 @@ TWO = board('[artifacts]\nfirst = ["review"]')
 @pytest.mark.proves("556:C7")
 def test_556_C7_no_list_at_all_puts_nothing_first(world):
     world.define("a", board())
-    assert first_of(world.boards, "a") == []
+    assert world.boards.artifacts_first("a") == []
 
 
 @pytest.mark.proves("556:C7")
 def test_556_C7_the_instance_alone_puts_its_list_first(world):
     world.first = ["review", "framing"]
     world.define("a", board())
-    assert first_of(world.boards, "a") == ["review", "framing"]
+    assert world.boards.artifacts_first("a") == ["review", "framing"]
 
 
 @pytest.mark.proves("556:C7")
 def test_556_C7_the_board_alone_keeps_its_list(world):
     world.define("a", TWO)
-    assert first_of(world.boards, "a") == ["review"]
+    assert world.boards.artifacts_first("a") == ["review"]
 
 
 @pytest.mark.proves("556:C7")
@@ -124,14 +119,14 @@ def test_556_C7_the_board_alone_keeps_its_list(world):
 def test_556_C7_the_board_comes_first_then_the_instance_for_what_it_names_not(world):
     world.first = ["framing", "review"]
     world.define("a", TWO)
-    assert first_of(world.boards, "a") == ["review", "framing"]
+    assert world.boards.artifacts_first("a") == ["review", "framing"]
 
 
 @pytest.mark.proves("556:C7")
 def test_556_C7_an_id_of_the_instance_the_board_does_not_declare_is_ignored(world):
     world.first = ["walkthrough", "framing"]
     world.define("a", board())
-    assert first_of(world.boards, "a") == ["framing"]
+    assert world.boards.artifacts_first("a") == ["framing"]
 
 
 def test_the_combined_list_reaches_the_card(world):
@@ -158,11 +153,14 @@ def test_wire_reads_the_instances_list_at_each_ask_and_none_while_it_does_not_re
     boards.sync()
     head = '[instance]\nid = "i"\nname = "Inst"\nversion = "0.1.0"\n'
     (tmp_path / "debussy.toml").write_text(head + '[artifacts]\nfirst = ["review"]\n')
-    assert first_of(boards, "a") == ["review"]
+    assert boards.artifacts_first("a") == ["review"]
     (tmp_path / "debussy.toml").write_text(head + '[artifacts]\nfirst = ["framing"]\n')
-    assert first_of(boards, "a") == ["framing"]
+    assert boards.artifacts_first("a") == ["framing"]
     (tmp_path / "debussy.toml").write_text(head + "[artifacts]\nfirst = 3\n")
-    assert first_of(boards, "a") == []  # an unreadable list leaves the board its own
+    assert (boards.artifacts_first("a"), boards.get("a").board.artifacts_first) == ([], [])  # an unreadable list leaves the board its own
+    with touching() as touched:  # what the console polls asks it: opened no more while it stands
+        assert (boards.artifacts_first("a"), boards.get("a").board.artifacts_first) == ([], [])
+    assert touched == []
 
 
 # the view carries each ranked type with where its place comes from
@@ -177,23 +175,3 @@ def test_556_C6_the_board_view_says_each_rank_and_its_origin(world):
 def test_556_C6_the_board_view_ranks_nothing_without_a_list(world):
     world.define("a", board())
     assert world.boards.get("a").board.artifacts_first == []
-
-
-def test_a_polled_read_takes_the_list_the_last_read_saw_and_reads_no_file(world):
-    """What the console polls touches no file (AGENTS.md): the board's page and a card's detail are given the list `list` last read, and the file is read again by it, never by the polling."""
-    world.define("a", board())
-    world.first = ["framing"]
-    world.boards.list()  # reads the file
-    world.first = ["review"]  # the file changes
-    asked: list[int] = []
-
-    def read() -> list[str]:
-        asked.append(1)
-        return list(world.first)
-
-    world.boards._first = read
-    assert [r.type for r in world.boards.get("a").board.artifacts_first] == ["framing"]
-    assert world.boards.artifacts_seen("a") == ["framing"]
-    assert asked == []  # neither read the file
-    assert first_of(world.boards, "a") == ["review"]  # a read of the boards does
-    assert world.boards.artifacts_seen("a") == ["review"]

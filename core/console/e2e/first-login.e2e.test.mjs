@@ -105,7 +105,7 @@ test("UX 94: with no cookie the door speaks the browser's language, and the cons
   await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   assert.equal(await visit.locator("html").getAttribute("lang"), "en");
   assert.equal((await visit.locator("[data-test=director-give]").innerText()).trim(), "Open the console");
-  await visit.goto(`${hub.url}/`);   // drawn in the browser alone: it leads to the door, which speaks English too
+  await visit.goto(`${hub.url}/`);   // with no session it leads to the door, which speaks English too
   await visit.locator("[data-test=director-give]", { hasText: "Open the console" }).waitFor();
   await visit.fill("[data-test=director-login]", "jc");
   await visit.fill("[data-test=director-password]", PASSWORD);

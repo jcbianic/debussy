@@ -106,6 +106,26 @@ test("the issues the groups offer are listed apart from the ideas, and taking on
   assert.match(find("[data-test=plan-focus]")!.textContent ?? "", /Le tableau/);
 });
 
+const counted = (find: (s: string) => Element | null) => find("[data-test=plan-issues] h3")!.textContent!.replace("Relire sur GitHub", "").trim();
+
+test("the issues are not counted before GitHub has said them, nor where it does not say them", async () => {
+  serve([idea(1, "Une idée")]);
+  let say!: (body: object) => void;
+  gateway.on("GET /api/plan/issues", () => new Promise((said) => { say = said; }));
+  const { find } = await region();
+  assert.equal(counted(find), "Issues…");
+  say({ issues: [gh(12, "Le tableau")], failure: "" });
+  await settle();
+  assert.equal(counted(find), "Issues1");
+  for (const answer of [() => ({ issues: [], failure: "gh auth login" }), () => { throw gateway.failure(502, "passerelle arrêtée"); }]) {
+    gateway.on("GET /api/plan/issues", answer);
+    (find("[data-test=plan-issues-reread]") as HTMLButtonElement).click();
+    await settle();
+    assert.equal(counted(find), "Issues");
+    assert.match(find("[data-test=plan-issues-failure]")!.textContent ?? "", /gh auth login|passerelle arrêtée/);
+  }
+});
+
 test("asking again reads the issues on GitHub anew", async () => {
   serve([idea(1, "Une idée")]);
   const { find } = await region();

@@ -5,6 +5,7 @@ import type { BoardConversation, BoardRecruit, BoardRecruitable, BoardTalks, Boa
 import type { BoardArmable, BoardArming, BoardGroupForm } from "../utils/boardArming";
 import type { BoardPull, BoardPulls } from "../utils/boardArmPull";
 import type { BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
+import type { BoardOffer } from "../utils/boardLibrary";
 import type { BoardStats } from "../utils/boardStats";
 import type { BoardDelivered, BoardReleases } from "../utils/boardDelivered";
 import { BOARD_ROUTINE_CARDS, type BoardRoutine } from "../utils/boardRoutines";
@@ -13,6 +14,8 @@ const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
 export const useBoardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   list: (q = "") => gateway<BoardListing>("/api/boards", { query: { q, limit: 200 } }),
+  /** The boards the sources offer: their files are read in the copies, so once, never polled. */
+  offers: () => gateway<BoardOffer[]>("/api/library/boards"),
   detail: (id: string) => gateway<BoardDetail>(at(id)),
   file: (id: string) => gateway<BoardFile>(`${at(id)}/file`),
   removal: (id: string) => gateway<BoardRemoval>(`${at(id)}/removal`),

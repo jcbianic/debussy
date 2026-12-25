@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ref, watch } from "vue";
 import { gateway, mountComposable, start, stop, tick, startEach } from "../../test/composable.ts";
 import { usePolledRead } from "./usePolledRead.ts";
-import { pausePolling } from "./usePolling.ts";
+import { pausePolling, usePolling } from "./usePolling.ts";
 import { LEDGER } from "../utils/polling.ts";
 
 startEach(import.meta.url);
@@ -147,6 +147,32 @@ test("while the gateway's stream is open, a read of the ledger waits for a move,
     await ledger.unmount();
     await trace.unmount();
   }
+});
+
+test("a move said between a page's setup, which read, and its timers' start, once it is mounted, is read at the first period", async () => {
+  LEDGER.said("g:1");
+  gateway.on("GET /api/a", { n: 1 });
+  const still = await mountComposable(() => usePolledRead("still", () => $fetch("/api/a"), { ms: 1000 }));
+  await tick(2000);
+  assert.equal(gateway.to("GET /api/a").length, 1, "nothing moved");
+  await still.unmount();
+  const moved = await mountComposable(() => { const read = usePolledRead("moved", () => $fetch("/api/a"), { ms: 1000 }); LEDGER.said("g:2"); return read; });
+  await tick(2000);
+  assert.equal(gateway.to("GET /api/a").length, 3, "read as it was set up, then once more");
+  await moved.unmount();
+});
+
+test("a poll counts from when what the page draws was asked: one seen again is read 30 s after that, not after it arrived", async () => {
+  LEDGER.said("g:1");
+  let reads = 0;
+  const { unmount } = await mountComposable(() => usePolling(async () => { reads += 1; }, { ms: 1000, age: () => 28_000 }));
+  await tick(1000);
+  assert.equal(reads, 0);
+  await tick(1000);
+  assert.equal(reads, 1);
+  await tick(5000);
+  assert.equal(reads, 1, "and from then on, from its last read");
+  await unmount();
 });
 
 function hide(hidden: boolean) {

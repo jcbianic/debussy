@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { railSqueezed, railSqueezedIn } from "./rail.ts";
+import { pageRoom, railSqueezed, railSqueezedIn } from "./rail.ts";
 
 test("a page folds its rail for room when its content would have less than it needs beside the rail's column", () => {
   assert.equal(railSqueezed(1136, 56, 922), true);
@@ -22,5 +22,12 @@ test("532 the room is guessed from the window and the sidebar's fold before any 
   assert.equal(railSqueezedIn(1920, false, 0), false);
   assert.equal(railSqueezedIn(900, false, 450), false);
   assert.equal(railSqueezedIn(0, false, 1156), null);
-  assert.equal(railSqueezedIn(undefined, false, 1156), null);
+  assert.equal(railSqueezedIn(null, false, 1156), null);
+});
+
+test("a page's content has the window less its margins, the sidebar's and the rail's columns, which are drawers on a small one", () => {
+  assert.equal(pageRoom(390, { sidebar: false, rail: false }), 334);
+  assert.equal(pageRoom(1000, { sidebar: false, rail: false }), 640);
+  assert.deepEqual([false, true].map((rail) => pageRoom(1440, { sidebar: false, rail })), [736, 1008]);
+  assert.equal(pageRoom(1440, { sidebar: true, rail: false }), 972);
 });

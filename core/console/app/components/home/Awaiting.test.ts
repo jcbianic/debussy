@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nextTick, ref } from "vue";
 import { mount } from "../../../test/mount.ts";
 import { homeGroups } from "../../utils/home.ts";
 import Awaiting from "./Awaiting.vue";
@@ -12,7 +13,7 @@ const groups = homeGroups([wait(1, "site", "2026-11-17T10:00:00Z", { word: "asks
 const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], window: "", until: "", ledger: 0, reads: 0 };
 const behind = { ...facts, kind: "behind", tone: "warn", by: "tag", count: 1, latest: "0.2.0", running: "0.1.0", updatable: true, act: "update" };
 const open = { ...facts, kind: "session_failed", tone: "bad", status: "failed", act: "open", session: "0b6a", session_name: "demo" };
-const props = (o: Record<string, unknown> = {}) => ({ groups, items: [], cards: "ok", attention: "ok", now: NOW, ...o });
+const props = (o: Record<string, unknown> = {}) => ({ groups, items: [], cards: "ok", attention: "ok", clock: () => NOW, ...o });
 
 test("the cards are a group per board, headed by its name and how many wait, the oldest group first", async () => {
   const { find, findAll } = await mount(Awaiting, props());
@@ -87,7 +88,7 @@ test("a card whose handler was stopped for a missing tool says why on its line, 
 const quota = { ...facts, kind: "quota", tone: "bad", window: "seven_day", until: new Date(Date.now() + (95 * 60 + 30) * 1000).toISOString(), count: 3 };
 
 test("the closed quota's line counts the cards in line, says when they resume and carries the one click to relaunch and the way to the quota", async () => {
-  const { find, emitted } = await mount(Awaiting, props({ items: [quota], now: Date.now() }));
+  const { find, emitted } = await mount(Awaiting, props({ items: [quota], clock: () => Date.now() }));
   const line = find("[data-test=home-attention-quota]")!;
   assert.equal(line.tagName, "DIV", "a button cannot live inside a link");
   assert.match(line.textContent!, /Quota atteint \(7 jours\) : 3 cartes en file/);
@@ -99,7 +100,7 @@ test("the closed quota's line counts the cards in line, says when they resume an
 });
 
 test("a relaunch under way disables the button; one that found the quota still closed says so, and the line is gone once the quota reopens", async () => {
-  const { find, set } = await mount(Awaiting, props({ items: [quota], now: Date.now(), relaunching: true }));
+  const { find, set } = await mount(Awaiting, props({ items: [quota], clock: () => Date.now(), relaunching: true }));
   const button = find("[data-test=home-quota-relaunch]") as HTMLButtonElement;
   assert.deepEqual([button.disabled, button.textContent!.trim()], [true, "Lecture du quota…"]);
   await set({ relaunching: false, refusedAt: "2026-11-09T14:26:00Z" });
@@ -138,10 +139,10 @@ test("a reply typed in a question is relayed with its card", async () => {
 
 test("« Vos réponses » lists each answer given with its receipt; « Non reçue » appears with the clock, and « Lui redire » emits", async () => {
   const answered = [given(9), given(10, { step: "resumed", lost_at: "", until: "2026-11-17T12:05:00Z", said: "Je relance." })];
-  const { find, findAll, emitted, set } = await mount(Awaiting, props({ groups: [], answered, now: NOW - 60_000 }));
+  const { find, findAll, emitted, set } = await mount(Awaiting, props({ groups: [], answered, clock: () => NOW - 60_000 }));
   assert.equal(findAll("[data-test=home-answers] [data-test=receipt]").length, 2);
   assert.equal(find("[data-test=receipt-retell]"), null, "five minutes have not passed");
-  await set({ now: NOW + 60_000 });
+  await set({ clock: () => NOW + 60_000 });
   assert.match(find("[data-test=home-answer-9]")!.textContent!, /Non reçue/);
   (find("[data-test=receipt-retell]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.retell, [[9, 7]]);
@@ -150,4 +151,17 @@ test("« Vos réponses » lists each answer given with its receipt; « Non reçu
 test("an answer resumed past its `until` leaves « Vos réponses »", async () => {
   const { find } = await mount(Awaiting, props({ groups: [], answered: [given(10, { step: "resumed", lost_at: "", until: "2026-11-17T11:59:00Z" })] }));
   assert.equal(find("[data-test=home-answers]"), null);
+});
+
+test("what awaits rests: a tick that changes no word draws nothing again, one that moves a card's wait does", async () => {
+  const at = ref(NOW);
+  const { updates, find } = await mount(Awaiting, props({ items: [behind], answered: [given(9)], clock: () => at.value }));
+  updates();
+  at.value += 30_000;
+  await nextTick();
+  assert.deepEqual(updates(), {});
+  at.value += 30_000;
+  await nextTick();
+  assert.notDeepEqual(updates(), {});
+  assert.match(find("[data-test=home-card-1]")!.textContent!, /2 h 01/);
 });

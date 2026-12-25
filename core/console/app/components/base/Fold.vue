@@ -8,6 +8,9 @@ const el = useTemplateRef<HTMLElement>("el");
 const rail = useRailSection({ get name() { return props.name; }, get icon() { return props.icon; }, get title() { return props.title; }, get flag() { return props.flag; },
   get alert() { return props.tone && props.count !== undefined ? { count: props.count, label: props.countLabel ?? String(props.count) } : undefined; }, open, el });
 const peeked = computed(() => rail?.peeked.value ?? false);
+// Its content is made the first time it is seen, open in a rail that shows it or in the rail's popover, then kept: what is typed in it stays.
+const made = ref(false);
+watchEffect(() => { if (peeked.value || (open.value && (!rail || rail.shown()))) made.value = true; });
 const body = useTemplateRef<HTMLElement>("body");
 // The very element is moved with the DOM, not copied (the instance, its draft and its state stay): a Teleport that toggles `disabled` tried to put it back before an anchor it had left.
 // The popover is in the top layer: an overlay of Nuxt UI (UPopover, UTooltip) put in a section would be drawn under it, so a section holds none.
@@ -27,6 +30,6 @@ watch(peeked, (now) => {
       </button>
       <slot name="actions" />
     </div>
-    <div v-show="open || peeked" ref="body" class="fold__body"><slot /></div>
+    <div v-if="made" v-show="open || peeked" ref="body" class="fold__body"><slot /></div>
   </section>
 </template>
