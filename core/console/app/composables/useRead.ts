@@ -241,7 +241,13 @@ export function useRead<T, D = undefined>(key: MaybeRefOrGetter<string>, fetch: 
   const [name, asked] = import.meta.server && after ? RULE.later(app, after, () => toValue(key), ask) : [key, ask];
   const read = useAsyncData(name, asked, options);
   options.dedupe = RULE.dedupe;   // Nuxt took the first ask's when it made the read, and reads it here for each one after: a watch, a refresh
-  if (import.meta.client && getCurrentScope()) forget(key);
+  const page = import.meta.server ? undefined : getCurrentScope();
+  if (page) {
+    forget(key);
+    // An act answered once its page is gone asks nothing (`await refresh()`), unless another page draws the key: Nuxt would read it for nobody, and the next page would find that answer and ask nothing, however old.
+    const { refresh } = read;
+    read.refresh = read.execute = (...how) => (page.active || app._asyncData[toValue(key)]?._deps ? refresh(...how) : Promise.resolve());
+  }
   seen.set(read.status, () => { const kept = app.payload.data[toValue(key)]; return kept != null && read.data.value === kept && !RULE.outdated(toValue(key)); });
   return read;
 }

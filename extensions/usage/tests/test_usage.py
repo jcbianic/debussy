@@ -2,6 +2,7 @@
 
 import json
 from datetime import date
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -249,8 +250,14 @@ def test_files_older_than_days_go_when_the_digest_is_read(tmp_path):
     put(days_folder(tmp_path), "2026-11-15", VISIT)  # 7 days ago: kept
     put(days_folder(tmp_path), "2026-11-22", VISIT)
     (days_folder(tmp_path) / "notes.txt").write_text("not mine")
+    put(days_folder(tmp_path), "20261122", VISIT, VISIT)  # the same day, said as the store never writes it
     view = usage.digest(7)
-    assert sorted(f.name for f in days_folder(tmp_path).iterdir()) == ["2026-11-15.jsonl", "2026-11-22.jsonl", "notes.txt"]
+    assert sorted(f.name for f in days_folder(tmp_path).iterdir()) == [
+        "2026-11-15.jsonl",
+        "2026-11-22.jsonl",
+        "20261122.jsonl",
+        "notes.txt",
+    ]
     assert (view.days, view.kept, view.events) == (7, 7, 2)
     assert view.since == "2026-11-15"
     usage.clear()
@@ -264,6 +271,22 @@ def test_only_the_last_n_files_are_read(tmp_path):
     for day in ("2026-11-20", "2026-11-21", "2026-11-22"):
         put(days_folder(tmp_path), day, VISIT, VISIT)
     assert usage.digest(2).events == 4 and "2026-11-20" not in usage.digest(2).markdown
+
+
+def test_a_day_whose_file_has_not_moved_is_read_once(tmp_path, monkeypatch):
+    usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]"))
+    usage._catalogue = catalogue.catalogue([])
+    usage.store.today = lambda: date(2026, 11, 22)
+    for day in ("2026-11-20", "2026-11-21", "2026-11-22"):
+        put(days_folder(tmp_path), day, VISIT)
+    read, read_text = [], Path.read_text
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: read.append(self.stem) or read_text(self, *a, **k))
+    assert usage.digest(7).events == 3 and read == ["2026-11-20", "2026-11-21", "2026-11-22"]
+    usage.record(batch(VISIT))
+    put(days_folder(tmp_path), "2026-11-20", VISIT, VISIT, VISIT)  # by hand
+    read.clear()
+    assert usage.digest(7).events == 6 and read == ["2026-11-20", "2026-11-22"]
+    assert usage.digest(7) == usage.digest(7)  # a sum leaves the counts it adds up as they were
 
 
 def test_a_digest_over_the_kept_days_is_refused(tmp_path):

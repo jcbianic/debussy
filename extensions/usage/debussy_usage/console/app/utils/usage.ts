@@ -165,4 +165,5 @@ export type UsageDigest = { days: number; kept: number; since: string; events: n
 export type UsageAnalysis = { days: number; markdown: string };
 
 export const USAGE_WINDOWS = [1, 7, 30] as const;
+export const USAGE_WINDOW = "7";   // the one the page opens on
 export const usageWindows = (kept: number): number[] => USAGE_WINDOWS.filter((n) => n <= kept);

@@ -83,24 +83,22 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
     document.querySelector(`[data-test=journal-day][data-day="${day}"]`)?.scrollIntoView?.({ block: "start" });
   }
 
-  let refreshing = false;
+  let refreshing = false, again = false;   // `again`: what says it changed spoke once more while it was read, maybe after the answer on its way was written; a poll has its next beat, within 30 s when nothing moves
   async function refreshNewer() {
     if (refreshing || !shown()) return;
     refreshing = true;
     let grew = false;
     try {
       await readAnswered(read.ready);   // as above
-      for (let more = true; more;) {
+      for (let more = true; more || again;) {
+        more = again = false;
         const newest = lines.value.at(-1)?.id;
         if (!newest) {
           if (isNotFound(read.error.value)) return;   // a scope the gateway says is not there is not asked for again (usePolledRead's rule)
-          const first = !read.data.value && !read.error.value;
-          await read.refresh(first ? { dedupe: "defer" } : undefined);   // its first page still under way is waited for: asked again, its answer would be thrown away
-          if (first && read.data.value) continue;   // what came meanwhile is `after` it, or in the page asked again if it was empty
-          if (read.data.value?.lines.length) await digestRead.refresh();
-          return;
+          await read.refresh();
+          grew = !!read.data.value?.lines.length;
+          continue;
         }
-        more = false;
         await whileHere(
           () => gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, { after: newest }, state(), kinds()) }),
           (page) => { if (page.lines.length) { newers.value = [...newers.value, page]; grew = true; } more = page.more && page.lines.length > 0; },
@@ -112,7 +110,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
 
   if (o.poll) usePolling(refreshNewer, { key });
   // What says it changed is itself read (a card): its first word is no change, the journal was asked beside it.
-  if (o.changed) watch(o.changed, (_now, before) => { if (before !== undefined) void refreshNewer(); });
+  if (o.changed) watch(o.changed, (_now, before) => { if (before !== undefined) { again = true; void refreshNewer(); } });
 
   return { ready: read.ready.then(() => digestRead.ready), who, lines, more, busy, failure, older, digest: computed(() => digestRead.data.value ?? undefined), goTo, rhythmOpen };
 }

@@ -1,16 +1,17 @@
 <script setup lang="ts">
 // The preview is the very text the server returned; what « Analyser… » posts when confirmed is that string, nothing recomposed. Nothing is drawn that the text does not say.
-definePageMeta({ crumbs: [{ label: tk("usage.title") }] });
+definePageMeta({
+  crumbs: [{ label: tk("usage.title") }],
+  reads: () => { const read = usageReads(); return [{ key: read.key(USAGE_WINDOW), fetch: () => read.digest(USAGE_WINDOW), outside: true }]; },
+});
 const { t, locale } = useI18n();
 useHead({ title: () => t("usage.title") });
 const api = useUsageApi();
 const why = (e: unknown) => String((e as { data?: { detail?: string } })?.data?.detail ?? (e as Error)?.message ?? e);
-/** A window, or a day where fewer days are kept: the gateway refuses it (422). */
-const digestOf = (n: number) => api.digest(n).catch((e) => { if ((e as { statusCode?: number }).statusCode === 422) return api.digest(1); throw e; });
 // One read, its key the window asked: what is asked last is what is drawn, whatever comes after it. It is asked again while it fails, at « Effacer » and « Analyser… »,
 // and by the console in a page the browser takes from its own copy (Back).
-const days = ref("7");
-const read = usePolledRead(() => `usage-digest-${days.value}`, () => digestOf(Number(days.value)), { outside: true, fresh: true, when: (d) => d === undefined });
+const reads = usageReads(api), days = ref(USAGE_WINDOW);
+const read = usePolledRead(() => reads.key(days.value), () => reads.digest(days.value), { outside: true, fresh: true, when: (d) => d === undefined });
 await read.ready;
 const digest = computed(() => read.data.value ?? null);
 const { busy, failure: refused, run } = useAct();   // « Effacer », and the card « Analyser… » opens
@@ -20,7 +21,7 @@ const previewing = ref<UsageDigest | null>(null);
 const copied = ref(false);
 const say = useUsageSay();
 
-const kept = ref(0);   // said by the last digest read: a window that fails leaves the others to choose
+const kept = ref<number>(USAGE_WINDOWS.at(-1)!);   // as the last digest read says it, or any until one is: a window that fails leaves the others to choose
 watch(digest, (d) => { if (d) kept.value = d.kept; }, { immediate: true });
 const windows = computed(() => usageWindows(kept.value).map((n) => ({ id: String(n), label: t("usage.windowDays", { n }) })));
 const chosen = computed({ get: () => (windows.value.some((w) => w.id === days.value) ? days.value : "1"), set: (n) => { days.value = n; refused.value = ""; } });

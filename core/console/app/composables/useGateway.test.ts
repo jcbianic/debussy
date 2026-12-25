@@ -43,6 +43,13 @@ test("an answer is the gateway's", async () => {
   await unmount();
 });
 
+test("no answer is the browser's own copy of one, which it would give on Back, however old, until the page has loaded; and a write has it drop the one it keeps of the address, which `no-store` would leave", async (t) => {
+  const made = t.mock.method($fetch, "create");
+  const { unmount } = await mountComposable(() => useGateway());
+  assert.equal(made.mock.calls[0]!.arguments[0].cache, "no-cache");
+  await unmount();
+});
+
 test("a write that succeeded is an act of the tab: an answer kept from before it is read before a page draws it; a read or a refusal is none", async () => {
   const rule = readRule(false);
   type App = Parameters<typeof rule.left>[0];

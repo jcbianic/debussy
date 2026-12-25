@@ -2,8 +2,9 @@
 
 from datetime import date
 
+from debussy_usage import digest as said
 from debussy_usage.catalogue import Catalogue, Element
-from debussy_usage.digest import digest, markdown
+from debussy_usage.digest import markdown, tally
 
 D1, D2 = date(2026, 11, 20), date(2026, 11, 21)
 CATALOGUE = Catalogue(
@@ -15,6 +16,10 @@ CATALOGUE = Catalogue(
     },
     blocks={"rail-cost", "rail-metrics"},
 )
+
+
+def digest(days_of_lines, *of, **k):
+    return said.digest([(day, tally(lines)) for day, lines in days_of_lines], *of, **k)
 
 
 def click(el, page="cards-id", role="button"):

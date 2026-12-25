@@ -99,6 +99,23 @@ test("a move heard while its first page is still read is not lost when that page
   await unmount();
 });
 
+test("a move heard while the newer lines are read is not lost: what was written after that answer is asked next", async () => {
+  gateway.on("GET /api/journal", page([1]));
+  const grown = ref(1);
+  const { result, unmount } = await mountComposable(() => useJournal(() => "card:1", { changed: () => grown.value }));
+  let answer!: () => void;
+  gateway.on("GET /api/journal", () => new Promise((done) => { answer = () => done(page([2])); }));
+  grown.value = 2;
+  await settle();
+  grown.value = 3;
+  await settle();
+  gateway.on("GET /api/journal", page([3]));
+  answer();
+  await settle();
+  assert.deepEqual([ids(result), asked().slice(1)], [[1, 2, 3], [{ scope: "card:1", after: 1 }, { scope: "card:1", after: 2 }]]);
+  await unmount();
+});
+
 test("polled, a scope the gateway says does not exist is not asked for again", async () => {
   gateway.on("GET /api/journal", () => { throw gateway.failure(404, "introuvable"); });
   gateway.on("GET /api/journal/digest", () => { throw gateway.failure(404, "introuvable"); });
@@ -247,7 +264,7 @@ test("older lines and a day, asked before the first page its server drew is read
     if ("before" in first) assert.equal(result.busy.value, true, "the press is seen");
     const read = nuxt.data.get("journal-board:b---all")!;
     read.data.value = page([20, 21], true);
-    for (const reader of read.peers!) reader();
+    for (const reader of read.peers!.keys()) reader();
     gateway.on("GET /api/journal", { lines: [line(18, { at: "2026-11-06T09:00:00Z" }), line(20)], more: true, day: "" });
     there();
     await asking;
@@ -266,10 +283,26 @@ test("polled before the first page its server drew is read again, it asks what i
   assert.equal(asked().length, 1, "nothing beside a page about to go");
   const read = nuxt.data.get("journal-board:b---all")!;
   read.data.value = page([20, 21], true);
-  for (const reader of read.peers!) reader();
+  for (const reader of read.peers!.keys()) reader();
   there();
   await settle();
   assert.deepEqual(asked().slice(1), [{ scope: "board:b", after: 21 }]);
+  await unmount();
+});
+
+test("polled, a beat that comes while the newer lines are read asks nothing on top of them, nor behind them: a slow gateway is never asked without a rest", async () => {
+  gateway.on("GET /api/journal", page([1]));
+  const { result, unmount } = await mountComposable(() => useJournal(() => "board:b", { poll: true }));
+  let answer!: () => void;
+  gateway.on("GET /api/journal", (({ query }: { query?: { after?: number } }) => (query?.after ? new Promise((done) => { answer = () => done(page([])); }) : page([1]))) as never);
+  await tick(2000);
+  result.who.value = "director";   // another list, whose own beat knows nothing of the read under way
+  await settle();
+  await tick(2000);
+  assert.deepEqual(asked().slice(1), [{ scope: "board:b", after: 1 }, { scope: "board:b", actor: "director" }]);
+  answer();
+  await settle();
+  assert.equal(asked().length, 3);
   await unmount();
 });
 

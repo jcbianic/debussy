@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { inLanguage } from "../../../../../../../core/console/test/i18n.ts";
 import { mount } from "../../../../../../../core/console/test/mount.ts";
 import Bars from "./Bars.vue";
 import Depth from "./Depth.vue";
@@ -103,6 +104,16 @@ test("the days are columns on the scale of the greatest; a day with no activity 
 test("a day with no activity inside the trace is a base line, not a column", async () => {
   const { findAll } = await mount(Days, { days: by_day, since: "2026-11-01", from: "a", to: "b", label: "l" });
   assert.deepEqual((findAll("[data-test=usage-day]") as HTMLElement[]).map((c) => c.dataset.kind), ["zero", "full", "col"]);
+});
+
+test("a day is said by its UTC date, wherever its reader is, and in the language they turn to", async (t) => {
+  const { TZ } = process.env;
+  t.after(() => { if (TZ) process.env.TZ = TZ; else delete process.env.TZ; });
+  process.env.TZ = "America/New_York";   // where midnight UTC is still the day before
+  const { findAll, set } = await mount(Days, { days: by_day, since: null, from: "a", to: "b", label: "l" });
+  const said = () => [findAll("[data-test=usage-day]")[1]!.getAttribute("title")!, findAll(".usage-days__sr li")[1]!.textContent!];
+  for (const day of said()) assert.match(day, /^lundi 2 novembre /);
+  await inLanguage("en", async () => { await set({ label: "m" }); for (const day of said()) assert.match(day, /^Monday, November 2 /); });
 });
 
 test("a section has its title, its figure beside it, its drawing and its legend", async () => {
