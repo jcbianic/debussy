@@ -136,7 +136,7 @@ test("a new version nobody judged says no verdict of the one before", () => {
 });
 
 // Card 675: a prototype the course places under the framing verdict, deposited before the framing.
-const prototyped = (status: string, green: boolean) => {
+const prototyped = (status: "awaited" | "taken", green: boolean) => {
   const PROTO: CardShelf = { ...FRAMING, type: "prototype", label: "Le prototype", form: "prototype", count: 1, awaited: false, versions: [{ ...FRAMING.versions[1]!, decision: null, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, id: 2, type: "prototype" }] }] };
   const under = course().map((g) => ({ ...g, decisions: g.decisions.map((x) => (x.decision === "framing" ? { ...x, status, green, pieces: [...x.pieces, { type: "prototype", role: "answer" as const }] } : x)) }));
   return card({ course: under, groups: [{ label: "Cadrage", types: [{ ...FRAMING, awaited: status === "awaited" }, PROTO] }] });

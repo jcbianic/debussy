@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mount } from "../../../../../test/mount.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
-import { AWAITED, DEMO, FRAMING, QUESTIONS, WAITING, detail } from "../../../test/fixtures.ts";
+import { AWAITED, COURSE_TAKEN, DEMO, FRAMING, QUESTIONS, WAITING, detail } from "../../../test/fixtures.ts";
 import Region from "./PiecesRegion.vue";
 
 const PiecesRegion = defineComponent({ props: ["card", "tab", "news"], emits: ["tab"], render() { return h(Suspense, null, { default: () => h(Region, { card: this.card, tab: this.tab, news: this.news, onTab: (t: string) => this.$emit("tab", t) }) }); } });
@@ -82,4 +82,16 @@ test("630 the rail's « Échange » is pinned and opaque; under 900 px the index
   assert.match(css, /\.card-fold\[aria-expanded="false"\] ~ \.card-index \{ display: none; \}/);
   assert.doesNotMatch(css, /max-height: 40dvh/);
   assert.ok(css.lastIndexOf(".card-course__talk { display: none; }") > css.indexOf(".card-course__talk { position: sticky"), "650 under 900 px the bar holds « Échange »: the rail's is hidden, after its base rule so that it wins");
+});
+
+test("675:C8 on the cadrage, « À vous 2 » goes to the prototype", async () => {
+  const PROTO = { ...FRAMING, type: "prototype", label: "Le prototype", form: "prototype", count: 1, versions: [{ ...FRAMING.versions[1]!, decision: null, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, id: 2, type: "prototype" }] }] };
+  const under = detail().course.map((g) => (g.stage === "framing" ? { ...g, decisions: [{ ...COURSE_TAKEN, status: "awaited", green: false, pieces: [...COURSE_TAKEN.pieces, { type: "prototype", role: "answer" }] }] } : g)) as never;
+  gateway.on("GET /api/cards/1", read({ course: under, groups: [{ label: "", types: [{ ...FRAMING, awaited: true }, PROTO] }], waiting: [], awaited: [{ ...AWAITED, id: "framing", deposits: FRAMING.versions[1]!.deposits }] }));
+  const { find, emitted, unmount } = await mount(PiecesRegion, { card: "1", tab: "framing", news });
+  await settle();
+  assert.equal(find("[data-test=card-rail-next]")!.textContent!.replace(/\s+/g, " ").trim(), "À vous 2");
+  click(find("[data-test=card-rail-next]"));
+  assert.deepEqual(emitted.tab, [["prototype"]]);
+  unmount();
 });
