@@ -13,8 +13,9 @@ export function useBoardLotTalk(board: MaybeRefOrGetter<string>, lot: MaybeRefOr
   const state = computed(() => there.value?.state ?? "open");
   /** The lot exists and is not open: its conversation is read, nothing more is said to it. A lot unknown is a notice (`unknown`). */
   const locked = computed(() => state.value !== "open");
-  /** The board has no such lot (the brick answers 404): a notice, not a reading that never ends. */
-  const unknown = computed(() => (read.error.value as { statusCode?: number } | undefined)?.statusCode === 404);
+  /** The board has no such lot (the brick answers 404): a notice, not a reading that never ends. Not while the board's read still has it: a lot
+   *  renamed is refused under its former name before the board is read anew (card 665). */
+  const unknown = computed(() => !there.value && (read.error.value as { statusCode?: number } | undefined)?.statusCode === 404);
 
   const conversations = computed(() => talk.value?.conversations ?? []);
   const tally = computed(() => {

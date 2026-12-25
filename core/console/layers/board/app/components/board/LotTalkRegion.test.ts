@@ -110,6 +110,11 @@ test("598:R5 a lot the board does not know is a notice in the conversation, not 
   assert.equal(find("[data-test=lot-talk-composer]"), null);
 });
 
+test("665:C2 a refusal of the conversations' read for a lot the board still has is no « unknown »: the lot is taking another name", async () => {
+  const { find } = await shown(() => { throw gateway.failure(404, "pas de lot", "LOT"); });
+  assert.equal(find("[data-test=lot-talk-unknown]"), null);
+});
+
 test("637:C5 an unsent first message stays with its lot, and shows in no other", async () => {
   for (const name of ["a", "b"]) gateway.on(`GET /api/boards/flux/lots/${name}/conversations`, talk({ conversations: [] }));
   gateway.on("GET /api/boards/flux", () => ({ board: { id: "flux", name: "Flux", lots: ["a", "b"].map((name) => ({ name, goal: "", state: "open", cards: 0 })) }, clones: [] }));

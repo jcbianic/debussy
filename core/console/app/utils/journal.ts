@@ -44,6 +44,7 @@ type Said = Pick<JournalLine, "kind" | "text"> & Partial<Pick<JournalLine, "stat
 const BOARD_LOT: Record<string, MessageKey> = {
   created: tk("shell.journal.line.boardLot.created"), goal: tk("shell.journal.line.boardLot.goal"), landed: tk("shell.journal.line.boardLot.landed"), abandoned: tk("shell.journal.line.boardLot.abandoned"),
   opened: tk("shell.journal.line.boardLot.opened"), removed: tk("shell.journal.line.boardLot.removed"),
+  renamed: tk("shell.journal.line.boardLot.renamed"),
 };
 
 function boardText(l: Said, { t, label }: Tongue): string {

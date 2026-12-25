@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { boardLotNamed, boardLotWord, toBoardAbandonRequest } from "./boardLots.ts";
+import { boardLotNamed, boardLotShown, boardLotWord, toBoardAbandonRequest, toBoardRenameRequest } from "./boardLots.ts";
 
 const LOTS = [
   { name: "1.9.0", goal: "", state: "open" as const, cards: 2 },
@@ -24,4 +24,15 @@ test("647:C7 a state has its word in the reader's language", () => {
 
 test("647:C5 abandoning sends the name and the state alone", () => {
   assert.deepEqual(toBoardAbandonRequest("1.9.0"), { name: "1.9.0", state: "abandoned" });
+});
+
+test("665:C2 the page finds its lot by the address, then by the name being taken while it moves", () => {
+  const renamed = [{ name: "1.10.0", goal: "", state: "open" as const, cards: 2 }];
+  assert.equal(boardLotShown(LOTS, "1.9.0", "1.10.0")?.name, "1.9.0");
+  assert.equal(boardLotShown(renamed, "1.9.0", "1.10.0")?.name, "1.10.0");
+  assert.equal(boardLotShown(renamed, "1.9.0", ""), undefined);
+});
+
+test("665:C2 renaming sends the name and the new one, trimmed, alone", () => {
+  assert.deepEqual(toBoardRenameRequest("1.9.0", "  1.10.0 "), { name: "1.9.0", rename: "1.10.0" });
 });

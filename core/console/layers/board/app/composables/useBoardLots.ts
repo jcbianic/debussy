@@ -1,6 +1,6 @@
 // A board's lots (card 568, ADR 0123): read by the key its configuration page reads (`board-<id>`: one read), declared, landed, abandoned or removed, then read again.
 // The page's region speaks to the gateway only through here.
-import { emptyBoardLot, toBoardAbandonRequest, toBoardLandRequest, toBoardLotRequest, toBoardOpenRequest, type BoardLot } from "../utils/boardLots";
+import { emptyBoardLot, toBoardAbandonRequest, toBoardLandRequest, toBoardLotRequest, toBoardOpenRequest, toBoardRenameRequest, type BoardLot } from "../utils/boardLots";
 
 export function useBoardLots(id: MaybeRefOrGetter<string>) {
   const api = useBoardsApi();
@@ -16,6 +16,12 @@ export function useBoardLots(id: MaybeRefOrGetter<string>) {
   const reopen = (name: string) => acting.run(async () => { await api.lot(toValue(id), toBoardOpenRequest(name)); await detail.refresh(); });
   /** The goal of a lot changed, from its own page (card 598): true when it is, so the field can close. */
   const setGoal = (name: string, goal: string) => acting.run(async () => { await api.lot(toValue(id), toBoardLotRequest({ name, goal })); await detail.refresh(); });
+  /** A lot renamed (card 665): the board read anew, then the lot's new address, still under `busy`, if the page still shows it (`shown`: else it is left where it is). */
+  const rename = (name: string, to: string, shown: () => boolean) => acting.run(async () => {
+    await api.lot(toValue(id), toBoardRenameRequest(name, to));
+    await detail.refresh();
+    if (shown()) await navigateTo(boardLotPath(toValue(id), to), { replace: true });
+  });
   const remove = (name: string) => acting.run(async () => { await api.unlot(toValue(id), name); await detail.refresh(); });
-  return { lots, meaning, form, acting, set, land, abandon, reopen, setGoal, remove };
+  return { lots, meaning, form, acting, set, land, abandon, reopen, setGoal, rename, remove };
 }

@@ -4,6 +4,7 @@ import { journalDuration, journalEpisodeWaits, journalIntensity, journalToday, j
 import type { JournalDigest, JournalLine } from "./journal.ts";
 import { tongueOf } from "../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
+const EN_TONGUE = tongueOf("en");
 
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at, actor: "director", actor_name: "director", owner: "card:1", owner_name: "T", parent: "board:b", parent_name: "Boutique", kind: "state", text: "x", note: "", to: 0,
@@ -326,4 +327,10 @@ test("UX 92: a journal's filter is read from the address by its word, and writte
   assert.deepEqual(["autre", "toString", undefined, ["states"]].map(journalFilter), ["", "", "", ""]);
   assert.deepEqual(Object.values(JOURNAL_FILTERS).map((kinds) => journalFilterOf(kinds)), ["incidents", "states", "verdicts"]);
   assert.equal(journalFilterOf([]), "");
+});
+
+test("665:C4 the line of a renamed lot reads both names, in both languages", () => {
+  const line = { owner: "board:flux", kind: "lot", text: "1.9.1 → 1.10.0", note: "renamed" };
+  assert.equal(journalLineText(line, FR_TONGUE), "a renommé le lot 1.9.1 → 1.10.0");
+  assert.equal(journalLineText(line, EN_TONGUE), "renamed the lot 1.9.1 → 1.10.0");
 });

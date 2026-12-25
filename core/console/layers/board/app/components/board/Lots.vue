@@ -12,7 +12,7 @@ const filed = computed(() => props.lots.filter((l) => l.state !== "open"));
 const columns = computed<TableColumn[]>(() => [{ id: "name", label: t("board.lots.col.name") }, { id: "goal", label: t("board.lots.col.goal") }, { id: "cards", label: t("board.lots.col.cards"), align: "end" }, { id: "actions", label: "", align: "end" }]);
 const filedColumns = computed<TableColumn[]>(() => [...columns.value.slice(0, -1), { id: "state", label: t("board.lots.col.state") }, ...columns.value.slice(-1)]);
 const attrs = (l: BoardLot) => ({ "data-test": `board-lot-${l.name}` });
-const adding = ref(false);   // a lot is never renamed (ADR 0123, D1): its name stays as it is until the form is emptied
+const adding = ref(false);   // this form renames nothing (a lot is renamed from its page, ADR 0123 D1): its name stays as it is until the form is emptied
 const changing = ref(false);
 watch(() => form.value.name, (n) => { if (!n) changing.value = false; });
 // a taken name would rewrite the goal of the lot that bears it, unseen under the fold: « Changer l'objectif » alone aims at it

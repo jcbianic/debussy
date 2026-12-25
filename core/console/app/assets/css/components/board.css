@@ -1213,6 +1213,13 @@ span.board-reveal { color: var(--sk-ink3); }
 @media (max-width: 760px) { .board-lothead__meaning .clamp__toggle { width: 40px; height: 40px; margin: -10px -6px; padding: 0 13px; } }
 .board-lothead [data-new], .board-lotcards [data-new] { animation: lot-new 2.4s cubic-bezier(.2, .8, .2, 1) 1; }
 @keyframes lot-new { 0%, 35% { background: var(--sk-band); box-shadow: 0 0 0 6px var(--sk-band); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+/* Renaming (card 665): the field under the name, the sentence and the refusal each on its line. */
+.board-lothead__rename { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.board-lothead__rename > :first-child { flex: 1 1 200px; max-width: 320px; }
+.board-lothead__rename small { flex-basis: 100%; color: var(--sk-ink3); font-size: 12.5px; }
+.board-lothead__rename [data-test="lot-rename-why"] { flex-basis: 100%; }
+.board-lothead__rename [data-test="lot-rename-why"]:empty { display: none; }
+.board-lothead__title [data-new] { border-radius: 4px; }
 .board-lothead__edit { display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
 .board-lothead__field { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--sk-accent); border-radius: 10px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; resize: vertical; }
 .board-lotcards { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

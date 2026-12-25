@@ -27,5 +27,11 @@ export const boardLotNamed = (lots: readonly BoardLot[], name: string): BoardLot
   return key ? lots.find((l) => foldLot(l.name) === key) : undefined;
 };
 
+/** What it receives to rename a lot (card 665): the name and the new one alone. */
+export const toBoardRenameRequest = (name: string, to: string): Schemas["SetLot"] => ({ name, rename: to.trim() });
+
+/** The lot a page shows: found by its address, then by the name being taken (`moving`), for the board is read anew before the address changes. */
+export const boardLotShown = (lots: readonly BoardLot[], name: string, moving: string): BoardLot | undefined => boardLotNamed(lots, name) ?? boardLotNamed(lots, moving);
+
 /** The id of the button that opens a lot's conversation on the board (card 637): the focus comes back to it. */
 export const boardLotTalkId = (lot: string) => `board-lot-talk-${lot}`;

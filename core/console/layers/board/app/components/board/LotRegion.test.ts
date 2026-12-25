@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, settle, startEach, tick } from "../../../../../test/composable.ts";
+import { gateway, nuxt, settle, startEach, tick } from "../../../../../test/composable.ts";
 import LotRegion from "./LotRegion.vue";
 
 startEach(import.meta.url);
@@ -274,4 +274,170 @@ test("664:C2 « Atterrir » unfolds it above the question, « Annuler » folds i
   assert.equal(unfolded(), false);
   await click(find, "lot-abandon");
   assert.equal(unfolded(), false);
+});
+
+// Renaming (card 665). The page holds the name being taken and gives the region the lot it finds: `renaming` plays it.
+const field = (find: (s: string) => Element | null) => find("[data-test=lot-rename-field]") as HTMLInputElement;
+const save = (find: (s: string) => Element | null) => find("[data-test=lot-rename-save]") as HTMLButtonElement;
+const type = async (find: (s: string) => Element | null, value: string) => { field(find).value = value; field(find).dispatchEvent(new Event("input")); await nextTick(); };
+const enter = async (find: (s: string) => Element | null) => { find("[data-test=lot-rename-form]")!.dispatchEvent(new Event("submit", { cancelable: true })); await settle(); };
+const talks = (name: string, steward = "") => gateway.on(`GET /api/boards/flux/lots/${name}/conversations`, { conversations: [], steward, steward_name: steward });
+const renaming = async (initial: L[], steward = "") => {
+  serve(initial);
+  for (const l of initial) talks(encodeURIComponent(l.name), steward);
+  gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { name: string; rename: string } }) => {
+    talks(encodeURIComponent(body.rename), steward);
+    lots = lots.map((l) => (l.name === body.name ? { ...l, name: body.rename } : l));
+    void page.set({ lot: body.rename });   // the page finds its lot by the name being taken
+    return { board: "flux", lots };
+  });
+  const page = await mount(LotRegion, { clock, board: "flux", lot: initial[0]!.name });
+  await settle();
+  return page;
+};
+
+test("665:C1 « Renommer » stands on an open lot alone, and comes back once it is reopened", async () => {
+  serve([lot("1.8.0", "landed")]);
+  const { find } = await mount(LotRegion, { clock, board: "flux", lot: "1.8.0" });
+  await settle();
+  assert.equal(find("[data-test=lot-rename]"), null);
+  await click(find, "lot-reopen");
+  await settle();
+  assert.ok(find("[data-test=lot-rename]"));
+});
+
+test("665:C2 the field opens filled and selected, the other gestures wait; « Annuler » and Escape send nothing and give the focus back", async () => {
+  const { find } = await renaming([lot("1.9.0")]);
+  for (const leave of ["click", "escape"]) {
+    await click(find, "lot-rename");
+    await settle();
+    assert.equal(field(find).value, "1.9.0");
+    assert.equal(active(), "lot-rename-field");
+    assert.deepEqual([field(find).selectionStart, field(find).selectionEnd], [0, 5]);
+    assert.equal(field(find).getAttribute("maxlength"), "40");
+    for (const other of ["lot-rename", "lot-goal-edit", "lot-abandon", "lot-land"]) assert.equal((find(`[data-test=${other}]`) as HTMLButtonElement).disabled, true, other);
+    if (leave === "click") await click(find, "lot-rename-cancel");
+    else field(find).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await settle();
+    assert.equal(find("[data-test=lot-rename-form]"), null, leave);
+    assert.equal(active(), "lot-rename", leave);
+  }
+  assert.deepEqual(puts(), []);
+});
+
+test("665:C2 Enter sends {name, rename}; the page is told the name being taken, goes to its address, then the new name is lit and « Renommer » has the focus", async () => {
+  const { find, emitted } = await renaming([lot("1.9.0", "open", "a", 2)]);
+  await click(find, "lot-rename");
+  await type(find, " 1.10.0 ");
+  await enter(find);
+  assert.deepEqual(puts(), [{ name: "1.9.0", rename: "1.10.0" }]);
+  assert.deepEqual(emitted.moving, [["1.10.0"], [""]]);
+  assert.deepEqual(nuxt.navigations, ["/boards/flux/lots/1.10.0"]);
+  assert.equal(text(find("[data-test=lot-name] [data-new]")), "1.10.0");
+  assert.equal(find("[data-test=lot-rename-form]"), null);
+  assert.equal(active(), "lot-rename");
+  await tick(2500);
+  assert.equal(find("[data-test=lot-name] [data-new]"), null);
+});
+
+test("665:C2 the name may change under the region before the answer: the form closes once it has come", async () => {
+  const { find, set } = await renaming([lot("1.9.0")]);
+  let answer!: () => void;
+  gateway.on("PUT /api/boards/flux/lots", () => new Promise((done) => { answer = () => { lots = [lot("1.10.0")]; talks("1.10.0"); done({ board: "flux", lots }); }; }));
+  await click(find, "lot-rename");
+  await type(find, "1.10.0");
+  await enter(find);
+  assert.equal(save(find).disabled, true);
+  assert.equal(field(find).readOnly, true);
+  lots = [lot("1.10.0")];
+  talks("1.10.0");
+  await set({ lot: "1.10.0" });
+  await tick(30_000);
+  assert.ok(find("[data-test=lot-rename-form]"));
+  answer();
+  await settle();
+  assert.equal(find("[data-test=lot-rename-form]"), null);
+  assert.equal(active(), "lot-rename");
+});
+
+test("665:C6 665:C7 a taken name, open or filed, or one with « / » says why; empty or unchanged it says nothing; « Renommer » is inactive, but for the case alone", async () => {
+  const { find } = await renaming([lot("été", "open"), lot("1.11.0", "open", "", 3), lot("1.8.0", "landed")]);
+  await click(find, "lot-rename");
+  await settle();
+  const why = () => text(find("[data-test=lot-rename-why]"));
+  for (const [typed, said] of [["1.11.0", "1.11.0 existe déjà (ouvert, 3 cartes)"], ["1.8.0", "1.8.0 existe déjà (atterri) : choisissez un autre nom"], ["1.10/0", "Un nom de lot ne contient pas de « / »."], ["   ", ""], ["été", ""]] as const) {
+    await type(find, typed);
+    assert.equal(why(), said, typed);
+    assert.equal(save(find).disabled, true, typed);
+    assert.equal(field(find).getAttribute("aria-invalid"), said ? "true" : "false", typed);
+    await enter(find);
+  }
+  assert.deepEqual(puts(), []);
+  await type(find, "Été");
+  assert.equal(why(), "");
+  assert.equal(save(find).disabled, false);
+});
+
+test("665:C8 a refusal is said in the form, which stays with what was typed; the head says nothing else, and it goes with the typing or « Annuler »", async () => {
+  const { find, emitted } = await renaming([lot("1.9.0")]);
+  const because = "Satie travaille sur ce lot : attendez la fin de son run, puis renommez.";
+  gateway.on("PUT /api/boards/flux/lots", () => { throw gateway.failure(409, because, "WORKING"); });
+  await click(find, "lot-rename");
+  await type(find, "1.10.0");
+  await enter(find);
+  assert.equal(text(find("[data-test=lot-rename-why]")), because);
+  assert.equal(field(find).value, "1.10.0");
+  assert.equal(active(), "lot-rename-field");
+  assert.equal(find("[data-test=lot-error]"), null);
+  assert.deepEqual(nuxt.navigations, []);
+  assert.deepEqual(emitted.moving, [["1.10.0"], [""]]);
+  await type(find, "1.10.1");
+  assert.equal(text(find("[data-test=lot-rename-why]")), "");
+  await enter(find);
+  await click(find, "lot-rename-cancel");
+  await settle();
+  assert.equal(find("[data-test=lot-error]"), null);
+});
+
+test("665:C12 without a lot's steward the sentence says the name alone changes; until the post is read, « Renommer » waits", async () => {
+  const { find } = await renaming([lot("1.9.0")]);
+  await click(find, "lot-rename");
+  assert.match(text(find("[data-test=lot-rename-form]")), /Seul le nom change dans Debussy : ce board n'a pas de steward de lot\./);
+  serve([lot("2.0.0")]);
+  gateway.on("GET /api/boards/flux/lots/2.0.0/conversations", () => new Promise(() => {}));
+  const unread = await mount(LotRegion, { clock, board: "flux", lot: "2.0.0" });
+  await settle();
+  await click(unread.find, "lot-rename");
+  await type(unread.find, "2.1.0");
+  assert.equal(save(unread.find).disabled, true);
+  unread.unmount();
+});
+
+test("665:C2 another lot shown on the same page starts clean: no form, no refusal of the former", async () => {
+  const { find, set } = await renaming([lot("1.9.0"), lot("2.0.0")]);
+  await click(find, "lot-rename");
+  await set({ lot: "2.0.0" });
+  await settle();
+  assert.equal(find("[data-test=lot-rename-form]"), null);
+  gateway.on("PUT /api/boards/flux/lots", () => { throw gateway.failure(422, "le lot a déjà atterri", "LANDED"); });
+  await click(find, "lot-land");
+  await click(find, "lot-land-confirm");
+  await settle();
+  assert.ok(find("[data-test=lot-error]"));
+  await set({ lot: "1.9.0" });
+  await settle();
+  assert.equal(find("[data-test=lot-error]"), null);
+});
+
+test("665:C2 a refusal that comes once another lot is shown is not said of it", async () => {
+  const { find, set } = await renaming([lot("1.9.0"), lot("2.0.0")]);
+  let refuse!: () => void;
+  gateway.on("PUT /api/boards/flux/lots", () => new Promise((_, no) => { refuse = () => no(gateway.failure(422, "le lot a déjà atterri", "LANDED")); }));
+  await click(find, "lot-land");
+  await click(find, "lot-land-confirm");
+  await set({ lot: "2.0.0" });
+  await settle();
+  refuse();
+  await settle();
+  assert.equal(find("[data-test=lot-error]"), null);
 });
