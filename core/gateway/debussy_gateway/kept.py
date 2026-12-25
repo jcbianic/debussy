@@ -107,7 +107,8 @@ class Kept:
         self._under: dict[tuple[Asked, str], tuple[float, asyncio.Future[Response]]] = {}  # `AGO`'s under way, `ALSO`'s by mark
 
     def acted(self) -> None:
-        """A Director moved the ledger: what was read before is given again to no one, a reading under way included."""
+        """A Director moved the ledger, pulled the instance or had it checked (`fresh`): what was read before is given again to no one, a
+        reading under way included."""
         self._last, self._under = {}, {}
 
     async def answer(self, request: Request, who: str, read: Read, *, drawn: bool = False) -> Response:
@@ -150,6 +151,8 @@ class Kept:
         since, reading = under[what]
         answer = await asyncio.shield(reading)
         _put(last, asked, (since, "", answer), MOST)
+        if asked[2]:  # « Vérifier » (`fresh`), the one query they take: what it says is newer than what the path said
+            self.acted()
         return answer
 
     async def refresh(self, app: ASGIApp) -> None:

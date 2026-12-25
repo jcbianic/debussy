@@ -14,6 +14,7 @@ from fastapi import Request, Response
 from fastapi.routing import APIRoute, iter_route_contexts
 
 from debussy.card import NewCard
+from debussy.instance import Aligned
 from debussy.kernel import director as kernel
 from debussy.kernel.director import Directors
 from debussy.session import Start, Tell
@@ -140,7 +141,8 @@ def test_a_page_is_drawn_on_the_last_answer_though_the_ledger_moved_but_by_a_dir
         assert drawn() == (3, False) and len(reads) == 4, "nothing moved: the last one, read again for what the clock alone says"
 
 
-def test_a_page_is_drawn_on_what_the_machine_said_a_moment_ago_which_no_one_else_is_given(gateway, reads, now):
+def test_a_page_is_drawn_on_what_the_machine_said_a_moment_ago_which_no_one_else_is_given(world, gateway, reads, now, monkeypatch):
+    monkeypatch.setattr(world.debussy.instance, "align", lambda caller: Aligned(start="a", end="b"))
     with gateway(watch_every=60) as client:
         marked(client)
 
@@ -156,6 +158,10 @@ def test_a_page_is_drawn_on_what_the_machine_said_a_moment_ago_which_no_one_else
         assert not drawn() and len(reads) == 3, "too old"
         assert client.post("/cards", json={"title": "Une carte", "board": "b"}).status_code == 201
         assert not drawn() and len(reads) == 4, "who acted never sees what was before"
+        assert client.post("/instance/align").status_code == 200
+        assert not drawn() and len(reads) == 5, "a pull moves no mark, but where the instance stands"
+        assert client.get("/host?fresh=1").status_code == 200 and len(reads) == 6
+        assert not drawn() and len(reads) == 7, "nor does who had it checked"
 
 
 def test_what_a_page_was_drawn_on_is_read_again_before_it_is_too_old_once_the_ledger_moved(world, gateway, reads, now):
@@ -387,6 +393,28 @@ def test_what_no_mark_tells_is_read_once_for_all_who_ask_meanwhile_and_fails_for
     asyncio.run(run())
 
 
+def test_what_was_being_read_as_the_director_acted_is_given_to_who_asked_and_to_no_page_after():
+    """It says what stood before the act: a page drawn on it a moment later would show the Director their act undone."""
+
+    async def run() -> None:
+        answers, gate, said = kept.Kept(lambda: "1"), asyncio.Event(), iter([b"before", b"after"])
+
+        async def read(_: Request) -> Response:
+            body = next(said)
+            await gate.wait()
+            return Response(body)
+
+        asked = asyncio.create_task(answers.ago(request("/host"), "", read, drawn=False))
+        await asyncio.sleep(0.01)
+        answers.acted()
+        gate.set()
+        assert (await asked).body == b"before"
+        page = request("/host")
+        assert (await answers.ago(page, "", read, drawn=True)).body == b"after" and not hasattr(page.state, "past")
+
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize("drawn", [False, True])
 def test_the_answers_kept_are_so_many_at_most_and_the_one_read_first_goes(monkeypatch, drawn):
     """The last ones too, given to pages while the mark moves at each request."""
@@ -417,6 +445,7 @@ def test_a_kept_answer_says_nothing_of_its_request_but_its_path_its_query_and_th
         assert isinstance(route, APIRoute) and route.response_model is not None, f"{path}: a view, written once and sent as it is"
         takes = route.dependant
         assert not [*takes.header_params, *takes.cookie_params, *takes.body_params], path
+        assert path in kept.KEPT or {p.name for p in takes.query_params} <= {"fresh"}, f"{path}: its one query has it checked"
         assert not (takes.request_param_name or takes.response_param_name or takes.background_tasks_param_name), path
         assert [d.call for d in takes.dependencies] in ([], [caller]), path
         assert ("who" in inspect.signature(route.endpoint).parameters) == bool(takes.dependencies), f"{path}: its caller is `who`"

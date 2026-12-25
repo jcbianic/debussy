@@ -146,8 +146,8 @@ class Timed:
     also says where the ledger stood before it was read (`changes.MARK`, the mark `/changes` sends), so that the console's
     first mark wakes no read when the ledger has not moved since its server's render (ADR 0087), and a write's where it left it; only to a
     caller the door knew (`director.opens`), as `/changes` is behind it: neither its refusal nor an open route answered without a badge
-    says it. An answer of before says that it is one (`kept.PAST`). A write of theirs that moved it lets the answers of before go.
-    `/changes`, a stream, is left alone."""
+    says it. An answer of before says that it is one (`kept.PAST`). A write of theirs that moved it, or made on the instance, lets the
+    answers of before go. `/changes`, a stream, is left alone."""
 
     def __init__(
         self, app: ASGIApp, bricks: Callable[[], Debussy], record: Callable[..., None], watch: changes.Watch, answers: kept.Kept
@@ -186,7 +186,7 @@ class Timed:
                     headers.append(kept.PAST, "1")
                 if mark and state.get("known"):  # none until the watch first read the ledger
                     headers.append(changes.MARK, mark)
-                    if not reads and mark != stood:
+                    if not reads and (mark != stood or scope["path"].startswith("/instance/")):  # a pull moves what no mark tells
                         self.answers.acted()
             await send(message)
 
