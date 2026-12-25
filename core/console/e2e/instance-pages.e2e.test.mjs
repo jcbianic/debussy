@@ -101,21 +101,25 @@ test("677:C1 677:C6 with no remote, the page lists the commits of `git log`, eac
   assert.doesNotMatch(await page.locator("[data-test=board-versions]").innerText(), /Commit Author/);
 });
 
-test("677 at 375 px an unfolded version stays within the page, its message across the whole line", EACH, async () => {
-  await page.setViewportSize({ width: 375, height: 800 });
+test("677 with the rail open at 1280 px and at 375 px, a signed version takes two lines: the message has the line, no author is cut", EACH, async () => {
+  appendFileSync(join(hub.instance, "boards", `${BOARD}.toml`), `# signée ${LONG}\n`);
+  git("add", `boards/${BOARD}.toml`);
+  git("commit", "-q", "-m", `board describe Boutique\n\nDebussy-By: director boards/${BOARD}.toml`);
   try {
-    await versions();
-    const first = page.locator("[data-test=board-version]").first();
-    await first.locator(".disclosure__head").click();
-    await first.locator("pre.diff").waitFor();
-    const over = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll("[data-test=board-versions], [data-test=board-versions] pre.diff")].map((e) => e.scrollWidth - e.clientWidth));
-    assert.deepEqual(over.filter((px) => px > 0), []);
-    const said = await first.locator(".board-version__said").boundingBox();
-    assert.ok(said.width > 250, `the message has ${said.width} px`);
-    if (process.env.SHOTS) {
-      await page.screenshot({ path: `${process.env.SHOTS}/375.png`, fullPage: true });
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.screenshot({ path: `${process.env.SHOTS}/1440.png`, fullPage: true });
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await versions();
+      const rows = page.locator("[data-test=board-version]");
+      await rows.first().waitFor();
+      const oldest = rows.last();
+      await oldest.locator(".disclosure__head").click();
+      await oldest.locator("pre.diff").waitFor();
+      for (const said of await page.locator(".board-version__said").all()) assert.ok((await said.boundingBox()).width > 250, `at ${width} px the message has ${(await said.boundingBox()).width} px`);
+      const cut = await page.locator(".board-version__name, .board-version__text").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent.trim()));
+      assert.deepEqual(cut.filter((t) => ["Directeur", "auteur non enregistré", "board describe Boutique", "La boutique naît"].includes(t)), [], `cut at ${width} px`);
+      const over = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll("[data-test=board-versions], [data-test=board-versions] pre.diff")].map((e) => e.scrollWidth - e.clientWidth));
+      assert.deepEqual(over.filter((px) => px > 0), [], `sideways at ${width} px`);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${width}.png`, fullPage: true });
     }
   } finally {
     await page.setViewportSize({ width: 1440, height: 900 });
