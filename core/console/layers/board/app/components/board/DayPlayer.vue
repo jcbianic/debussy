@@ -27,10 +27,11 @@ const paths = computed(() => ({
 }));
 const time = computed(() => hour(`${net.value.day}T${net.value.minutes[props.i]}:00Z`));
 const lines = computed(() => net.value.exchanges.filter((e) => e.i === props.i).reduce((v, e) => v + e.n, 0));
-const count = computed(() => `${lines.value} ${t("board.network.facts.lines", lines.value)}`);
+const said = (n: number) => `${n} ${t("board.network.facts.lines", n)}`;
+const count = computed(() => said(lines.value));
 const now = computed(() => {
   const n = net.value.nodes.find((x) => x.id === props.selected && x.born <= props.i);
-  if (n) return { name: n.name, what: n.type === "c" ? n.title : count.value, director: false };
+  if (n) return { name: n.name, what: n.type === "c" ? n.title : said(dayFrame(net.value, props.i).count[n.id] ?? 0), director: false };
   const act = dayActing(net.value, props.i);
   if (act) return { name: net.value.nodes.find((x) => x.id === act.id)!.name, what: tongue.value.label(VERB[act.act]!), director: true };
   return { name: "", what: count.value, director: false };

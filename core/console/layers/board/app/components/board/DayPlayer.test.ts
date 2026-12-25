@@ -47,3 +47,8 @@ test("the line over the timeline says the node chosen, else what the Director do
   await s.set({ selected: "c:1" });
   assert.match(s.find("[data-test=day-now]")!.textContent!, /1 Une carte/);
 });
+
+test("a chosen node is counted by its own lines up to the minute, not by those of the minute", async () => {
+  const s = await player({ i: 1, selected: "a:ada" });
+  assert.match(s.find("[data-test=day-now]")!.textContent!, /Ada 1 ligne/);
+});

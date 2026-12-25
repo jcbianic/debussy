@@ -9,7 +9,10 @@ const route = useRoute();
 const router = useRouter();
 const now = useNow();
 const today = computed(() => journalUtcDay(now.value));
-const day = computed(() => (/^\d{4}-\d{2}-\d{2}$/.test(String(route.query.day)) ? String(route.query.day) : today.value));
+const day = computed(() => {
+  const asked = String(route.query.day);
+  return /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(Date.parse(asked)) ? asked : today.value;
+});
 // Today is not written in the address: the page then passes to the new day at midnight.
 const show = (to: string) => router.replace({ query: { ...route.query, day: to === today.value ? undefined : to } });
 
@@ -20,6 +23,7 @@ const net = computed(() => (lines.value ? dayNetwork(day.value, lines.value, boa
 const { i, max, playing, speed, toggle, seek } = useBoardReplay(() => net.value);
 /** Space plays and pauses while the focus is on the network, but where Space already means something (ADR 0031: no key bound on the page). */
 function space(e: KeyboardEvent) {
+  if (e.repeat || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
   if ((e.target as Element).closest("button:not([data-node]), a, textarea, select, ol, input:not([type=range])")) return;
   e.preventDefault();
   toggle();

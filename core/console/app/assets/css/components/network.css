@@ -2,6 +2,7 @@
 .day-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.1rem; margin: 0 0 .6rem; }
 .day-pick { display: inline-flex; align-items: center; overflow: hidden; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .day-pick button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; background: none; cursor: pointer; }
+.day-pick :focus-visible { outline-offset: -2px; }   /* the group clips what goes past its edge */
 .day-pick button:disabled { opacity: .35; cursor: default; }
 .day-pick input { height: 36px; padding: 0 .5rem; border: 0; border-inline: 1px solid var(--sk-line); background: none; color: inherit; font: inherit; font-weight: 600; }
 .day-facts { display: flex; flex-wrap: wrap; gap: .25rem 1rem; min-height: 1.25rem; margin: 0; color: var(--sk-ink2); font-size: .82rem; }
@@ -55,7 +56,7 @@
 .day-player__play { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--sk-accent); color: var(--sk-on-accent); cursor: pointer; }
 .day-player__track { position: relative; height: 58px; min-width: 0; }
 .day-player__track svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.day-player__track input { position: absolute; inset: 0; width: 100%; height: 42px; margin: 0; opacity: 0; cursor: pointer; }
+.day-player__track input { position: absolute; top: 0; left: -7px; width: calc(100% + 14px);   /* half a thumb each side: a click falls on the bar it aims at */ height: 42px; margin: 0; opacity: 0; cursor: pointer; }
 .day-player__track:has(input:focus-visible) { outline: 2px solid var(--sk-accent); outline-offset: 4px; border-radius: 6px; }
 .day-player__track text { fill: var(--sk-ink2); font-size: 11px; }
 .day-player__bars { fill: var(--sk-ink3); opacity: .38; }
