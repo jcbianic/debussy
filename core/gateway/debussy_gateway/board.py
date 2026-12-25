@@ -59,7 +59,7 @@ PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?,
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
 PUT    /boards/{id}/lots             {name, goal?, state?}   one of its lots set (born open; a name over 40 characters or a goal over 600 is 422), its goal changed, or its
                                      `state` (`open`, `landed`, `abandoned`); answers its lots
-POST   /boards/{id}/lots/{lot}/rename  {to}  the lot renamed, its cards and conversations following (card 663); answers its lots; 404 LOT,
+POST   /boards/{id}/lots/{lot}/rename  {to}  the lot renamed, its cards and conversations following (card 663), an open lot's steward told (card 665; `untold`: why not); answers its lots; 404 LOT,
                                      409 LOT_TAKEN (another lot holds the name, once folded), 422 the name's rule
 DELETE /boards/{id}/lots/{lot}      one of its lots removed; 404 LOT
 POST   /boards/{id}/lots/{lot}/conversations   {text, conversation?, new?}  the Director's message to the steward of the lot (card 598, ADR 0123

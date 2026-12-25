@@ -60,11 +60,11 @@ def rest(w, name, used=0):
     w.sessions.sweep()
 
 
-def told(w, lot, text="Et ?", used=0):
-    """A message to the lot's steward, its run ended at once; what the harness was launched with."""
-    w.boards.tell("p", text, lot=lot)
+def told(w, lot, text="Et ?", used=0, to=""):
+    """A message to the lot's steward (the conversation `to`, else the newest), its run ended at once; what the harness was launched with."""
+    w.boards.tell("p", text, lot=lot, conversation=to)
     prompt = w.agent.launches[-1][0].prompt
-    rest(w, talks(w, lot)[0], used)
+    rest(w, to or talks(w, lot)[0], used)
     return prompt
 
 
@@ -84,7 +84,7 @@ def test_a_lot_that_takes_the_name_of_a_removed_one_shows_none_of_its_conversati
 
     world.boards.rename_lot("p", was, former)
 
-    assert talks(world, former) == mine and len(mine) == 1
+    assert talks(world, former)[1:] == mine and len(mine) == 1
 
 
 @pytest.mark.proves("663:C8")
@@ -97,40 +97,41 @@ def test_a_lot_declared_before_the_removed_one_shows_only_its_own_conversations(
 
     board.boards.rename_lot("p", "1.9.0", "1.10.0")
 
-    assert talks(board, "1.10.0") == mine and len(mine) == 1
+    assert talks(board, "1.10.0")[1:] == mine and len(mine) == 1
 
 
 @pytest.mark.proves("663:C7")
-def test_the_renaming_wakes_no_one_and_the_next_message_alone_says_the_new_name(board):
+def test_the_renaming_leaves_the_former_conversation_asleep_and_its_next_message_alone_says_the_new_name(board):
     assert PREFACE.format("1.9.0") not in told(board, "1.9.0")
-    launched = len(board.agent.launches)
+    (old,) = talks(board, "1.9.0")
 
     board.boards.rename_lot("p", "1.9.0", "1.10.0")
 
-    assert len(board.agent.launches) == launched
-    (a,) = board.boards.lot_talk("p", "1.10.0").conversations
-    assert not a.working and not a.current.pending
-    assert PREFACE.format("1.10.0") in told(board, "1.10.0")
-    assert PREFACE.format("1.10.0") not in told(board, "1.10.0")
+    a = board.boards.lot_talk("p", "1.10.0").conversations[-1]
+    assert a.name == old and not a.working and not a.current.pending
+    assert PREFACE.format("1.10.0") in told(board, "1.10.0", to=old)
+    assert PREFACE.format("1.10.0") not in told(board, "1.10.0", to=old)
 
 
 @pytest.mark.proves("663:C7")
 def test_a_name_renamed_there_and_back_is_said_again(board):
     told(board, "1.9.0")
+    (old,) = talks(board, "1.9.0")
     board.boards.rename_lot("p", "1.9.0", "1.10.0")
-    told(board, "1.10.0")
+    told(board, "1.10.0", to=old)
     board.boards.rename_lot("p", "1.10.0", "1.9.0")
-    assert PREFACE.format("1.9.0") in told(board, "1.9.0")
+    assert PREFACE.format("1.9.0") in told(board, "1.9.0", to=old)
 
 
 @pytest.mark.proves("663:C7")
 def test_a_conversation_due_starts_from_its_former_brief_and_is_told_the_name_again(board):
     told(board, "1.9.0")
+    (old,) = talks(board, "1.9.0")
     board.boards.rename_lot("p", "1.9.0", "1.10.0")
-    told(board, "1.10.0", used=900_000)
-    assert board.boards.lot_talk("p", "1.10.0").conversations[0].due
-    assert PREFACE.format("1.10.0") in told(board, "1.10.0")
-    assert PREFACE.format("1.10.0") not in told(board, "1.10.0")
+    told(board, "1.10.0", used=900_000, to=old)
+    assert board.boards.lot_talk("p", "1.10.0").conversations[-1].due
+    assert PREFACE.format("1.10.0") in told(board, "1.10.0", to=old)
+    assert PREFACE.format("1.10.0") not in told(board, "1.10.0", to=old)
 
 
 @pytest.mark.proves("663:C7")
@@ -138,11 +139,13 @@ def test_a_session_born_of_a_relief_after_the_renaming_is_briefed_with_the_new_n
     """A message sent while the steward works, whose run then fills its context: the session that takes it over is born after the send."""
     (board.folder.parent / "agents" / "gestionnaire.toml").write_text('owns = ["instance:notes"]\n')
     told(board, "1.9.0")
+    (old,) = talks(board, "1.9.0")
     board.boards.rename_lot("p", "1.9.0", "1.10.0")
-    board.boards.tell("p", "Un", lot="1.10.0")
-    board.boards.tell("p", "Deux", lot="1.10.0")  # the run is going: it waits
+    rest(board, talks(board, "1.10.0")[0])  # the alignment's own conversation
+    board.boards.tell("p", "Un", lot="1.10.0", conversation=old)
+    board.boards.tell("p", "Deux", lot="1.10.0", conversation=old)  # the run is going: it waits
     launched = len(board.agent.launches)
-    rest(board, talks(board, "1.10.0")[0], used=900_000)
+    rest(board, old, used=900_000)
     board.debussy.sweep()
 
     (launch,) = board.agent.launches[launched:]
@@ -171,7 +174,7 @@ def test_the_goal_the_state_the_cards_and_the_conversations_follow_the_name(boar
     assert board.cards.list(board="p", lot="1.9.0").cards == []
     assert board.cards.get("2").card.lot == "1.10.0"
     assert {n: board.cards.get(n).card.updated_at for n in ("1", "2")} == before
-    assert talks(board, "1.10.0") == mine
+    assert talks(board, "1.10.0")[1:] == mine
 
 
 @pytest.mark.proves("663:C1")
@@ -257,14 +260,13 @@ def test_the_board_gains_one_line_and_the_cards_and_their_handlers_nothing(board
     board.cards.set(card, Change.lotted("1.9.0"))
     of_card = board.journal.of(f"card:{card}")
     of_board = board.journal.of("board:p")
-    launched = len(board.agent.launches)
 
     board.boards.rename_lot("p", "1.9.0", "1.10.0")
 
-    (line,) = board.journal.of("board:p")[len(of_board) :]
+    line, said = board.journal.of("board:p")[len(of_board) :]
     assert (line.kind, line.text, line.data) == ("lot", "1.9.0 → 1.10.0", {"act": "renamed"})
+    assert (said.kind, said.data["lot"]) == ("told", "1.10.0")
     assert board.journal.of(f"card:{card}") == of_card
-    assert len(board.agent.launches) == launched
 
 
 @pytest.mark.proves("663:C9")
@@ -276,6 +278,68 @@ def test_a_landed_lot_whose_cards_are_done_has_none_open_under_either_name(board
     assert "1.9.0" not in board.cards.reads.on_board("p").open_by_lot
     board.boards.rename_lot("p", "1.9.0", "1.10.0")
     assert board.cards.reads.on_board("p").open_by_lot == {}
+
+
+# The renaming of an open lot is told to its steward (card 665).
+
+ALIGN = "1.9.0 devient 1.10.0. Aligne ce que ce board définit pour un lot, puis préviens les cartes ouvertes de ce lot."
+
+
+@pytest.mark.proves("665:C11")
+def test_the_lots_steward_is_told_both_names_in_a_new_conversation_and_the_former_one_sleeps(board):
+    told(board, "1.9.0")
+    (old,) = talks(board, "1.9.0")
+    launched = len(board.agent.launches)
+
+    got = board.boards.rename_lot("p", "1.9.0", "1.10.0")
+
+    assert got.untold == ""
+    new, former = board.boards.lot_talk("p", "1.10.0").conversations
+    assert former.name == old and not former.working
+    (launch,) = board.agent.launches[launched:]
+    assert ALIGN in launch[0].prompt and new.working
+    line = board.journal.of("board:p")[-1]
+    assert (line.kind, line.actor, line.text) == ("told", DIRECTOR, ALIGN)
+
+
+@pytest.mark.proves("665:C11")
+def test_a_second_renaming_while_the_steward_aligns_waits_in_the_same_conversation(board):
+    board.boards.rename_lot("p", "1.9.0", "1.10.0")
+    (aligning,) = talks(board, "1.10.0")
+    launched = len(board.agent.launches)
+
+    assert board.boards.rename_lot("p", "1.10.0", "2.0.0").untold == ""
+
+    assert talks(board, "2.0.0") == [aligning] and len(board.agent.launches) == launched
+    rest(board, aligning)
+    board.debussy.sweep()
+    (launch,) = board.agent.launches[launched:]
+    assert PREFACE.format("2.0.0") in launch[0].prompt and "1.10.0 devient 2.0.0." in launch[0].prompt
+
+
+@pytest.mark.proves("665:C12")
+def test_a_board_without_a_lots_steward_renames_and_tells_no_one(world):
+    world.define("p", BOARD.replace('[lots]\nsteward = "gestionnaire"\n', ""))
+    world.boards.lot("p", SetLot(name="1.9.0"))
+    launched = len(world.agent.launches)
+    got = world.boards.rename_lot("p", "1.9.0", "1.10.0")
+    assert (got.untold, got.lots[0].name) == ("", "1.10.0")
+    assert talks(world, "1.10.0") == [] and len(world.agent.launches) == launched
+
+
+@pytest.mark.proves("665:C13")
+def test_a_message_that_does_not_go_is_said_and_the_renaming_holds(board):
+    board.paused = True
+    got = board.boards.rename_lot("p", "1.9.0", "1.10.0")
+    assert got.lots[0].name == "1.10.0" and "pause" in got.untold
+    assert talks(board, "1.10.0") == [] and board.agent.launches == []
+
+
+@pytest.mark.parametrize(("state", "to"), [("landed", "1.10.0"), ("abandoned", "1.10.0"), ("open", "1.9.0")])
+def test_a_closed_lot_or_the_same_name_tells_no_one(board, state, to):
+    board.boards.lot("p", SetLot(name="1.9.0", state=state))
+    assert board.boards.rename_lot("p", "1.9.0", to).untold == ""
+    assert board.agent.launches == []
 
 
 def test_a_failure_midway_undoes_the_lot_and_its_cards(board, monkeypatch):

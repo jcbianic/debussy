@@ -13,5 +13,5 @@ const talk = useBoardLotTalk(() => props.board, () => found.value?.name ?? props
 </script>
 
 <template>
-  <BoardLotHead :board="board" :name="lot" :lot="shown" :read="l.read.value" :lots="l.lots.value" :meaning="l.meaning.value" :clock="clock" :talks="talk.tally.value" :busy="l.acting.busy.value" :failure="l.acting.failure.value || l.unread.value" @land="l.land" @abandon="l.abandon" @reopen="l.reopen" @goal="(name: string, goal: string) => l.setGoal(name, goal)" @rename="l.rename" />
+  <BoardLotHead :board="board" :name="lot" :lot="shown" :read="l.read.value" :lots="l.lots.value" :meaning="l.meaning.value" :clock="clock" :talks="talk.tally.value" :steward="talk.loaded.value ? talk.steward.value : undefined" :untold="l.untold.value?.lot === shown?.name ? l.untold.value?.why : ''" :busy="l.acting.busy.value" :failure="l.acting.failure.value || l.unread.value" @land="l.land" @abandon="l.abandon" @reopen="l.reopen" @goal="(name: string, goal: string) => l.setGoal(name, goal)" @rename="l.rename" />
 </template>

@@ -85,7 +85,8 @@
     debussy board rename-lot --id ID --name N --to M [--json]
         one of the board's lots renamed, whatever its state, its goal, cards (archived ones too) and conversations following: the Director's
         alone (exit 3 for a session); exit 1 when the board has no lot N, exit 3 when another lot holds M once folded (LOT_TAKEN), exit 2
-        for a name that is no lot's. No card's handler is told, and the journals keep the former name
+        for a name that is no lot's. An open lot's steward is told both names (a message that did not go is said, exit 0); no card's
+        handler is told, and the journals keep the former name
     debussy board unlot --id ID --name N [--json]
         one of the board's lots removed (exit 1 when it has none, exit 3 when it carries a card, an archived one too)
     debussy board sync
@@ -227,7 +228,8 @@ def lot_lines(lots: list[LotView]) -> list[str]:
 
 
 def lots_text(x: Lots) -> str:
-    return "\n".join(lot_lines(x.lots) or [f"{x.board}: no lot"])
+    untold = [f"the lot's steward was not told: {x.untold}"] if x.untold else []
+    return "\n".join((lot_lines(x.lots) or [f"{x.board}: no lot"]) + untold)
 
 
 def groups_text(x: IssueGroups) -> str:
@@ -923,7 +925,7 @@ def rename_lot(
     to: Annotated[str, typer.Option(help="Its new name, 40 characters at most, held by no other lot of the board.")] = "",
     as_json: Json = False,
 ) -> None:
-    """Rename one of a board's lots, its cards and conversations following: the Director's alone."""
+    """Rename one of a board's lots, its cards and conversations following, an open lot's steward told to align: the Director's alone."""
     if not name:
         raise invalid("LOT", "give --name")
     debussy = wiring.debussy()

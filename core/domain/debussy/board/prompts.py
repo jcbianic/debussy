@@ -200,6 +200,11 @@ def lot_name(lot: str) -> str:
     return f"Le lot de cette conversation s'appelle « {lot} » : c'est le nom à donner à tes commandes."
 
 
+def lot_renamed(former: str, lot: str) -> str:
+    """What a lot's steward is told when the Director renames its lot (card 665, ADR 0123 D7)."""
+    return f"{former} devient {lot}. Aligne ce que ce board définit pour un lot, puis préviens les cartes ouvertes de ce lot."
+
+
 def workflow(id: str, d: Definition, names: Mapping[str, str]) -> str:
     """The board's workflow for a session: its cards' states in order, whence each is entered and what it takes (the Director's verdicts
     and the demand said), what each produces and who is declared there, and its card types with their handlers. `names`: the agents'

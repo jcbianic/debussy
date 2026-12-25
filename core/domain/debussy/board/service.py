@@ -1608,7 +1608,8 @@ class Boards:
 
     def rename_lot(self, key: str, name: str, to: str, caller: Caller = DIRECTOR) -> Lots:
         """The board's lot `name` (found folded), whatever its state, renamed `to`: the same lot, its goal, state, cards (archived ones
-        too) and conversations following, in one transaction. No card's handler is told and the journals keep the former name. The
+        too) and conversations following, in one transaction. An open lot's steward is then told both names (`_align`), why not being
+        `untold`; no card's handler is told and the journals keep the former name. The
         Director's alone (REFUSED `DIRECTOR`); `to` follows the rule of a new lot's name; NOT_FOUND `LOT`; REFUSED `LOT_TAKEN` when
         another lot holds `to` once folded, whatever its state: two lots are never merged. The same spelling writes nothing. One line
         `lot` in the board's journal. Returns the board's lots."""
@@ -1622,7 +1623,8 @@ class Boards:
             there = self._store.lot(id, folded)
             if not there:
                 raise not_found("LOT", f"le board {id} n'a pas de lot {name!r}")
-            if there.name != to:
+            changed = there.name != to
+            if changed:
                 taken = self._store.lot(id, fold(to))
                 if taken and fold(to) != folded:
                     state = {"open": "ouvert", "landed": "atterri", "abandoned": "abandonné"}[taken.state]
@@ -1640,7 +1642,18 @@ class Boards:
                     rebrief=lambda brief: prompts.relotted(brief, id, b.name, to),  # a session born later starts from it
                 )
                 self._write(id, caller, "lot", f"{there.name} → {to}", {"act": "renamed"})
-        return self._lot_views(b, self._carried(id))
+        untold = self._align(key, id, replace(there, name=to), there.name, caller) if changed and there.state == "open" else ""
+        return self._lot_views(b, self._carried(id)).model_copy(update={"untold": untold})
+
+    def _align(self, key: str, id: str, lot: Lot, former: str, caller: Caller) -> str:
+        """The steward of `lot`, renamed from `former`, told to align: after the run of its conversation at work, so that two alignments
+        never cross, else in a new one. Why it was not told, empty when it was or the board has no such post; the renaming holds."""
+        try:
+            at_work = next((a.name for a in self._lot_conversations(id, lot) if a.working and not a.archived), "")
+            self.tell(key, prompts.lot_renamed(former, lot.name), caller, conversation=at_work, new=not at_work, lot=lot.name)
+        except DomainError as e:
+            return "" if e.code == "NO_LOT_STEWARD" else e.why
+        return ""
 
     def unlot(self, key: str, name: str, caller: Caller = DIRECTOR) -> Lots:
         """One of the board's lots removed, found by its name folded, if it carries no card (archived ones count: their history holds):
