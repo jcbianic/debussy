@@ -25,6 +25,7 @@
 @import "./components/session.css";
 @import "./components/agent.css";
 @import "./components/board.css";
+@import "./components/network.css";
 @import "./components/card.css";
 @import "./components/card-captures.css";
 @import "./components/card-talk-marks.css";

@@ -350,6 +350,17 @@ class Player:
     place_name: str = ""
 
 
+class AgentCalls(View):
+    """What a run of an agent called: the agent, when the run started, its skills and MCP servers, each with its number."""
+
+    player: str
+    player_name: str
+    has_face: bool
+    at: str
+    skills: dict[str, int]
+    servers: dict[str, int]
+
+
 class AgentOwn(View):
     """A path an agent keeps (`owns`, ADR 0068): its scope and path, and the mode the others stand to it by."""
 

@@ -2,6 +2,7 @@
 
 GET  /assignments?owner=&role=&archived=&all=&limit=&offset=    the assignments not archived (by default), newest first, a page of them and
                                                             how many match
+GET  /assignments/calls?day=                                       what the runs of a UTC day called, each under its agent
 GET  /assignments/{key}                                          an assignment (its name or `assignment:<id>`): its current session, all its sessions
 POST /assignments/{key}/close                                    `{outcome}` (`done` or `dropped`): the conversation archived and closed by it (ADR 0092);
                                                             the assignment's view, 422 OUTCOME, 409 WORKING, 404 for an unknown one
@@ -101,6 +102,7 @@ from pydantic import BaseModel
 
 from debussy.agent import (
     AgentAssignments,
+    AgentCalls,
     AgentCosts,
     AgentDelegations,
     AgentDetail,
@@ -198,6 +200,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         offset: int = Query(0, ge=0),
     ) -> AssignmentListing:
         return bricks().assignments.list(owner=owner, role=role, archived=None if all else archived, limit=limit, offset=offset)
+
+    @r.get("/assignments/calls", response_model=list[AgentCalls])
+    def assignment_calls(day: str) -> list[AgentCalls]:
+        return bricks().assignments.calls(day)
 
     @r.get("/assignments/{key}", response_model=AssignmentDetail)
     def get_assignment(key: str) -> AssignmentDetail:

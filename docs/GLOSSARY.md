@@ -941,6 +941,12 @@ The console's `app/`: its layout, its frame, its base components, its look, and 
 bind keys and speak the reader's language and time; it names no brick, but in the layout. French: *coque*.
 _Avoid_: Socle, kernel, core, app
 
+**Day network**:
+The page of Observabilité that draws one UTC day of the journal as a network around Debussy: agents, cards, artifacts, repositories,
+skills and MCP servers. What it draws at a minute depends on the lines and runs up to that minute alone. French: *réseau* (the tab
+« Réseau »).
+_Avoid_: Graph, network (the delivered cards' own view)
+
 **Layer** (of the console):
 A brick's Nuxt layer, `layers/<brick>/` (the instance and each extension have one too), which reaches another layer through its
 **interface** alone. French: *couche*.

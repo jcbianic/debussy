@@ -1,5 +1,31 @@
 {
   "board": {
+    "network": {
+      "title": "Réseau",
+      "meta": "La journée du journal, en réseau",
+      "label": "Réseau du jour",
+      "noBoard": "Sans board",
+      "artifacts": "Artefacts",
+      "repositories": "Dépôts",
+      "skills": "Skills",
+      "mcp": "MCP",
+      "empty": "Aucune ligne au journal le {day}.",
+      "day": { "label": "Jour du journal", "before": "Jour précédent", "after": "Jour suivant", "latest": "Voir le {day}" },
+      "replay": { "label": "Rejeu", "play": "Lecture", "pause": "Pause", "cursor": "Heure du rejeu", "speed": "Vitesse", "live": "En direct", "back": "Direct", "over": "Fin du jour", "end": "Fin", "hour": "{h} h" },
+      "act": { "judges": "décide", "answers": "répond", "says": "écrit", "opens": "ouvre une carte", "moves": "déplace", "asks": "demande", "edits": "modifie", "acts": "agit" },
+      "kind": { "a": "Agent", "c": "Carte", "f": "Artefact", "r": "Dépôt", "s": "Skill", "m": "Serveur MCP" },
+      "side": { "label": "Lignes du moment", "rows": "Lignes", "close": "Tout montrer", "openCard": "Ouvrir la carte", "openAgent": "Ouvrir sa page", "nothing": "Rien encore à cette heure." },
+      "facts": {
+        "lines": "ligne | ligne | lignes",
+        "cards": "carte | carte | cartes",
+        "agents": "agent | agent | agents",
+        "artifacts": "artefact | artefact | artefacts",
+        "prs": "PR | PR | PR",
+        "skills": "skill | skill | skills",
+        "mcp": "appel MCP | appel MCP | appels MCP",
+        "calls": "appel | appel | appels"
+      }
+    },
     "one": "Board",
     "configTitle": "{name} · configuration",
     "commands": {

@@ -6,8 +6,9 @@ from dataclasses import replace
 
 import pytest
 
-from conftest import seen_of
+from conftest import seen_of, write_persona
 from debussy import card as card_brick
+from debussy.agent import AssignmentTell, Birth, NewAgent
 from debussy.artifact import Artifact
 from debussy.artifact.model import Deposit
 from debussy.card import Change, Decide, NewCard, Write
@@ -651,3 +652,43 @@ def test_the_digest_reads_the_lines_of_its_window_once(asked, tmp_path):
     # the card reader's waits are told the cards with a line in the window, which the digest has just read (before: it read every
     # line of the window again for their owners alone, ~150 ms of the 1 s the digest took at five times the bench)
     assert len([x for x in sent if f"at>='{DAY}T00:00:00Z'" in x]) == 1
+
+
+def played_session(world, name="n-1"):
+    """A session a new agent, played by Farrenc, holds: its id and the agent's."""
+    agent = world.assignments.create(NewAgent(name=name), DIRECTOR).id
+    write_persona(world.folder.parent, "farrenc", 'name = "Farrenc"\n')
+    (world.folder.parent / "cast.toml").write_text(f'{agent} = "farrenc"\n')
+    world.assignments.tell(AssignmentTell(name=name, text="Go.", birth=Birth(role=agent, owner="ticket:1", cwd="/w")))
+    return Caller("session", world.sessions.get(name).session.id), agent
+
+
+def test_a_line_says_which_agent_plays_its_session_and_the_director_and_the_engine_have_none(ship):
+    played, agent = played_session(ship)
+    c = new(ship, "A")
+    ship.cards.set(c, Change.to_state("build"), played)
+    ship.cards.set(c, Change.to_state("todo"), engine("sweep"))
+    got = [(x.actor, x.player, x.player_name, x.has_face) for x in ship.journal.page(f"card:{c}").lines]
+    assert got[-2:] == [(played.ref, agent, "Farrenc", False), ("engine:sweep", "", "", False)]
+    assert got[0] == ("director", "", "", False)
+
+
+def test_a_deposits_file_says_its_form_and_the_address_of_a_link(ship, tmp_path):
+    c = new(ship, "A")
+    f = tmp_path / "demo.gif"
+    f.write_text("gif")
+    ship.cards.deposits.deposit(c, "demo", [f], BOB)
+    url = "https://github.com/acme/produit/pull/12"
+    ship.cards.deposits.deposit(c, "free:lien", caller=BOB, url=url)
+    got = [(x.file.url, x.file.form) for x in ship.journal.page(f"card:{c}").lines if x.kind == "artifact"]
+    assert got == [("", "file"), (url, "link")]
+    ship.written("ship", SHIP.replace('id = "demo"', 'id = "other"').replace('on = ["demo"]', 'on = ["other"]'))
+    assert [x.file.form for x in ship.journal.page(f"card:{c}").lines if x.kind == "artifact"] == ["file", "link"]
+
+
+def test_a_boards_own_line_says_which_agent_plays_its_session(ship):
+    played, agent = played_session(ship)
+    ship.boards.note("ship", "à noter", played)
+    first, *_, note = ship.journal.page("board:ship").lines
+    assert (note.kind, note.player, note.player_name, note.has_face) == ("note", agent, "Farrenc", False)
+    assert (first.player, first.player_name) == ("", "")  # the pass that registered it: nobody plays it

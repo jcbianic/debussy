@@ -74,6 +74,7 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.kept("architect")     what an agent keeps (`owns`, ADR 0068): the paths of its documents, which `debussy.documents` reads and edits; the module asks it by a port `build.py` gives it
 
+    assignments.calls(day)          what the runs of a UTC day called, each under the agent that plays its session (`AgentCalls`); the ledger alone
     assignments.skill_usage("lead")   what it did with its skills over all its sessions: calls, last use, never used (`SkillUsage`; reads their streams)
 
     assignments.unfilled()            the agents that hold posts and have no file, each with the template to pull
@@ -147,6 +148,7 @@ from debussy.agent.store import (
 from debussy.agent.templates import remember as remember_commands
 from debussy.agent.views import (
     AgentAssignments,
+    AgentCalls,
     AgentConnectors,
     AgentCosts,
     AgentCreated,
@@ -267,6 +269,7 @@ __all__ = [
     "SCHEMA_V16",
     "Agent",
     "AgentAssignments",
+    "AgentCalls",
     "AgentConnectors",
     "AgentCosts",
     "AgentCreated",

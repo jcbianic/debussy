@@ -46,6 +46,7 @@ KEPT = frozenset(
         "/account/quota/history",
         "/agents/{id}/assignments",
         "/assignments",
+        "/assignments/calls",
         "/boards",
         "/boards/{id}/lots/{lot}/conversations",
         "/boards/{id}/recruits",

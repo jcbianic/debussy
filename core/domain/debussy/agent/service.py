@@ -40,6 +40,7 @@ from debussy.agent.views import (
     AgentAnswer,
     AgentAssignment,
     AgentAssignments,
+    AgentCalls,
     AgentConnectors,
     AgentCosts,
     AgentCounts,
@@ -1976,14 +1977,38 @@ class Assignments:
             for id in asked
         }
 
-    def players(self, sessions: Iterable[str]) -> dict[str, Player]:
-        """For each of these sessions, by id, the agent that plays it: its persona of today, and what it works for in the end. A
-        session no agent plays, or an id that answers to none, is left out. Archived ones are read too; the ledger and the agents' files."""
-        found = self._sessions.states(sessions)
-        called = self.labels([s.owner for s in found.values() if s.owner.startswith("assignment:")])
-        played = {id: s for id, s in found.items() if s.owner in called}
-        personas = self.agent_personas(s.role for s in played.values())
-        return {id: Player(personas[s.role], called[s.owner].place, called[s.owner].place_name) for id, s in played.items()}
+    def players(self, ids: Iterable[str], placed: bool = False) -> dict[str, Player]:
+        """The agent that plays each of these sessions (`ids`), by session's id: a session no agent plays has no entry, archived ones are
+        read too. One read of the sessions' states and one of the assignments, none when there is no id; then `agent_personas`. `placed`:
+        with what each works for in the end (`labels`), which costs the names of the places."""
+        asked = set(ids)
+        if not asked:
+            return {}
+        states = self._sessions.states(asked)
+        held = {s.id: int(s.owner.removeprefix("assignment:")) for s in states.values() if s.owner.startswith("assignment:")}
+        with self._lock:
+            entries = self._store.works_for(set(held.values()))
+        personas = self.agent_personas(e.role for e in entries.values())
+        called = self.labels([f"assignment:{n}" for n in held.values()]) if placed else {}
+        return {
+            id: Player(personas[entries[n].role], c.place if c else "", c.place_name if c else "")
+            for id, n in held.items()
+            if n in entries
+            for c in [called.get(f"assignment:{n}")]
+        }
+
+    def calls(self, day: str) -> builtins.list[AgentCalls]:
+        """What the runs of the UTC day `day` called (`Sessions.calls`), each under the agent that plays its session; a session no
+        agent plays is left out."""
+        ran = self._sessions.calls(day)
+        players = self.players(r.session for r in ran)
+        return [
+            AgentCalls(
+                player=p.persona.id, player_name=p.persona.name, has_face=p.persona.has_face, at=r.at, skills=r.skills, servers=r.servers
+            )
+            for r in ran
+            if (p := players.get(r.session))
+        ]
 
     @contextlib.contextmanager
     def naming(self) -> Iterator[None]:

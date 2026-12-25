@@ -542,6 +542,15 @@ class SkillCalls(View):
     last: str
 
 
+class RunCalls(View):
+    """What a run called: the session it is of, when it started, its skills and the MCP servers it called, each with its number."""
+
+    session: str
+    at: str
+    skills: dict[str, int]
+    servers: dict[str, int]
+
+
 class ServerSeen(View):
     """What the ended runs of a role said of an MCP server, over a window (ADR 0098, D10): under its key, for the runs that were `given` it
     (None: those whose Kit said nothing of servers; False: those whose Kit did not give it). `ok` and `ko`: the calls that worked and

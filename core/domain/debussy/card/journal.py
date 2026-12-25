@@ -1602,10 +1602,12 @@ def lines(
     names: Mapping[str, str],
     words: Mapping[tuple[str, str], Words],
     held: Mapping[int, Artifact],
+    players: Mapping[str, AgentPersona],
 ) -> list[Read]:
     """The lines as the module Journal reads them, in the order given (ADR 0070): `read`'s, in the module's form. Each has its card as its
     owner (its title), its board as the owner it falls under, its role, weight and tone, and, as its board names its states now, the rank
-    of its state in the course and the end that state leads to. A deposit's `file` is read from its row (`held`, by place)."""
+    of its state in the course and the end that state leads to. A deposit's `file` is read from its row (`held`, by place), and
+    a session's line says the agent that plays it (`players`, by session's id)."""
     out: list[Read] = []
     none = Words()  # one for every card whose board and type declare nothing, not one a line
     ranks: dict[tuple[str, str], dict[str, int]] = {}  # each (board, type)'s states by rank, once, not a list searched a line
@@ -1614,19 +1616,24 @@ def lines(
         w = words.get(k := (c.board, c.type), none)
         if (r := ranks.get(k)) is None:
             r = ranks[k] = {s: i for i, s in enumerate(w.states)}
-        out.append(_line(e, c, w, r, names, held.get(e.id or 0)))
+        p = players.get(e.actor.ref) if e.actor.kind == "session" else None
+        out.append(_line(e, c, w, r, names, held.get(e.id or 0), p))
     return out
 
 
-def _line(e: Entry, c: CardEntry, w: Words, ranks: Mapping[str, int], names: Mapping[str, str], row: Artifact | None) -> Read:
+def _line(
+    e: Entry, c: CardEntry, w: Words, ranks: Mapping[str, int], names: Mapping[str, str], row: Artifact | None, p: AgentPersona | None
+) -> Read:
     more: dict[str, Any] = {"files": []}  # given: a list by default is copied deep for each line
     if e.kind == "created":
         more["files"] = brief_files(c)
     elif "attached" in e.data:
         more["files"] = file_refs(e.data["attached"])
     if e.kind == "artifact":
-        label = type_label(w.artifacts, e.data["type"])
-        more |= {"label": label, "file": _file(e, label, row)}
+        t = e.data["type"]
+        label = type_label(w.artifacts, t)
+        declared = next((a.form for a in w.types if a.id == t), None)
+        more |= {"label": label, "file": _file(e, label, row, declared)}
     elif e.kind == "decision":
         x = chosen(e)
         tone: Tone = "green" if x.green else "not_green"
@@ -1656,6 +1663,9 @@ def _line(e: Entry, c: CardEntry, w: Words, ranks: Mapping[str, int], names: Map
         state_rank=ranks.get(e.state, -1),
         state_ranks=len(ranks),
         state_end=cast(End, w.ends.get(e.state, "")),
+        player=p.id if p else "",
+        player_name=p.name if p else "",
+        has_face=p.has_face if p else False,
         **more,
     )
 
@@ -1674,14 +1684,17 @@ def _role(kind: str, w: Words) -> Role:
     return "asks" if kind in w.answers.values() else "says"
 
 
-def _file(e: Entry, label: str, row: Artifact | None) -> FileRef:
-    """The file a deposit is, from its row (a link, or a row not found, is never an image)."""
+def _file(e: Entry, label: str, row: Artifact | None, declared: str | None) -> FileRef:
+    """The file a deposit is, from its row (a link, or a row not found, is never an image), in the form its type declares (`declared`):
+    a free deposit's is read on its address, a type its board no longer declares is a file."""
     if row is None:
-        return FileRef(name=e.text, label=label)
+        return FileRef(name=e.text, label=label, form=declared or "file")
     image = not video_named(row.name) and (
         bool(row.deposit.shot) or (not row.deposit.url and pictured(row.name))
     )  # a capture is an image unless it is a clip
-    return FileRef(name=row.name, label=label, image=image)
+    url = row.deposit.url
+    form = declared or (undeclared(bool(url and not row.deposit.file)) if is_free(e.data["type"]) else "file")
+    return FileRef(name=row.name, label=label, image=image, url=url, form=form)
 
 
 def _seconds(start: str, end: str) -> int:

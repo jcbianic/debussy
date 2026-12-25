@@ -83,7 +83,12 @@ MARKED = {
 SHELL = {"/limits", "/journal", "/journal/digest"}
 
 # What a route is asked with, or it answers nothing, or refuses.
-QUERY = {"/cards/of-boards": "?board={board}", "/journal": "?scope=board:{board}", "/journal/digest": "?scope=board:{board}"}
+QUERY = {
+    "/cards/of-boards": "?board={board}",
+    "/journal": "?scope=board:{board}",
+    "/assignments/calls": "?day=2026-01-01",
+    "/journal/digest": "?scope=board:{board}",
+}
 
 # Those of them whose read touches something only when the instance keeps a draft, or a delegation of a card works: the world of the test below has none.
 ARMED = {"/instance/draft", "/cards/{}/delegations"}

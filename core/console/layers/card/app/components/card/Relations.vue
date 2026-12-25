@@ -15,7 +15,6 @@ const width = useWidth(stage);
 
 const layout = computed(() => cardRelationsLayout(props.relations, props.centre, width.value, props.selected, tongue.value));
 
-const calm = computed(() => props.reduced ?? (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches));
 type Pose = Record<string, number>;
 const targets = computed(() => {
   const o: Record<string, Pose> = {};
@@ -27,24 +26,22 @@ interface Sign { key: string; from: string; t0: number | null; deposit?: boolean
 const pose = shallowRef<Record<string, Pose>>({});
 const signs = ref<Sign[]>([]);
 const clock = ref(0);
-let ready = false, frame = 0, last = 0, centreBefore = props.centre, widthBefore = width.value;
+let ready = false, centreBefore = props.centre, widthBefore = width.value;
 // A face that does not load gives way to the glyph. An error before the page is alive is lost, so each face drawn is probed once mounted.
 const failed = reactive(new Set<string>());
 onMounted(() => { ready = true; for (const b of bubbles.value) if (b.face) probeFace(b.face, () => failed.add(b.face)); });
-const SPARK = 650, SIGN_LIFE = 1500, FLASH = 1200;
-function kick() { if (!frame && !calm.value) frame = requestAnimationFrame(tick); }
+const SIGN_LIFE = 1500, FLASH = 1200;
 const GLIDE = 24;   // ms: what goes 300 px is in its place in .18 s
-function tick(now: number) {
-  frame = 0;
-  const k = 1 - Math.exp(-Math.min(50, last ? now - last : 16) / GLIDE);
+const { kick, calm } = useFrames((now, dt) => {
+  const k = 1 - Math.exp(-dt / GLIDE);
   const next: Record<string, Pose> = {};
   let busy = false;
-  for (const [key, goal] of Object.entries(targets.value)) { const s = cardGlideStep(pose.value[key] ?? goal, goal, k); next[key] = s.next; busy ||= s.busy; }
+  for (const [key, goal] of Object.entries(targets.value)) { const s = glideStep(pose.value[key] ?? goal, goal, k); next[key] = s.next; busy ||= s.busy; }
   pose.value = next;
   clock.value = now;
   signs.value = signs.value.map((f) => (f.t0 === null ? { ...f, t0: now } : f)).filter((f) => now - f.t0! <= SIGN_LIFE);
-  if (busy || signs.value.length) frame = requestAnimationFrame(tick); else last = 0;
-}
+  return busy || signs.value.length > 0;
+}, { reduced: () => props.reduced });
 watch(targets, (goal) => {
   const snap = calm.value || !ready || props.centre !== centreBefore || width.value !== widthBefore;
   centreBefore = props.centre; widthBefore = width.value;
@@ -80,7 +77,6 @@ watch(() => props.at, (now, before) => {
   if (now === null || before === null || now <= before) return;
   announce(cardDeposits(props.relations, before, now));
 });
-onBeforeUnmount(() => { if (frame) cancelAnimationFrame(frame); });
 const nameOf = (key: string) => props.relations.parties.find((p) => p.key === key)?.name ?? "";
 const word = (kind: CardRingKind) => ({ tools: t("card.relations.toolsWord"), skills: t("card.relations.skillsWord"), mcp: t("card.relations.mcpWord"), artifacts: t("card.relations.artifactsWord") })[kind];
 const instrumentsOf = (kind: CardRingKind, name: string) => (kind === "tools" ? t("card.relations.toolsOf", { name }) : kind === "skills" ? t("card.relations.skillsOf", { name }) : kind === "mcp" ? t("card.relations.mcpOf", { name }) : t("card.relations.artifactsOf", { name }));
@@ -92,7 +88,7 @@ const ICON: Record<string, string> = {
   artifacts: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M8 13h8M8 17h5",
 };
 const total = (r: CardInstrumentsRead | undefined, k: "tools" | "skills" | "mcp") => (r ? k === "mcp" ? r.connectors.reduce((n, x) => n + x.calls, 0) : (k === "tools" ? r.tools : r.skills).reduce((n, x) => n + x.uses, 0) : 0);
-const flying = (who: string) => signs.value.filter((f) => f.deposit && f.key === who && !calm.value && (f.t0 === null || clock.value - f.t0 < SPARK)).length;
+const flying = (who: string) => signs.value.filter((f) => f.deposit && f.key === who && !calm.value && (f.t0 === null || clock.value - f.t0 < SPARK_MS)).length;
 const partyOf = (who: string) => props.relations.parties.find((p) => p.key === who);
 const deposited = (who: string) => (partyOf(who)?.artifacts ?? []).reduce((n, a) => n + a.deposits.length, 0);
 const rings = computed(() => layout.value.rings.map((g) => {
@@ -150,20 +146,20 @@ const marks = computed(() => {
       const g = layout.value.rings.find((x) => x.who === f.key && x.kind === "artifacts");
       if (!g) return;
       if (calm.value) return void out.push({ id: `${i}d`, cls: "card-rel__flash", x: g.x, y: g.y, r: g.r + 5, test: "relations-deposit-flash", hue: n.hue });
-      const age = f.t0 === null ? 0 : clock.value - f.t0, ease = (t: number) => 1 - (1 - t) ** 3, q = Math.min(1, age / SPARK);
-      if (age < SPARK) { const x = n.x + (g.x - n.x) * ease(q), y = n.y + (g.y - n.y) * ease(q); out.push({ id: `${i}dt`, cls: "card-rel__dot-trail", x, y, r: 10, hue: n.hue }, { id: `${i}dd`, cls: "card-rel__dot", x, y, r: 5, test: "relations-deposit", hue: n.hue }); }
-      const w = (age - SPARK + 120) / 800;
-      for (const d of [0, 0.28]) if (w - d > 0 && w - d < 1) out.push({ id: `${i}dw${d}`, cls: "card-rel__wave", x: g.x, y: g.y, r: g.r + 3 + 26 * ease(w - d), o: 1 - (w - d), hue: n.hue });
+      const age = f.t0 === null ? 0 : clock.value - f.t0, q = Math.min(1, age / SPARK_MS);
+      if (age < SPARK_MS) { const x = n.x + (g.x - n.x) * easeOut(q), y = n.y + (g.y - n.y) * easeOut(q); out.push({ id: `${i}dt`, cls: "card-rel__dot-trail", x, y, r: 10, hue: n.hue }, { id: `${i}dd`, cls: "card-rel__dot", x, y, r: 5, test: "relations-deposit", hue: n.hue }); }
+      const w = (age - SPARK_MS + 120) / 800;
+      for (const d of WAVE_DELAYS) if (w - d > 0 && w - d < 1) out.push({ id: `${i}dw${d}`, cls: "card-rel__wave", x: g.x, y: g.y, r: g.r + 3 + 26 * easeOut(w - d), o: 1 - (w - d), hue: n.hue });
       return;
     }
     if (calm.value) return void out.push({ id: `${i}f`, cls: "card-rel__flash", x: n.x, y: n.y, r: n.r + 7, test: "relations-flash" });
-    const age = f.t0 === null ? 0 : clock.value - f.t0, src = f.from ? at.get(f.from) : undefined, travel = src ? SPARK : 0, ease = (t: number) => 1 - (1 - t) ** 3;
+    const age = f.t0 === null ? 0 : clock.value - f.t0, src = f.from ? at.get(f.from) : undefined, travel = src ? SPARK_MS : 0;
     if (src && age < travel) {
-      const q = ease(age / travel), x = src.x + (n.x - src.x) * q, y = src.y + (n.y - src.y) * q;
+      const q = easeOut(age / travel), x = src.x + (n.x - src.x) * q, y = src.y + (n.y - src.y) * q;
       out.push({ id: `${i}t`, cls: "card-rel__spark-trail", x, y, r: 9 }, { id: `${i}s`, cls: "card-rel__spark", x, y, r: 4.5, test: "relations-spark" });
     }
     const q = (age - travel + 120) / 800;
-    for (const d of [0, 0.28]) if (q - d > 0 && q - d < 1) out.push({ id: `${i}w${d}`, cls: "card-rel__wave", x: n.x, y: n.y, r: n.r + 3 + 34 * ease(q - d), o: 1 - (q - d) });
+    for (const d of WAVE_DELAYS) if (q - d > 0 && q - d < 1) out.push({ id: `${i}w${d}`, cls: "card-rel__wave", x: n.x, y: n.y, r: n.r + 3 + 34 * easeOut(q - d), o: 1 - (q - d) });
   });
   return out;
 });
