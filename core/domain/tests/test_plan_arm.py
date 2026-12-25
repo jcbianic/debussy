@@ -219,7 +219,7 @@ ADDRESSED = '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = tr
 
 
 def login(name, state="active"):
-    return Login(name, name.title(), state, False)
+    return Login(name, name.title(), state, "")
 
 
 @pytest.fixture

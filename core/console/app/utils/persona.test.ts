@@ -1,11 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentFaceUrl, agentVoice, initialOf, nameAndTitle, personaName } from "./persona.ts";
+import { agentFaceUrl, agentVoice, directorVoice, initialOf, nameAndTitle, personaName } from "./persona.ts";
 import { tongueOf } from "../../test/i18n.ts";
 
 test("an agent's face is served by the gateway, from its id", () => {
   assert.equal(agentFaceUrl("lead"), "/api/agents/lead/face");
   assert.equal(agentFaceUrl("a b"), "/api/agents/a%20b/face");
+});
+
+test("a Director's face is served at the address of its version, which another image changes; without one, there is none to ask", () => {
+  const as = (avatar: string) => directorVoice({ key: "director:jc", name: "jc", avatar }, tongueOf("fr"));
+  assert.deepEqual(as("jc-1"), { name: "jc", face: "/api/director/avatar?v=jc-1" });
+  assert.equal(as("jc-2").face, "/api/director/avatar?v=jc-2");
+  assert.equal(as("").face, null);
+  assert.deepEqual(directorVoice(null, tongueOf("en")), { name: "Director", face: null });
 });
 
 test("who speaks is named by its persona, or generically while nobody is known", () => {

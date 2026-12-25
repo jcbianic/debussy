@@ -70,9 +70,9 @@ test("an agent shows its face, or else its initial; the nodes of the minute are 
 test("the Director wears the reader's image on their own lines and on the anonymous ones, else their initial", async (t) => {
   held(t);
   const lines = ["director", "director:jc", "director:alice"].map((actor, k) => line(k + 1, { actor, actor_name: actor.split(":").at(-1)!, player: "", player_name: "" }));
-  const s = await stage({ net: dayNetwork(DAY, lines, BOARDS), director: { key: "director:jc", name: "jc", has_avatar: true } });
-  assert.equal(node(s, "a:director").querySelector("image")!.getAttribute("href"), "/api/director/avatar");
-  assert.equal(node(s, "a:director:jc").querySelector("image")!.getAttribute("href"), "/api/director/avatar");
+  const s = await stage({ net: dayNetwork(DAY, lines, BOARDS), director: { key: "director:jc", name: "jc", avatar: "jc-1" } });
+  assert.equal(node(s, "a:director").querySelector("image")!.getAttribute("href"), "/api/director/avatar?v=jc-1");
+  assert.equal(node(s, "a:director:jc").querySelector("image")!.getAttribute("href"), "/api/director/avatar?v=jc-1");
   assert.equal(node(s, "a:director:alice").querySelector("image"), null);
   assert.equal(node(s, "a:director:alice").querySelector("[data-test=day-initial]")!.textContent, "A");
   assert.equal(node(s, "a:director").hasAttribute("data-director"), true);

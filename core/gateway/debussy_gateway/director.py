@@ -31,10 +31,14 @@ POST /director/logins/{login}/invite {name}
 POST /director/logins/{login}/revoke
                        the logins as GET gives them, the login revoked: its badges are refused at the next request. From the hub's machine
                        alone (else 409 NOT_AT_HUB); the last active login is refused (409 LAST_LOGIN: it is reset instead), an unknown one 404
-GET  /director/persona {key, name, has_avatar}: the badge's Director in a conversation: their key, their name (empty: anonymous) and
-                       whether they have an image
-GET  /director/avatar  their image (404 while there is none); PUT: the image as the body, its content type given (PNG, JPEG or
-                       WebP, 512 KB at most: 422 otherwise); DELETE: removed. Behind the door, as every route but the four above
+GET  /director/persona {key, name, avatar}: the badge's Director in a conversation: their key, their name (empty: anonymous) and their
+                       image's version (empty: none), which its address says
+GET  /director/avatar?v=
+                       their image as it is now (404 while there is none). A browser keeps it for good at the address of its version, which
+                       is no former image's nor another Director's, who may sign in from the same browser; at any other it keeps nothing.
+                       PUT: the image as the body, its content type given (PNG, JPEG or WebP, 512 KB at most: 422 otherwise); DELETE:
+                       removed. The console writes at the address of the image it replaces: the browser drops the copy it kept there.
+                       Behind the door, as every route but the four above
 
 `caller` is who the door says is asking: the request's `state.caller`, `director(login)` for a badge, the anonymous Director
 for a gateway with no directors. Each route is handed it (`Who`): the gateway names no Director of
@@ -95,13 +99,14 @@ class Director(BaseModel):
     language: Language
 
 
+FOR_GOOD = "private, max-age=31536000, immutable"  # what the browser of a badge keeps, and asks no more
 IMAGE_BODY = {"requestBody": {"required": True, "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}}}}
 
 
 class Persona(View):
     key: str
     name: str
-    has_avatar: bool
+    avatar: str  # their image's version, "" while they have none
 
 
 class LoginLine(View):
@@ -301,16 +306,18 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
         login = _who(request, directors) if directors else None
         shown = next((x for x in directors.logins() if x.login == login), None) if directors and login else None
         return Persona(
-            key=key_of(named(login) if login else DIRECTOR), name=shown.name if shown else "", has_avatar=bool(shown and shown.has_avatar)
+            key=key_of(named(login) if login else DIRECTOR), name=shown.name if shown else "", avatar=shown.avatar if shown else ""
         )
 
     @r.get("/director/avatar", response_class=Response, responses={200: {"content": {"image/*": {}}}})
-    def avatar(request: Request) -> Response:
+    def avatar(request: Request, v: str = "") -> Response:
         login = _who(request, directors) if directors else None
         image = directors.avatar(login) if directors and login else None
         if image is None:
             raise not_found("AVATAR", "le Directeur n'a pas d'image")
-        return Response(image[0], media_type=image[1], headers={"cache-control": "no-cache", "x-content-type-options": "nosniff"})
+        data, content_type, version = image
+        kept = {"cache-control": FOR_GOOD if v == version else "no-store", "x-content-type-options": "nosniff"}
+        return Response(data, media_type=content_type, headers=kept)
 
     @r.put("/director/avatar", response_model=Persona, openapi_extra=IMAGE_BODY)
     async def set_avatar(request: Request) -> Persona:

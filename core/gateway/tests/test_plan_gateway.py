@@ -104,7 +104,7 @@ def test_346_c2_a_recruit_is_talked_to_and_its_conversations_listed_with_how_it_
 def test_an_intake_is_addressed_to_an_active_director_and_the_addressees_are_listed(client, world):
     from debussy.kernel.director import Login
 
-    world.logins = [Login("boris", "Boris", "active", False), Login("carl", "Carl", "revoked", False)]
+    world.logins = [Login("boris", "Boris", "active", ""), Login("carl", "Carl", "revoked", "")]
     client.post("/plan/ideas", json=IDEA)
     assert client.get("/plan/addressees").json() == [{"login": "boris", "name": "Boris"}]
     ok = client.post("/plan/changes", json={"key": "intake:1", "change": {"kind": "addressed", "addressee": "boris"}})

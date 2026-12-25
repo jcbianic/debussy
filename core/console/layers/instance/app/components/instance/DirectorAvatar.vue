@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { DirectorPersona } from "../../utils/instance";
+import type { DirectorSpeaker } from "~/utils/persona";
 
-const props = defineProps<{ persona: DirectorPersona; stamp: number; sending: boolean; removing: boolean; failure: string }>();
+defineProps<{ persona: DirectorSpeaker; sending: boolean; removing: boolean; failure: string }>();
 const emit = defineEmits<{ send: [image: File]; remove: [] }>();
 const picker = useTemplateRef<HTMLInputElement>("picker");
 function picked() {
@@ -10,15 +10,13 @@ function picked() {
   if (picker.value) picker.value.value = "";
 }
 const { t } = useI18n();
-// At 0, the header's own address: a write has the browser drop the copy it keeps of that one alone.
-const src = computed(() => (props.persona.has_avatar ? `/api/director/avatar${props.stamp ? `?v=${props.stamp}` : ""}` : null));
 </script>
 
 <template>
   <section class="instance-panel" data-test="director-avatar">
     <header class="instance-panel__head"><h2>{{ t("instance.director.title") }}</h2></header>
     <div class="instance-acts">
-      <InstanceLogo :src="src" :initial="persona.name.slice(0, 1).toUpperCase()" />
+      <InstanceLogo :src="directorFace(persona)" :initial="persona.name.slice(0, 1).toUpperCase()" />
       <span data-test="director-name">{{ persona.name }}</span>
     </div>
     <p class="instance-panel__hint">{{ t("instance.director.hint") }}</p>
@@ -27,7 +25,7 @@ const src = computed(() => (props.persona.has_avatar ? `/api/director/avatar${pr
       <input ref="picker" type="file" accept="image/png,image/jpeg,image/webp" hidden data-test="director-avatar-file" @change="picked">
       <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-image-up" :label="t('instance.director.change')" :loading="sending"
                data-test="director-avatar-change" @click="picker?.click()" />
-      <UButton v-if="persona.has_avatar" size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" :label="t('instance.director.remove')" :loading="removing"
+      <UButton v-if="persona.avatar" size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" :label="t('instance.director.remove')" :loading="removing"
                data-test="director-avatar-remove" @click="emit('remove')" />
     </div>
   </section>

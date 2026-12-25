@@ -616,22 +616,88 @@ test("a page the browser takes from its own copy of it, as Back does, reads agai
 
 // One pixel wide, then two: `naturalWidth` says which is drawn.
 const IMAGES = ["iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4z8AAAAMBAQD3A0FDAAAAAElFTkSuQmCC", "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR42mP4z8AARAAI/gH/GcBr5wAAAABJRU5ErkJggg=="];
+// Where the console draws the Director: its header, their panel of the page Instance, a comment they write on a card, what they said in a conversation.
+const HEADER = "[data-test=director-who]", PANEL = "[data-test=director-avatar]", COMMENT = "[data-test=source-note-queued]", SAID = ".chat__said[data-side=right]";
+/** On the page Instance, the image `wide` pixels wide is set, or the one there removed at 0. */
+const setImage = (page, wide) => (wide
+  ? page.setInputFiles("[data-test=director-avatar-file]", { name: "directeur.png", mimeType: "image/png", buffer: Buffer.from(IMAGES[wide - 1], "base64") })
+  : page.click("[data-test=director-avatar-remove]"));
+/** Each of `places` draws the Director with the image `wide` pixels wide, without any at 0. */
+const drawsImage = (page, wide, ...places) => page.waitForFunction(([of, to]) => of.every((place) => {
+  const said = document.querySelector(place), image = said?.querySelector("img");
+  return said && (to ? image?.naturalWidth === to : !image);
+}), [places, wide]);
+
+test("the Director's image, set, changed then removed, is at once the one the header, a card and a conversation draw, reached by a link or by Back: no page is loaded again", { timeout: 120_000 }, async () => {
+  const asked = await fetch(`${instance.gatewayUrl}/cards`, { method: "POST", headers: { cookie, "content-type": "application/json", connection: "close" }, body: JSON.stringify({ title: "Une carte à relire", board: BOARD, type: "work" }) });
+  const { id } = await asked.json();   // asked by the Director: the conversation of its session opens on their words
+  const file = join(mkdtempSync(join(tmpdir(), "documents-")), "cadrage.md");
+  writeFileSync(file, "# Le cadrage\n\n- Un point\n");
+  await until("the framing", () => instance.debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", file));
+  const { page, close } = await tabAt(`/cards/${id}?vue=framing`);
+  const point = page.locator('[data-view=formatted] [data-from="3"]');
+  await point.hover();
+  await point.locator("[data-test=source-talk]").click();
+  await page.fill("[data-test=source-composer] textarea", "À revoir");
+  await page.click("[data-test=review-form-add]");
+  await page.evaluate(() => { window.loaded = "once"; });
+  for (const [was, now] of [[0, 1], [1, 2], [2, 0]]) {
+    await drawsImage(page, was, HEADER, COMMENT);
+    await page.click("[data-test=nav-instance]");
+    await drawsImage(page, was, HEADER, PANEL);
+    await setImage(page, now);
+    await drawsImage(page, now, HEADER, PANEL);
+    await page.goBack();
+    await drawsImage(page, now, HEADER, COMMENT);
+    await page.locator("[data-test=card-course-session]:visible").first().click();
+    await drawsImage(page, now, HEADER, SAID);
+    await page.goBack();
+  }
+  await drawsImage(page, 0, HEADER, COMMENT);
+  assert.equal(await page.evaluate(() => window.loaded), "once", "a page was loaded again: this proves nothing");
+  await close();
+});
+
+test("the browser keeps the Director's image from one page to the next, and never shows a Director another's who signed in from it", { timeout: 120_000 }, async () => {
+  const { page, close } = await tabAt("/instance");
+  const signsIn = async (door, body) => {
+    const given = await fetch(`${instance.gatewayUrl}${door}`, { method: "POST", headers: { "content-type": "application/json", connection: "close" }, body: JSON.stringify(body) });
+    const [name, ...value] = given.headers.getSetCookie()[0].split(";")[0].split("=");
+    await page.context().addCookies([{ name, value: value.join("="), url: counted.url }]);
+    await page.goto(`${counted.url}/instance`);
+  };
+  await setImage(page, 1);
+  await drawsImage(page, 1, HEADER, PANEL);
+  const from = counted.asked.length;
+  await page.goto(`${counted.url}/boards/${BOARD}`);
+  await drawsImage(page, 1, HEADER);
+  assert.deepEqual(counted.asked.slice(from).filter((r) => r.startsWith("/director/avatar")), [], "the browser asks again for the image it has just drawn");
+  await signsIn("/director/welcome", { secret: instance.invite("ada", "Ada"), password: PASSWORD });
+  await drawsImage(page, 0, HEADER, PANEL);
+  await setImage(page, 2);
+  await drawsImage(page, 2, HEADER, PANEL);
+  await signsIn("/director", { login: LOGIN, password: PASSWORD });
+  await drawsImage(page, 1, HEADER, PANEL);
+  await setImage(page, 0);   // the tests that follow know one Director, without an image
+  await drawsImage(page, 0, HEADER, PANEL);
+  assert.equal((await fetch(`${instance.gatewayUrl}/director/logins/ada/revoke`, { method: "POST", headers: { cookie, "x-debussy-at-hub": "1", connection: "close" } })).status, 200);
+  await close();
+});
+
 test("the Director's image, once changed, is the new one on a page the browser takes from its own copy: a write has it drop the one it keeps of the address", { timeout: 120_000 }, async () => {
   const { page, close } = await tabAt("/instance");
-  const width = (where) => page.evaluate((of) => document.querySelector(`[data-test=${of}] img`)?.naturalWidth, where);
-  const change = async (to) => {
-    await page.setInputFiles("[data-test=director-avatar-file]", { name: "directeur.png", mimeType: "image/png", buffer: Buffer.from(IMAGES[to - 1], "base64") });
-    await page.waitForFunction((wide) => document.querySelector("[data-test=director-avatar] img")?.naturalWidth === wide, to);
-  };
-  await change(1);
+  const width = (where) => page.evaluate((of) => document.querySelector(`${of} img`)?.naturalWidth, where);
+  await setImage(page, 1);
+  await drawsImage(page, 1, PANEL);
   await page.reload();
-  assert.equal(await width("director-who"), 1, "the header does not draw it: the browser keeps no copy of it");
-  await change(2);
+  assert.equal(await width(HEADER), 1, "the header does not draw it: the browser keeps no copy of it");
+  await setImage(page, 2);
+  await drawsImage(page, 2, PANEL);
   await page.goto("about:blank");
   await page.goBack();
-  assert.deepEqual([await page.evaluate(() => performance.getEntriesByType("navigation")[0].transferSize), await width("director-who"), await width("director-avatar")], [0, 2, 2]);
-  await page.click("[data-test=director-avatar-remove]");   // the tests that follow know a Director without one
-  await page.waitForFunction(() => !document.querySelector("[data-test=director-avatar] img"));
+  assert.deepEqual([await page.evaluate(() => performance.getEntriesByType("navigation")[0].transferSize), await width(HEADER), await width(PANEL)], [0, 2, 2]);
+  await setImage(page, 0);   // the tests that follow know a Director without one
+  await drawsImage(page, 0, PANEL);
   await close();
 });
 

@@ -1,7 +1,8 @@
 import type { Schemas } from "~/utils/gateway.gen";
+import type { DirectorSpeaker } from "~/utils/persona";
 import type { PaletteOffer } from "../utils/palettes";
 import type { StyleOffer } from "../utils/styles";
-import type { About, DirectorPersona, Instance, InstanceAligned, InstanceRepository, InstanceExtension, InstanceInvited, InstanceLogins, InstanceSetup, InstanceSteward, InstanceArtifactsFirst, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
+import type { About, Instance, InstanceAligned, InstanceRepository, InstanceExtension, InstanceInvited, InstanceLogins, InstanceSetup, InstanceSteward, InstanceArtifactsFirst, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
 type Upload = { name: string; data: string };   // a file as the gateway takes it, in base64 (ADR 0080)
 
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -46,10 +47,9 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   invite: (login: string, name: string) => gateway<InstanceInvited>(`/api/director/logins/${encodeURIComponent(login)}/invite`, { method: "POST", body: { name } }),
   /** A revocation, from the hub's machine alone: the logins as they stand after it; 409 `NOT_AT_HUB`, `LAST_LOGIN` (the last active login is reset, never revoked); 404 `LOGIN`. */
   revoke: (login: string) => gateway<InstanceLogins>(`/api/director/logins/${encodeURIComponent(login)}/revoke`, { method: "POST" }),
-  /** How the Director is shown (their login's name, else « Directeur », and whether they have an image): read with the page. */
-  persona: () => gateway<DirectorPersona>("/api/director/persona"),
-  setAvatar: (image: Blob) =>
-    gateway<DirectorPersona>("/api/director/avatar", { method: "PUT", body: image, headers: { "content-type": image.type || "application/octet-stream" } }),
-  clearAvatar: () => gateway<DirectorPersona>("/api/director/avatar", { method: "DELETE" }),
+  /** The Director's image, written at the address of the one it replaces (`v`, its version): the browser drops the copy it keeps of it, and a page it takes from its own copy draws the new one. */
+  setAvatar: (image: Blob, v = "") =>
+    gateway<DirectorSpeaker>("/api/director/avatar", { method: "PUT", query: { v }, body: image, headers: { "content-type": image.type || "application/octet-stream" } }),
+  clearAvatar: (v = "") => gateway<DirectorSpeaker>("/api/director/avatar", { method: "DELETE", query: { v } }),
   apply: (version?: string) => gateway<{ subjects: string[] }>("/api/instance/update", { method: "POST", body: version ? { version } : undefined }),
 });
