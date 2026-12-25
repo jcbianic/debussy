@@ -197,8 +197,9 @@ test("596:D1 nothing that stands around a page holds it, however slow: the brows
   const from = asked.length;
   const times = (route) => asked.slice(from).filter((r) => r === route).length;
   const byServerAlone = () => AROUND.filter((route) => times(route) < 2);
-  await slow(`/cards/${first}`, async () => { for (let i = 0; i < 80 && byServerAlone().length; i++) await new Promise((done) => setTimeout(done, 100)); });   // less than a poll's ten seconds, which would ask in its turn for what the page does not
-  assert.deepEqual(byServerAlone(), [], "asked by the server, which did not wait for it, and not by the browser");
+  let alone;
+  await slow(`/cards/${first}`, async () => { for (let i = 0; i < 80 && (alone = byServerAlone()).length; i++) await new Promise((done) => setTimeout(done, 100)); });   // less than a poll's ten seconds, which would ask in its turn for what the page does not
+  assert.deepEqual(alone, [], "asked by the server, which did not wait for it, and not by the browser");
   late = after3s;
   for (const path of [`/cards/${first}`, "/", "/instance", `/boards/${BOARD}`]) await slow(path);
   await drawsHome(url, cookie);

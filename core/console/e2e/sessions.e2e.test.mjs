@@ -6846,6 +6846,7 @@ test("453:C9 the handler of a card delegates: its conversation shows the delegat
   const headClear = async () => {
     const [name, state, open] = await view.locator("[data-test=card-delegation]").first().evaluate((el) => [".deleg__name", ".deleg__state", "[data-test=card-delegation-open]"]
       .map((part) => { const { x, y, width, height } = el.querySelector(part).getBoundingClientRect(); return { x, y, width, height }; }));   // in one go: the conversation follows its end between two measures
+    assert.ok([name, state, open].every((box) => box.width && box.height), `the header draws all three: ${JSON.stringify({ name, state, open })}`);
     const apart = (a, b) => a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5;
     assert.ok(apart(name, state) && apart(state, open) && apart(name, open), `the header is clear: ${JSON.stringify({ name, state, open })}`);
   };
