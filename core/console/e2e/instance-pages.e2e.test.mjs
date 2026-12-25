@@ -1,7 +1,8 @@
 // The instance's pages laid out as the Director sees them: what only a real browser measures (an anchor under the compact header, a table that fits its page).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { launched } from "./env.mjs";
@@ -9,6 +10,7 @@ import { throwaway } from "./instance.mjs";
 
 const EACH = { timeout: 120_000 };
 const BOARD = "b8stat";   // an id of the emitted form (ADR 0076)
+const POST = "reqpst";
 const STATES = ["Cadrage", "Go", "Construction", "Relecture", "À valider", "À fusionner", "Livrée", "Fermée"];
 let hub, browser, page;
 
@@ -16,10 +18,14 @@ const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrat
 
 before(async () => {
   hub = await throwaway({ core: process.env.E2E_CORE || undefined });
-  const adopted = hub.adopt("board", BOARD);
+  const adopted = hub.adopt("board", BOARD, POST);
   assert.equal(adopted.status, 0, adopted.stderr);
   mkdirSync(join(hub.instance, "boards"), { recursive: true });
   writeFileSync(join(hub.instance, "boards", `${BOARD}.toml`), `[board]\nname = "Boutique"\n${STATES.map((label, i) => `[[states]]\nid = "s${i}"\nlabel = "${label}"\n${i > 5 ? 'end = "success"\n' : ""}`).join("")}[[types]]\nid = "carte"\nlabel = "Carte"\n`);
+  writeFileSync(join(hub.instance, "boards", `${POST}.toml`), '[board]\nmodel = "poste"\nname = "Un poste"\n');
+  for (const id of [BOARD, POST]) {   // the engine's next pass adopts them: a test run alone would get there first
+    while (hub.debussy("board", "show", "--id", id).status !== 0) await new Promise((r) => setTimeout(r, 200));
+  }
   browser = await launched(chromium);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
   await hub.signIn(context);
@@ -60,4 +66,65 @@ test("UX 89: the way to the Instance Steward leaves its section's title in sight
     return box.top >= 0 && document.elementFromPoint(box.left + 4, box.top + box.height / 2)?.closest("#instance-sessions h2");
   });
   await page.locator("[data-test=instance-sessions-none]", { hasText: "Aucun sujet ouvert" }).waitFor();
+});
+
+// Card 677, a board's versions. The tests follow one another: the instance is no repository, then becomes one.
+const versions = async () => {
+  await page.goto(`${hub.url}/instance/boards/${BOARD}?vue=versions`);
+  await hydrated();
+};
+const git = (...args) => execFileSync("git", ["-C", hub.instance, "-c", "user.name=Commit Author", "-c", "user.email=author@example.invalid", ...args], { encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } });
+const LONG = "une-ligne-de-configuration-sans-aucune-espace-".repeat(4);
+
+test("677:C8 in an instance that is no git repository, the reason stands in place of the list", EACH, async () => {
+  await versions();
+  await page.locator("[data-test=board-versions-absent]", { hasText: "n'est pas un dépôt git" }).waitFor();
+  assert.equal(await page.locator("[data-test=board-versions]").count(), 0);
+});
+
+test("677:C1 677:C6 with no remote, the page lists the commits of `git log`, each saying its author is not recorded, never the commit's", EACH, async () => {
+  const file = join(hub.instance, "boards", `${BOARD}.toml`);
+  git("init", "-q");
+  for (const [i, said] of ["La boutique naît", "Une note", "Une longue note pour le téléphone, qui dit en une phrase assez longue ce que ce commit change et pourquoi"].entries()) {
+    if (i) appendFileSync(file, `# note ${i} ${LONG}\n`);
+    git("add", `boards/${BOARD}.toml`);
+    git("commit", "-q", "-m", said);
+  }
+  await versions();
+  const rows = page.locator("[data-test=board-version]");
+  await rows.first().waitFor();
+  for (const head of await page.locator("[data-test=board-version] .disclosure__head").all()) await head.click();
+  assert.deepEqual(await page.locator("[data-test=board-version] .mono:not(.diff)").allInnerTexts(), git("log", "-50", "--format=%h", "--", `boards/${BOARD}.toml`).trim().split("\n"));
+  await page.locator("[data-test=board-versions-unsigned]", { hasText: "auteur non enregistré" }).waitFor();
+  assert.equal(await page.locator(".board-version__who").count(), 0);
+  assert.equal(await rows.filter({ hasText: "auteur non enregistré" }).count(), 3);
+  assert.doesNotMatch(await page.locator("[data-test=board-versions]").innerText(), /Commit Author/);
+});
+
+test("677 at 375 px an unfolded version stays within the page, its message across the whole line", EACH, async () => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  try {
+    await versions();
+    const first = page.locator("[data-test=board-version]").first();
+    await first.locator(".disclosure__head").click();
+    await first.locator("pre.diff").waitFor();
+    const over = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll("[data-test=board-versions], [data-test=board-versions] pre.diff")].map((e) => e.scrollWidth - e.clientWidth));
+    assert.deepEqual(over.filter((px) => px > 0), []);
+    const said = await first.locator(".board-version__said").boundingBox();
+    assert.ok(said.width > 250, `the message has ${said.width} px`);
+    if (process.env.SHOTS) {
+      await page.screenshot({ path: `${process.env.SHOTS}/375.png`, fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.screenshot({ path: `${process.env.SHOTS}/1440.png`, fullPage: true });
+    }
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+});
+
+test("677 a post's board has neither the mode nor the list, and its banner says it keeps no history", EACH, async () => {
+  await page.goto(`${hub.url}/instance/boards/${POST}?vue=versions`);
+  await hydrated();
+  await page.locator("[data-test=board-post-model]", { hasText: "pas d'historique ici" }).waitFor();
+  for (const gone of ["board-mode", "board-versions", "board-versions-absent"]) assert.equal(await page.locator(`[data-test=${gone}]`).count(), 0, gone);
 });

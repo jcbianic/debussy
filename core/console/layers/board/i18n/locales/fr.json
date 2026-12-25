@@ -1013,7 +1013,7 @@
       "grammarTitle": "La grammaire d'un board"
     },
     "config": {
-      "postModel": "Ce board est celui d'un poste : sa définition (états, type de requête) est celle du modèle de Debussy, la même pour tous les postes. Seuls son nom, sa description, son icône et sa couleur sont à l'instance.",
+      "postModel": "Ce board est celui d'un poste : sa définition (états, type de requête) est celle du modèle de Debussy, la même pour tous les postes. Seuls son nom, sa description, son icône et sa couleur sont à l'instance. Sa définition change avec la version de Debussy, pas avec ce fichier : pas d'historique ici.",
       "states": "{n} état | {n} états",
       "file": "fichier {status}",
       "fileInvalid": "invalide",
@@ -1141,7 +1141,10 @@
       "commit": "Le commit",
       "noRepository": "Cette instance n'est pas un dépôt git : aucune version de ses boards n'est gardée.",
       "neverCommitted": "Le fichier de ce board n'a pas encore été commité : sa première version apparaîtra ici.",
-      "unread": "L'historique ne se lit pas : {why}"
+      "unread": "L'historique ne se lit pas : {why}",
+      "unknown": "session inconnue ici",
+      "noAuthor": "auteur non enregistré",
+      "card": "carte {n}"
     },
     "settings": {
       "minutes": "{n} min",

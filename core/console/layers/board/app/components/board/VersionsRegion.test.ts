@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import { gateway, nuxt, settle, startEach } from "../../../../../test/composable.ts";
 import VersionsRegion from "./VersionsRegion.vue";
 
 startEach(import.meta.url);
@@ -49,6 +50,30 @@ test("677:C9 unfolding every version sends one read and no more, and no button b
   assert.equal(findAll(".disclosure__body").length, 2);
   assert.deepEqual(findAll("button").filter((b) => !b.matches(".disclosure__head, [data-test=clamp-toggle]")), []);
   assert.deepEqual(gateway.calls.map((c) => `${c.method} ${c.path}`), [AT]);
+});
+
+test("677:C6 while no version has an author, it is said once above the list; no longer as soon as one does", async () => {
+  gateway.on(AT, two);
+  const { find, set } = await mount(VersionsRegion, { board: "flux", updated: "t1" });
+  await settle();
+  assert.match(text(find("[data-test=board-versions-unsigned]")), /auteur non enregistré/);
+  gateway.on(AT, () => ({ absent: "", versions: [{ ...version("ccccccc", "x"), authors: [{ author: "director", author_name: "director", persona: null, place: "", place_name: "" }] }] }));
+  await set({ updated: "t2" });
+  await settle();
+  assert.equal(find("[data-test=board-versions-unsigned]"), null);
+});
+
+test("the versions are read again once a publication of the draft ends: it moves no stamp of the board", async () => {
+  let answer = two();
+  gateway.on(AT, () => answer);
+  const draft = ref({ outcome: { at: "", state: "publishing" } });
+  nuxt.data.set("instance-draft", { data: draft, error: ref(null) });
+  const { findAll } = await mount(VersionsRegion, { board: "flux", updated: "t1" });
+  await settle();
+  answer = { absent: "", versions: [version("ccccccc", "board edit Flux"), ...answer.versions] };
+  draft.value = { outcome: { at: "2026-12-25T11:00:00Z", state: "published" } };
+  await settle();
+  assert.equal(findAll("[data-test=board-version]").length, 3);
 });
 
 test("the versions are read again when the board's definition changes", async () => {
