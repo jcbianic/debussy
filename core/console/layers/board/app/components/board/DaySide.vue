@@ -28,7 +28,7 @@ const head = computed(() => {
   const count = mine.value.reduce((v, e) => v + e.n, 0);
   if (!n) return null;
   const cards = new Set(mine.value.flatMap((e) => e.path.filter((p) => p.startsWith("c:")))).size;
-  const state = [...rows.value].find((r) => r.l.role === "moves" && r.card === n.id)?.l.state_label;
+  const state = mine.value.flatMap((e) => (e.path[1] === n.id ? e.lines : [])).filter((l) => l.role === "moves").sort(byAge).at(-1)?.state_label;
   const group = net.value.groups.find((g) => g.id === n.group);
   const sub = n.type === "c" ? [group?.name, state, lineCount(count)]
     : [n.type === "a" ? "" : tongue.value.label(KIND[n.type]), lineCount(count), `${cards} ${t("board.network.facts.cards", cards)}`];

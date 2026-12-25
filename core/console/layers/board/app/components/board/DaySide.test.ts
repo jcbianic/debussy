@@ -36,3 +36,9 @@ test("the close button and Escape let the choice go; a node not born yet at this
   assert.deepEqual(s.emitted.select, [[null], [null]]);
   assert.equal((await side("r:acme/forge", 0)).find("h2"), null);
 });
+
+test("a card keeps its state under more lines than the panel shows", async () => {
+  const lines = [line(1, { role: "moves", state_label: "En cours" }), ...Array.from({ length: 70 }, (_, k) => line(k + 2))];
+  const s = await mount(DaySide, { net: dayNetwork(DAY, lines, BOARDS), i: 0, day: DAY, director: null, selected: "c:1" });
+  assert.match(s.find("p")!.textContent!, /En cours/);
+});
