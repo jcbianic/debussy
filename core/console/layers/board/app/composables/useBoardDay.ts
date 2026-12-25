@@ -26,13 +26,14 @@ export function useBoardDay(day: () => string) {
   const read = browserReads(() => usePolledRead<JournalLine[]>(() => `board-day-${day()}`, () => whole(day()), { when: () => false, fresh: true }));
   const newer = ref<JournalLine[]>([]);
   const failed = ref("");
-  watch(day, () => { newer.value = []; failed.value = ""; }, { flush: "sync" });
+  let unfinished = "";   // the day taken up while it was today: read once more after it ended, for its last lines
+  watch(day, (of) => { newer.value = []; failed.value = ""; unfinished = of === journalUtcDay(Date.now()) ? of : ""; }, { flush: "sync", immediate: true });
   const lines = computed(() => read.data.value && (newer.value.length ? [...read.data.value, ...newer.value] : read.data.value));
 
   async function follow() {
     if (!read.data.value) { if (read.error.value) await read.refresh(); return; }
-    const of = day();
-    if (of !== journalUtcDay(Date.now())) return;
+    const of = day(), today = journalUtcDay(Date.now());
+    if (of !== today && of !== unfinished) return;
     try {
       let after = lines.value!.reduce((max, l) => Math.max(max, l.id), 0);
       if (!after) await read.refresh();
@@ -46,6 +47,7 @@ export function useBoardDay(day: () => string) {
         after = got.lines.reduce((max, l) => Math.max(max, l.id), after);
       }
       failed.value = "";
+      if (of !== today) unfinished = "";
     } catch (e) {
       if (of === day()) failed.value = errorText(e, tongue.value);
     }

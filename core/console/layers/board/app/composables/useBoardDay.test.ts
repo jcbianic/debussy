@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, startEach, tick } from "../../../../test/composable.ts";
 import { dayLine } from "../test/day.ts";
@@ -63,5 +63,19 @@ test("a failed read keeps the lines it had and says so", async () => {
   await tick(31_000);
   assert.equal(result.lines.value!.length, 3);
   assert.match(result.failure.value, /ne répond pas/);
+  await unmount();
+});
+
+test("the lines written before midnight are read once more after it, then the day is left alone", async () => {
+  const held = many(1, 3);
+  journal(() => held);
+  const { result, unmount } = await mountComposable(() => useBoardDay(() => TODAY));
+  held.push(line(4));
+  mock.timers.setTime(86_400_000);
+  await tick(31_000);
+  assert.equal(result.lines.value!.length, 4);
+  const reads = gateway.to("GET /api/journal").length;
+  await tick(61_000);
+  assert.equal(gateway.to("GET /api/journal").length, reads);
   await unmount();
 });
