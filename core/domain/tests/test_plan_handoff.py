@@ -107,7 +107,7 @@ ALMA = Caller("director", "alma")
 def addressed(w, key, login="boris"):
     from debussy.kernel.director import Login
 
-    w.logins = [Login(n, n.title(), "active", False) for n in ("alma", "boris")]
+    w.logins = [Login(n, n.title(), "active", "") for n in ("alma", "boris")]
     w.plans.set(key, PlanChange.addressed(login), DIRECTOR)
 
 

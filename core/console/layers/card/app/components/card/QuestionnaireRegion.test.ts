@@ -11,7 +11,7 @@ startEach(import.meta.url);
 const by = (actor: string) => ({ ...QUESTIONS_DONE, versions: QUESTIONS_DONE.versions.map((v) => ({ ...v, deposits: v.deposits.map((d) => ({ ...d, questions: d.questions.map((q) => ({ ...q, answer: q.answer && { ...q.answer, actor } })) })) })) });
 const gesture = async (more: Partial<CardDetail>, actor = "director:ines") => {
   gateway.on("GET /api/cards/1", detail(more));
-  gateway.on("GET /api/director/persona", { key: "director:ines", name: "Inès Haddad", has_avatar: false });
+  gateway.on("GET /api/director/persona", { key: "director:ines", name: "Inès Haddad", avatar: "" });
   const { find, unmount } = await mount(QuestionnaireRegion, { card: "1", shelf: by(actor), busy: false, failure: "" });
   await settle();
   const said = find("[data-test=card-edit]")?.textContent?.trim();

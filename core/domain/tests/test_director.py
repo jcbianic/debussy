@@ -1,6 +1,7 @@
 """The Directors' logins in the runtime (ADR 0107): the key that signs a badge, a login each, their invitations and their badges."""
 
 import json
+import os
 import re
 import stat
 from concurrent.futures import ThreadPoolExecutor
@@ -330,8 +331,8 @@ def test_the_former_login_becomes_the_first(tmp_path, clock):
     (tmp_path / "director.avatar.png").write_bytes(PNG)
     d = Directors(tmp_path, clock)
     [first] = d.logins()
-    assert (first.login, first.name, first.state, first.has_avatar) == ("jean-bianic", "Jean Bianic", "active", True)
-    assert d.avatar("jean-bianic") == (PNG, "image/png") and not list(tmp_path.glob("director.avatar.*"))
+    assert (first.login, first.name, first.state) == ("jean-bianic", "Jean Bianic", "active")
+    assert d.avatar("jean-bianic") == (PNG, "image/png", first.avatar) and not list(tmp_path.glob("director.avatar.*"))
     assert not (tmp_path / "director.login").exists() and (tmp_path / "director.login.old").exists()
     assert d.asks() == "login" and d.migrated() == "jean-bianic" and d.migrated() is None  # told once
     assert d.reads(d.opens("jean-bianic", "un mot de passe")) == "jean-bianic"  # the hash is kept: 14 characters, it opens
@@ -357,24 +358,45 @@ JPEG = b"\xff\xd8\xff\xe0" + b"0" * 20
 WEBP = b"RIFF\x00\x00\x00\x00WEBP" + b"0" * 20
 
 
+def image(d, login="jc"):
+    """A login's image and its type."""
+    data, content_type, _ = d.avatar(login)
+    return data, content_type
+
+
 def test_the_avatar_is_kept_per_login_replaced_and_cleared_readable_by_its_user_alone(d):
     d.found("jc", "JC", PASSWORD)
     d.invite("bob")
     assert d.avatar("jc") is None
     d.set_avatar("jc", PNG, "image/png")
-    assert d.avatar("jc") == (PNG, "image/png") and d.avatar("bob") is None
+    assert image(d) == (PNG, "image/png") and d.avatar("bob") is None
     assert all(p.stat().st_mode & 0o777 == 0o600 for p in d.runtime.glob("directors.avatar.*"))
     d.set_avatar("jc", JPEG, "IMAGE/JPEG; charset=x")  # replaced, whatever the type: one image at a time
-    assert d.avatar("jc") == (JPEG, "image/jpeg") and len(list(d.runtime.glob("directors.avatar.jc.*"))) == 1
+    assert image(d) == (JPEG, "image/jpeg") and len(list(d.runtime.glob("directors.avatar.jc.*"))) == 1
     d.set_avatar("jc", WEBP, "image/webp")
-    assert d.avatar("jc") == (WEBP, "image/webp")
-    with touching() as touched:
-        assert [x.has_avatar for x in d.logins()] == [True, False]
-    assert not any("avatar" in t for t in touched)  # the list says who has one, and reads none
+    assert image(d) == (WEBP, "image/webp")
     d.clear_avatar("jc")
     assert d.avatar("jc") is None
     d.clear_avatar("jc")
     refusal(Kind.NOT_FOUND, "LOGIN", d.set_avatar, "inconnu", PNG, "image/png")
+
+
+def test_an_image_has_a_version_no_other_has_which_the_list_says_and_reads_none(d):
+    """By which a browser tells it from the one before it, set at another moment or of another size, and from another login's, both the same."""
+    d.found("jc", "JC", PASSWORD)
+    d.invite("bob")
+    assert [x.avatar for x in d.logins()] == ["", ""]
+    versions = []
+    for login, data, moment in (("jc", PNG, 1), ("jc", PNG[:-1] + b"1", 2), ("jc", PNG + b"0", 2), ("bob", PNG, 1)):
+        d.set_avatar(login, data, "image/png")
+        os.utime(next(d.runtime.glob(f"directors.avatar.{login}.*")), (moment, moment))
+        with touching() as touched:
+            versions.append(next(x.avatar for x in d.logins() if x.login == login))
+        assert not any("avatar" in t for t in touched)
+        assert d.avatar(login) == (data, "image/png", versions[-1])  # that of the image given
+    assert len({*versions}) == 4 and all(re.fullmatch("[a-z0-9-]+", v) for v in versions)  # which an address takes as it is
+    d.clear_avatar("jc")
+    assert [x.avatar for x in d.logins()] == ["", versions[-1]]
 
 
 @pytest.mark.parametrize(
@@ -385,7 +407,7 @@ def test_an_image_that_will_not_do_is_refused_and_the_former_kept(d, data, conte
     d.found("jc", "JC", PASSWORD)
     d.set_avatar("jc", PNG, "image/png")
     refusal(Kind.INVALID, "AVATAR", d.set_avatar, "jc", data, content_type)
-    assert d.avatar("jc") == (PNG, "image/png")
+    assert image(d) == (PNG, "image/png")
 
 
 def test_a_file_that_does_not_read_holds_no_login(tmp_path):

@@ -4,7 +4,7 @@ import type { JournalAttachment, JournalFilter, JournalLine } from "~/utils/jour
 
 definePageMeta({
   crumbs: [{ label: tk("shell.crumbs.instance") }],
-  reads: () => { const read = instanceReads(); return [read.upkeep(), read.setup(), read.shortcuts(), read.persona(), read.draft(), read.logins(), read.artifacts(), read.update(), read.repository()]; },
+  reads: () => { const read = instanceReads(); return [read.upkeep(), read.setup(), read.shortcuts(), read.draft(), read.logins(), read.artifacts(), read.update(), read.repository()]; },
 });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const upkept = useInstanceUpkeep();
@@ -83,7 +83,7 @@ const { copy } = useNotify();
           <InstanceDefinitionPanel v-if="about.instance" :running="about.instance" :defined="upkeep?.defined ?? null" :changes="upkeep?.changes"
                                    :problem="upkeep?.problem ?? ''" :busy="restarting" :restarting="instanceBusy(upkeep, 'restart')" :sending="settingIcon"
                                    @restart="upkept.restart" @icon="upkept.setIcon" />
-          <InstanceDirectorAvatar v-if="avatar.persona.value" :persona="avatar.persona.value" :stamp="avatar.stamp.value" :sending="avatar.sending.value"
+          <InstanceDirectorAvatar v-if="avatar.persona.value" :persona="avatar.persona.value" :sending="avatar.sending.value"
                                   :removing="avatar.removing.value" :failure="avatar.sendFailure.value || avatar.removeFailure.value"
                                   @send="avatar.send" @remove="avatar.remove" />
           <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :phase="upkeep?.phase ?? null" :clock="clock"

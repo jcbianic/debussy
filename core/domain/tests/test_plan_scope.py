@@ -95,7 +95,7 @@ def test_yours_keeps_only_the_intakes_of_the_boards(w):
     from debussy.kernel.director import Login
 
     boris = Caller("director", "boris")
-    w.logins = [Login("boris", "Boris", "active", False)]
+    w.logins = [Login("boris", "Boris", "active", "")]
     p1, q1 = ready(w, "P1", "p"), ready(w, "Q1", "q")
     for k in (p1, q1):
         w.plans.set(k, PlanChange.addressed("boris"), DIRECTOR)

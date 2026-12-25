@@ -1,7 +1,7 @@
 // A day of the journal as a network (card 671): who exchanged with what, minute by minute. Pure, and what holds at minute `i`
 // depends on the lines up to `i` alone, so that a day followed live and the same day replayed draw one network.
 import type { JournalLine } from "../../../../app/utils/journal.ts";
-import { agentFaceUrl } from "../../../../app/utils/persona.ts";
+import { agentFaceUrl, directorFace, type DirectorSpeaker } from "../../../../app/utils/persona.ts";
 import { isDirectorKey } from "../../../../app/utils/role.ts";
 import type { components } from "../../../../app/utils/gateway.gen.ts";
 
@@ -148,7 +148,7 @@ export function dayWords(net: DayNet, t: (key: "shell.director.name" | "board.ne
 }
 
 /** The image of a node: an agent's face, or the reader's own for them and for the anonymous Director (the one image the console serves). */
-export function dayFace(n: DayNode, director: { key: string; has_avatar: boolean } | null): string {
+export function dayFace(n: DayNode, director: DirectorSpeaker | null): string {
   if (!n.director) return n.face ? agentFaceUrl(n.face) : "";
-  return (n.actor === director?.key || !n.actor.includes(":")) && director?.has_avatar ? "/api/director/avatar" : "";
+  return ((n.actor === director?.key || !n.actor.includes(":")) && directorFace(director)) || "";
 }
