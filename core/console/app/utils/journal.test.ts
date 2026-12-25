@@ -7,7 +7,7 @@ const FR_TONGUE = tongueOf("fr");
 
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at, actor: "director", actor_name: "director", owner: "card:1", owner_name: "T", parent: "board:b", parent_name: "Boutique", kind: "state", text: "x", note: "", to: 0,
-  label: "", weight: "fact", role: "moves", tone: "", state: "x", state_label: "x", state_rank: 0, state_ranks: 1, state_end: "", file: null, files: [], about: "", ...more,
+  label: "", weight: "fact", role: "moves", tone: "", state: "x", state_label: "x", state_rank: 0, state_ranks: 1, state_end: "", file: null, files: [], about: "", player: "", player_name: "", has_face: false, ...more,
 });
 
 test("a card's line says what happened to the card", () => {
@@ -154,7 +154,7 @@ test("a line of a board is an episode of its own", () => {
 });
 
 const trace = (id: number, more: Partial<JournalLine>) => line(id, `2026-11-09T10:0${id}:00Z`, { weight: "trace", ...more });
-const deposit = (id: number, name: string, image = false) => trace(id, { kind: "artifact", role: "attaches", text: name, file: { name, label: "Capture", image } });
+const deposit = (id: number, name: string, image = false) => trace(id, { kind: "artifact", role: "attaches", text: name, file: { name, label: "Capture", image, url: "", form: "file" } });
 const progress = (id: number) => trace(id, { kind: "progress", role: "reports", text: "Plan validé." });
 const episode = (lines: JournalLine[]) => journalEpisodes(lines, "UTC")[0]!;
 

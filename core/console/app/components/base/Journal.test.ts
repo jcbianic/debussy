@@ -11,10 +11,10 @@ import Journal from "./Journal.vue";
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at, actor: "id-1", actor_name: "card-42", owner: "card:42", owner_name: "Le tri", parent: "board:self", parent_name: "", kind: "state", text: "build", note: "", to: 0,
-  label: "", weight: "fact", role: "moves", tone: "", state: "build", state_label: "Construction", state_rank: 1, state_ranks: 3, state_end: "", file: null, files: [], about: "", ...more,
+  label: "", weight: "fact", role: "moves", tone: "", state: "build", state_label: "Construction", state_rank: 1, state_ranks: 3, state_end: "", file: null, files: [], about: "", player: "", player_name: "", has_face: false, ...more,
 });
 const LINES = [
-  line(1, "2026-11-08T10:40:00Z", { kind: "artifact", role: "attaches", weight: "trace", text: "demo.gif", file: { name: "demo.gif", label: "La démo", image: true } }),
+  line(1, "2026-11-08T10:40:00Z", { kind: "artifact", role: "attaches", weight: "trace", text: "demo.gif", file: { name: "demo.gif", label: "La démo", image: true, url: "", form: "file" } }),
   line(2, "2026-11-08T11:30:00Z", { actor: "director", actor_name: "director", kind: "decision", role: "judges", tone: "not_green", text: "Validation : Corriger", note: "La colonne déborde." }),
   line(3, "2026-11-09T09:06:00Z", { text: "validation", state: "validation", state_label: "À valider" }),
 ];
@@ -205,7 +205,7 @@ test("a day's header takes the band of its hours and its facts from the digest, 
 });
 
 test("a line written with files links each one by the page's address, an image drawn as one", async () => {
-  const created = line(9, "2026-11-09T09:00:00Z", { kind: "created", text: "Une carte", files: [{ name: "0a1b2c3d4e5f-photo.png", label: "", image: true }, { name: "6f7e8d9c0b1a-notes.txt", label: "", image: false }] });
+  const created = line(9, "2026-11-09T09:00:00Z", { kind: "created", text: "Une carte", files: [{ name: "0a1b2c3d4e5f-photo.png", label: "", image: true, url: "", form: "file" }, { name: "6f7e8d9c0b1a-notes.txt", label: "", image: false, url: "", form: "file" }] });
   const { findAll } = await mount(Journal, { lines: [created], clock: () => NOW, scope: "card:42", attachmentTo: (l: JournalLine, f: { name: string }) => `/api/cards/42/files/${f.name}` });
   const links = findAll("[data-test=line-file]") as HTMLAnchorElement[];
   assert.deepEqual(links.map((a) => a.getAttribute("href")), ["/api/cards/42/files/0a1b2c3d4e5f-photo.png", "/api/cards/42/files/6f7e8d9c0b1a-notes.txt"]);
