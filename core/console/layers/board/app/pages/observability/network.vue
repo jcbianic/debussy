@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The day's network (card 671): the journal of one UTC day, `?day=` or today's, followed live. It reads; DayStage and DayFacts draw.
-definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("board.network.title") }], observability: { label: tk("board.network.title"), order: 25 } });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("board.network.title") }], observability: { label: tk("board.network.title"), order: 25 }, reads: () => [boardReads().list()] });
 const { t } = useI18n();
 useHead({ title: () => t("shell.titleIn", { page: t("board.network.title"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();
@@ -23,10 +23,10 @@ const last = computed(() => (net.value?.minutes.length ?? 0) - 1);
 
     <BaseTabs :tabs="tabs" :label="t('shell.observability.label')" :counts="counts" />
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-unplug">{{ failure }}</BaseNotice>
-    <template v-if="net">
-      <BoardDayFacts v-if="net.nodes.length" :facts="dayFrame(net, last).facts" />
-      <BoardDayStage :net="net" :i="last" :day="day" :director="director" />
-    </template>
-    <div v-else class="day-net" />
+    <!-- the day is read by the browser alone: what it draws has its place kept (`data-later`, ADR 0126) -->
+    <BoardDayFacts v-if="net?.nodes.length" :facts="dayFrame(net, last).facts" data-later />
+    <p v-else class="day-facts" data-later />
+    <BoardDayStage v-if="net" :net="net" :i="last" :day="day" :director="director" data-later />
+    <div v-else class="day-net" data-test="day-net" data-later />
   </AppPage>
 </template>

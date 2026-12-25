@@ -307,6 +307,7 @@ const ADDRESSES = () => ({
   "/observability/sessions": ["/observability/sessions", "/observability/sessions?q=carte"],
   ...Object.fromEntries(["/account", "/observability/host", "/observability/quota", "/instance/shortcuts", "/extensions"].map((path) => [path, [path]])),
   "/observability/sessions/:key()": [`/observability/sessions/${session}`],
+  "/observability/network": ["/observability/network"],
   "/plan": ["/plan", "/plan?vue=route&coupe=horizon:board"],
   "/plan/features/:id()": [`/plan/features/${feature}`],
   "/instance": ["/instance"],
@@ -340,6 +341,7 @@ test("what a page declares it reads, its composables read, key for key: nothing 
 const seenIn = (page) => page.evaluate(() => {
   const met = {}, seen = {};
   for (const e of document.querySelectorAll("[data-test], #nav-menu, #aside-menu, select, textarea, input, [data-test=rail-gutter] button")) {
+    if (e.parentElement.closest("[data-later]")) continue;   // what the browser alone reads is drawn in the box kept for it, which alone is looked at
     const r = e.getBoundingClientRect(), [left, top, right, bottom] = [Math.max(r.left, 0), Math.max(r.top, 0), Math.min(r.right, innerWidth), Math.min(r.bottom, innerHeight)].map(Math.round);
     if (left >= right || top >= bottom || getComputedStyle(e).visibility === "hidden") continue;
     const name = e.dataset.test ?? (e.closest("[data-test=rail-gutter]") ? e.getAttribute("aria-label") : e.id || e.tagName), says = e.selectedOptions?.[0]?.textContent ?? (e.value || (e.children.length ? "" : e.textContent.trim()));
@@ -351,7 +353,7 @@ const seenIn = (page) => page.evaluate(() => {
 const LATER = ["card-diff-tally 1"];
 
 test("a page alive is what the server drew: nothing comes, goes, moves or says another thing", { timeout: 300_000 }, async () => {
-  const paths = Object.values(ADDRESSES()).flat(), phone = ["/", `/cards/${first}`, `/boards/${BOARD}`, `/boards/${BOARD}?view=journal`, `/boards/${CLONED}?view=clone`, "/plan", "/agents", `/observability/sessions/${session}`, "/library/skills"];
+  const paths = Object.values(ADDRESSES()).flat(), phone = ["/", `/cards/${first}`, `/boards/${BOARD}`, `/boards/${BOARD}?view=journal`, `/boards/${CLONED}?view=clone`, "/plan", "/agents", `/observability/sessions/${session}`, "/observability/network", "/library/skills"];
   const rails = [`/cards/${first}`, `/boards/${BOARD}`, "/plan?recrue=satie", "/agents/card-handler", "/observability/sessions", "/instance"];
   for (const [width, addresses, folded = false] of [[1440, paths], [1440, rails, true], [390, phone]]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
