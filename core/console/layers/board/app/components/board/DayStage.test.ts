@@ -95,7 +95,8 @@ const chosen = async (props: Record<string, unknown> = {}) => {
 };
 const click = (s: Awaited<ReturnType<typeof stage>>, id: string) => { const [x, y] = place(node(s, id)); event(node(s, id), "click", { clientX: x + 3, clientY: y }); };
 
-test("a click near a node chooses it and isolates its links; a second one, or Escape, lets go", async () => {
+test("a click near a node chooses it and isolates its links; a second one, or Escape, lets go", async (t) => {
+  held(t);
   const { s, say } = await chosen();
   click(s, "c:2");
   await say();
@@ -112,7 +113,8 @@ test("a click near a node chooses it and isolates its links; a second one, or Es
   assert.equal(s.findAll("[data-near]").length, 0);
 });
 
-test("one tab stop: the arrows walk a group and go from one group to the next, Enter chooses", async () => {
+test("one tab stop: the arrows walk a group and go from one group to the next, Enter chooses", async (t) => {
+  held(t);
   const { s, say } = await chosen();
   const stop = () => s.findAll("[data-node][tabindex='0']").map((e) => e.getAttribute("data-node"));
   assert.equal(stop().length, 1);
@@ -128,12 +130,13 @@ test("one tab stop: the arrows walk a group and go from one group to the next, E
   assert.equal(node(s, stop()[0]!).getAttribute("aria-pressed"), "true");
 });
 
-test("the Director who acts is enlarged and says what they do, over every agent, under reduced motion too", async () => {
+test("the Director who acts is enlarged and says what they do, over every agent, under reduced motion too", async (t) => {
+  const { waiting } = held(t);
   const lines = [line(1, { actor: "director", actor_name: "director", player: "", player_name: "", role: "judges" }), line(2, { actor: "s2", player: "bo", player_name: "Bo" })];
   const s = await stage({ net: dayNetwork(DAY, lines, BOARDS), reduced: true });
   assert.equal(node(s, "a:director").hasAttribute("data-act"), true);
   const say = s.find("[data-test=day-say]")!;
   assert.equal(say.textContent, "décide");
   assert.ok(s.findAll("[data-type=a]").every((a) => a.compareDocumentPosition(say) & Node.DOCUMENT_POSITION_FOLLOWING));
-  assert.equal(frames.length, 0);
+  assert.equal(waiting.length, 0);
 });
