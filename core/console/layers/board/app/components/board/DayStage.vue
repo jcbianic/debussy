@@ -2,11 +2,12 @@
 // The network of a day at its minute `i` (card 671). Vue makes and removes the nodes; the frame loop moves them, writing their
 // attributes through references, never through a reactive state; at rest nothing runs.
 import type { DirectorSpeaker } from "~/utils/persona";
+import type { JournalLine } from "~/utils/journal";
 import type { DayNet, DayNode } from "../../utils/boardDay";
 import type { DayPoint } from "../../utils/boardDayPlace";
 
-const props = withDefaults(defineProps<{ net: DayNet; i: number; day: string; director: DirectorSpeaker | null; selected?: string | null; reduced?: boolean }>(), { selected: null, reduced: undefined });
-const emit = defineEmits<{ select: [id: string | null] }>();
+const props = withDefaults(defineProps<{ net: DayNet; i: number; day: string; director: DirectorSpeaker | null; selected?: string | null; reduced?: boolean; speed?: number; latest?: string }>(), { selected: null, reduced: undefined, speed: 1, latest: "" });
+const emit = defineEmits<{ select: [id: string | null]; day: [day: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const VERB: Record<string, Parameters<typeof tongue.value.label>[0]> = {
@@ -37,7 +38,7 @@ const act = computed(() => {
   const found = dayActing(net.value, props.i);
   if (!found) return null;
   const text = tongue.value.label(VERB[found.act]!);
-  return { ...found, text, w: measure(text, 11.5) + 18 };
+  return { ...found, text, icon: journalLineIcon({ kind: "", role: found.act as JournalLine["role"] }), w: measure(text, 11.5) + 31 };
 });
 const names = computed(() => (place.value ? labelsAt(net.value, place.value, frame.value, box.value, measure, { on: focus.value, near: near.value, act: act.value }) : {}));
 
@@ -167,9 +168,12 @@ const tip = computed(() => {
 
 <template>
   <div ref="stage" class="day-net" data-test="day-net">
-    <p v-if="!net.nodes.length" class="day-net__empty" data-test="day-empty">{{ t("board.network.empty", { day: dayLabel(day, 0, "UTC", tongue) }) }}</p>
+    <div v-if="!net.nodes.length" class="day-net__empty" data-test="day-empty">
+      <p>{{ t("board.network.empty", { day: dayLabel(day, 0, "UTC", tongue) }) }}</p>
+      <button v-if="latest" type="button" class="day-net__go" @click="emit('day', latest)">{{ t("board.network.day.latest", { day: dayLabel(latest, 0, "UTC", tongue) }) }}</button>
+    </div>
     <template v-else-if="place">
-    <BoardDaySky ref="sky" :net="net" :i="i" :width="box.width" :height="box.height" :narrow="place.narrow" :calm="calm" :focus="focus" :spot="spot" @wake="kick()" />
+    <BoardDaySky ref="sky" :net="net" :i="i" :width="box.width" :height="box.height" :narrow="place.narrow" :calm="calm" :focus="focus" :spot="spot" :speed="speed" @wake="kick()" />
     <svg class="day-net__world" :viewBox="`0 0 ${box.width} ${box.height}`" role="group" :aria-label="t('board.network.label')" :data-narrow="place.narrow || undefined" :data-iso="focus ? '' : undefined"
       @pointermove="over" @pointerleave="hover = null" @click="click" @keydown="key" @focusin="keyboard" @focusout="hover = null">
       <text v-for="g in groups" :key="g.id" :ref="hold(`name:${g.id}`)" class="day-net__group" :data-group="g.id" :data-off="!g.named || undefined"><tspan>{{ g.name }}</tspan><tspan dx="5">{{ g.n }}</tspan></text>
@@ -195,7 +199,8 @@ const tip = computed(() => {
       </g>
       <g v-if="act && place.pos[act.id]" :key="act.id" :ref="hold(`say:${act.id}`)" class="day-net__say" data-test="day-say">
         <rect :x="-act.w / 2" y="-9" :width="act.w" height="18" rx="9" />
-        <text y="4">{{ act.text }}</text>
+        <foreignObject :x="8 - act.w / 2" y="-5.5" width="11" height="11"><UIcon :name="act.icon" class="day-net__verb" aria-hidden="true" /></foreignObject>
+        <text x="8" y="4">{{ act.text }}</text>
       </g>
     </svg>
     <div v-if="tip" class="day-net__tip" :style="tip.style"><b>{{ tip.name }}</b><span>{{ tip.sub }}</span></div>

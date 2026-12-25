@@ -41,7 +41,7 @@ test("today is followed by the lines after the last one; a past day is never rea
   gateway.calls.length = 0;
   const past = await mountComposable(() => useBoardDay(() => "1969-12-31"));
   await tick(61_000);
-  assert.equal(gateway.to("GET /api/journal").length, 1);
+  assert.equal(gateway.to("GET /api/journal").filter((c) => c.query?.day || c.query?.after).length, 1, "but for the day it points to, having none");
   await past.unmount();
 });
 
@@ -77,5 +77,13 @@ test("the lines written before midnight are read once more after it, then the da
   const reads = gateway.to("GET /api/journal").length;
   await tick(61_000);
   assert.equal(gateway.to("GET /api/journal").length, reads);
+  await unmount();
+});
+
+test("an empty day names the last day that has lines, asked then alone", async () => {
+  gateway.on("GET /api/journal", (call: { query?: Record<string, unknown> }) => ({ lines: call.query!.day ? [] : [line(1, "1969-12-20")], more: false, day: call.query!.day ? String(call.query!.day) : "1969-12-20" }));
+  const { result, unmount } = await mountComposable(() => useBoardDay(() => "1969-12-31"));
+  await tick(0);
+  assert.equal(result.latest.value, "1969-12-20");
   await unmount();
 });

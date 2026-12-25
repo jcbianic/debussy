@@ -65,6 +65,17 @@ export function useBoardDay(day: () => string) {
   }
   usePolling(follow, { key: day });
 
+  // A day without a line points to the last one that has some (the journal read without a day says it).
+  const latest = ref("");
+  watch(() => [day(), lines.value?.length === 0] as const, async ([of, empty]) => {
+    latest.value = "";
+    if (!empty) return;
+    try {
+      const last = (await page({})).day;
+      if (of === day() && last !== of) latest.value = last;
+    } catch { /* the sentence stands without its button */ }
+  }, { immediate: true });
+
   const failure = computed(() => failed.value || (error.value ? errorText(error.value, tongue.value) : ""));
-  return { lines, failure };
+  return { lines, failure, latest };
 }

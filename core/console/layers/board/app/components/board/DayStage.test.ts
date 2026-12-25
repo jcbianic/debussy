@@ -140,3 +140,17 @@ test("the Director who acts is enlarged and says what they do, over every agent,
   assert.ok(s.findAll("[data-type=a]").every((a) => a.compareDocumentPosition(say) & Node.DOCUMENT_POSITION_FOLLOWING));
   assert.equal(waiting.length, 0);
 });
+
+test("the pill of the Director who acts carries the icon of the verb", async () => {
+  const lines = [line(1, { actor: "director", actor_name: "director", player: "", player_name: "", role: "judges" })];
+  const s = await stage({ net: dayNetwork(DAY, lines, BOARDS), reduced: true });
+  assert.equal(s.find("[data-test=day-say] [data-icon]")!.getAttribute("data-icon"), "i-lucide-gavel");
+});
+
+test("an empty day offers the last one that has lines", async () => {
+  const s = await stage({ net: dayNetwork(DAY, [], BOARDS), latest: "2026-11-27" });
+  const go = s.find("[data-test=day-empty] button") as HTMLButtonElement;
+  assert.match(go.textContent!, /vendredi 27 novembre/);
+  go.click();
+  assert.deepEqual(s.emitted.day, [["2026-11-27"]]);
+});

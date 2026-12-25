@@ -8,6 +8,8 @@
       "artifacts": "Artefacts",
       "repositories": "Dépôts",
       "empty": "Aucune ligne au journal le {day}.",
+      "day": { "label": "Jour du journal", "before": "Jour précédent", "after": "Jour suivant", "latest": "Voir le {day}" },
+      "replay": { "label": "Rejeu", "play": "Lecture", "pause": "Pause", "cursor": "Heure du rejeu", "speed": "Vitesse", "live": "En direct", "back": "Direct", "over": "Fin du jour", "end": "Fin", "hour": "{h} h" },
       "act": { "judges": "décide", "answers": "répond", "says": "écrit", "opens": "ouvre une carte", "moves": "déplace", "asks": "demande", "edits": "modifie", "acts": "agit" },
       "kind": { "a": "Agent", "c": "Carte", "f": "Artefact", "r": "Dépôt" },
       "side": { "label": "Lignes du moment", "rows": "Lignes", "close": "Tout montrer", "openCard": "Ouvrir la carte", "openAgent": "Ouvrir sa page", "nothing": "Rien encore à cette heure." },

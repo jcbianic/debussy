@@ -4,7 +4,7 @@
 import type { DayNet } from "../../utils/boardDay";
 import type { Sky, Spark } from "../../utils/boardDaySparks";
 
-const props = defineProps<{ net: DayNet; i: number; width: number; height: number; narrow: boolean; calm: boolean; focus: string | null; spot: (id: string) => { x: number; y: number } | undefined }>();
+const props = defineProps<{ net: DayNet; i: number; width: number; height: number; narrow: boolean; calm: boolean; focus: string | null; speed?: number; spot: (id: string) => { x: number; y: number } | undefined }>();
 const emit = defineEmits<{ wake: [] }>();
 
 const canvas = ref<HTMLCanvasElement | null>(null);
@@ -116,7 +116,7 @@ const redraw = () => { paint(performance.now()); emit("wake"); };
 function fire() {
   if (sky && (sky.day !== props.net.day || props.i < shown || props.i - shown > 1)) { sky = null; balls = []; waves = []; }   // a jump or a step back: nothing carries over
   shown = props.i;
-  const got = dayFire(props.net, props.i, sky, { flying: balls.length, narrow: props.narrow, calm: props.calm });
+  const got = dayFire(props.net, props.i, sky, { flying: balls.length, narrow: props.narrow, calm: props.calm, speed: props.speed });
   sky = got.sky;
   balls.push(...got.sparks);
   const act = dayActing(props.net, props.i);
