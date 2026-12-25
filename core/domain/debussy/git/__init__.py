@@ -4,7 +4,7 @@ core runs `git` or `gh` (`test_the_core_runs_git_only_in_its_module`), names a g
 or composes the arguments of a verb it has (`test_the_core_composes_no_argument_of_a_verb_the_module_git_has`). Here:
 
     from debussy.git import Gh, branch_changes, locate
-    Gh(gh).issues(repository, state, assignee, milestone)   the issues of a repository on GitHub, read by `gh` (to arm a card from one);
+    Gh(gh).issues(repository, state, assignee, milestone, labels=…)   the issues of a repository on GitHub, read by `gh` (to arm a card from one);
                                              what `gh` said is kept 60 s in memory, `fresh=True` reads anew, an error is never kept
     Gh(gh).pull(url)                         the state, title, head and base of a pull request, or None (what a link deposited shows, and
                                              what a diff is read on, card 189)

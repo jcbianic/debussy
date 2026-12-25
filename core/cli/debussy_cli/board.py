@@ -64,17 +64,18 @@
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the board not empty, the quota, the places)
     debussy board routine run --id ID --routine R [--json]
         the routine's card opened now, whatever holds it back, written as who runs it (the Director outside a session)
-    debussy board routine on|off --id ID --routine R [--json]
+    debussy board routine on --id ID --routine R [--json]
+    debussy board routine off --id ID --routine R [--why LINE] [--json]
         the routine switched on again, or off, on this machine: off, the pass opens none of its cards; kept by the ledger, never in the
         board's file
     debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--status S]
-                        [--repository RID] [--json]
+                        [--labels A [--labels B …]] [--repository RID] [--json]
     debussy board group --id ID --group G --pulls [--labels A [--labels B …]] [--assignee LOGIN] [--repository RID] [--json]
         a pull request group instead (card 442): the open pull requests that carry all its labels (--labels is repeated; without --labels: every open pull request, 100 at most),
         assigned to anyone unless --assignee says; no milestone, no status, no state (exit 2); `debussy card pulls` lists them
         one of the board's issue groups set, a card may be armed from (`debussy card arm`): the issues of one of its repositories (--repository:
         its id in the board; default: the default one; exit 2 for one it does not have) by their
-        filters (assignee: @me by default, "" for anyone); this machine's, kept by the ledger, never in the board's file
+        filters (assignee: @me by default, "" for anyone; --labels: the issues carry all of them); this machine's, kept by the ledger, never in the board's file
     debussy board ungroup --id ID --group G [--json]
         one of the board's issue groups removed
     debussy board lot --id ID --name N [--goal TEXT] [--landed | --abandoned | --open] [--json]
@@ -754,7 +755,8 @@ def routine_text(x: RoutineState) -> str:
     asks = ", ".join(
         [*([f"quota {r.quota}"] if r.quota else []), *([f"{r.places} place(s)"] if r.places else []), *(["empty board"] if r.empty else [])]
     )
-    line = f"{r.id} « {r.label} »: every {every_text(r.every)}, {'on' if x.on else 'off'}" + (f", asks {asks}" if asks else "")
+    arms = f", arms an issue of group {r.arms.group} as {r.arms.type}" if r.arms else ""
+    line = f"{r.id} « {r.label} »: every {every_text(r.every)}, {'on' if x.on else 'off'}" + (f", asks {asks}" if asks else "") + arms
     line += f"; last card {x.card} at {x.last_at}, next {x.next_at}" if x.card else "; never opened a card"
     return line + (f"; held: {x.held} ({x.why})" if x.held else "; nothing holds it")
 
@@ -837,10 +839,16 @@ def routine_on(id: Id = "", routine: Routine = "", as_json: Json = False) -> Non
 
 @routine_app.command("off")
 @guarded
-def routine_off(id: Id = "", routine: Routine = "", as_json: Json = False) -> None:
+def routine_off(
+    id: Id = "",
+    routine: Routine = "",
+    why: Annotated[str, typer.Option("--why", help="Why, one line: kept with who switched it off, and said where the routine is.")] = "",
+    as_json: Json = False,
+) -> None:
     """Switch a routine off, on this machine: the pass opens none of its cards until it is switched on."""
     debussy = wiring.debussy()
-    output(debussy.boards.switch_routine(_needed(id), _routine(routine), False, caller_of(debussy)), as_json, routine_text)
+    off = debussy.boards.switch_routine(_needed(id), _routine(routine), False, caller_of(debussy), why)
+    output(off, as_json, routine_text)
 
 
 Group = Annotated[str, typer.Option("--group", help="The issue group, by id (a word).")]
@@ -867,7 +875,9 @@ def group(
     pulls: Annotated[
         bool, typer.Option("--pulls", help="A group of open pull requests, read by --labels (without: all of them), instead of issues.")
     ] = False,
-    labels: Annotated[list[str] | None, typer.Option("--labels", help="A label the pull requests all carry (repeat it).")] = None,
+    labels: Annotated[
+        list[str] | None, typer.Option("--labels", help="A label the issues, or the pull requests, all carry (repeat it).")
+    ] = None,
     as_json: Json = False,
 ) -> None:
     """Set one of a board's issue groups, or with --pulls one of its pull request groups (a new one, or its filters): a card may be armed from them."""

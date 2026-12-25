@@ -22,6 +22,8 @@ export function boardUntilText(at: string, now: number, { t }: Tongue): string {
 
 export const BOARD_ROUTINE_HELD: Record<string, MessageKey> = {
   off: tk("board.routines.held.off"),
+  group: tk("board.routines.held.group"),
+  live: tk("board.routines.held.live"),
   paused: tk("board.routines.held.paused"),
   running: tk("board.routines.held.running"),
   waiting: tk("board.routines.held.waiting"),
@@ -33,7 +35,7 @@ export const boardRoutineHeld = (held: string, { label }: Tongue): string => (BO
 
 export const boardRoutineTone = (held: string): "warn" | undefined => (["waiting", "running", "nonempty"].includes(held) ? undefined : "warn");
 
-export const BOARD_ROUTINE_BLOCKING = ["off", "quota", "places"];
+export const BOARD_ROUTINE_BLOCKING = ["off", "group", "live", "quota", "places"];
 
 export const boardRoutinesBlocked = (routines: readonly BoardRoutine[]): number => routines.filter((r) => BOARD_ROUTINE_BLOCKING.includes(r.held)).length;
 
@@ -73,6 +75,24 @@ export function boardRoutineCardState(card: Pick<BoardRoutineCard, "state" | "ar
   return doing ? `${label} · ${doing}` : label;
 }
 
-export const boardRoutineCardsCount = (shown: number, total: number, { t }: Tongue): string => (total > shown ? t("board.routines.cardsCount", { shown, total }) : String(total));
+/** The count of « Ses cartes »: `lines` drawn from the `read` cards of `total`. Cut short, lines that group two cards are not counted
+ * against cards: how many lines the unread ones would make is unknown, so it says the latest lines alone. */
+export function boardRoutineCardsCount(lines: number, read: number, total: number, { t }: Tongue): string {
+  if (total <= read) return String(lines);
+  return lines < read ? t("board.routines.cardsLatest", { n: lines }) : t("board.routines.cardsCount", { shown: read, total });
+}
 
 export const boardRoutineLabel = (routines: readonly BoardRoutine[], id: string): string => routines.find((r) => r.routine.id === id)?.routine.label ?? id;
+
+/** What the routine may still arm before the bound (card 670): the fewer of the room under it and the issues left, at the mean cost of a card of the board. Null when one of the three is not read. */
+export function boardRoutineReach(live: { have: number | null; need: number | null } | undefined, left: number | null, mean: number | null): { cards: number; usd: number } | null {
+  if (live?.have == null || live.need == null || left === null || mean === null) return null;
+  const cards = Math.max(0, Math.min(live.need - live.have, left));
+  return { cards, usd: cards * mean };
+}
+
+/** « Ses cartes » (card 670): a card that picked an issue and the card it armed make one row, numbered by the one that picked (`n`) and drawn from the armed one. */
+export function boardRoutineRows<C extends { id: number; picked_by: number }>(cards: readonly C[]): { n: number; card: C; armed: boolean }[] {
+  const armed = new Set(cards.map((c) => c.picked_by).filter(Boolean));
+  return cards.filter((c) => c.picked_by || !armed.has(c.id)).map((c) => ({ n: c.picked_by || c.id, card: c, armed: !!c.picked_by }));
+}

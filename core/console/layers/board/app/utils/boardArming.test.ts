@@ -17,7 +17,7 @@ test("the arming form names its group, the board's first by default, its issue c
   assert.equal(boardArmingGroup([], emptyBoardArming()), undefined);
   assert.deepEqual(toBoardArmRequest("p", { group: "v5", issue: 12, query: "tab", status: "" }), { board: "p", group: "v5", issue: 12 });
   const issue = { ref: "a/b#12", number: 12, title: "t", url: "", body: "", state: "open", assignees: [], milestone: "", labels: [], updated_at: "", projects: [{ project: "Roadmap", status: "Todo" }] };
-  const armable = { board: "p", repository: "a/b", group: groups[0]!, statuses: ["Todo"], issues: [{ issue, card: null }] };
+  const armable = { board: "p", repository: "a/b", group: groups[0]!, statuses: ["Todo"], left: 1, issues: [{ issue, card: null, past: null }] };
   assert.equal(boardChosenIssue(armable, { group: "", issue: 12, query: "", status: null }), issue);
   assert.equal(boardChosenIssue(armable, { group: "", issue: 7, query: "", status: null }), null);
   assert.equal(boardArmingStatus(groups, emptyBoardArming()), "Todo");
@@ -43,6 +43,6 @@ test("442:C9 a pull request group's form starts with no assignee and no label, i
   assert.deepEqual(form, { id: "remises", label: "Remises", kind: "pulls", labels: "remise:backend, api", state: "open", assignee: "", milestone: "", status: "", repository: "" });
   assert.deepEqual(toBoardGroupRequest({ ...form, id: " remises ", labels: " remise:backend , api,, ", milestone: "v2", status: "Todo" }),
     { id: "remises", label: "Remises", kind: "pulls", labels: ["remise:backend", "api"], state: "open", assignee: "", milestone: "", status: "", repository: "" });
-  assert.deepEqual(toBoardGroupRequest({ ...emptyBoardGroup(), id: "todo", label: " À faire ", labels: "ignored", milestone: "v2" }),
-    { id: "todo", label: "À faire", kind: "issues", labels: [], state: "open", assignee: "@me", milestone: "v2", status: "", repository: "" });
+  assert.deepEqual(toBoardGroupRequest({ ...emptyBoardGroup(), id: "todo", label: " À faire ", labels: " framed, api ", milestone: "v2" }),
+    { id: "todo", label: "À faire", kind: "issues", labels: ["framed", "api"], state: "open", assignee: "@me", milestone: "v2", status: "", repository: "" });
 });

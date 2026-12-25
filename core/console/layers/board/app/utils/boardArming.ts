@@ -12,7 +12,7 @@ export const boardIssueStateText = (state: string, { label }: Tongue): string =>
 export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, kind: g.kind, labels: g.labels.join(", "), state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status, repository: g.connected ? g.repository : "" });
 export const toBoardGroupRequest = (f: BoardGroupForm): Schemas["GroupIssues"] => {
   const pulls = f.kind === "pulls";
-  return { ...f, id: f.id.trim(), label: f.label.trim(), labels: pulls ? f.labels.split(",").map((l) => l.trim()).filter(Boolean) : [], milestone: pulls ? "" : f.milestone, status: pulls ? "" : f.status };
+  return { ...f, id: f.id.trim(), label: f.label.trim(), labels: f.labels.split(",").map((l) => l.trim()).filter(Boolean), milestone: pulls ? "" : f.milestone, status: pulls ? "" : f.status };
 };
 export type BoardArmable = Schemas["ArmableIssues"];
 export type BoardIssue = Schemas["IssueView"];

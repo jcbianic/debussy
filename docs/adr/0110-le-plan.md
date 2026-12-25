@@ -36,6 +36,8 @@ carte) ou `BLOCKED` (T2, avec ses bloqueurs). Aucune variante de `Change` ne tou
 c'est le type qui le garantit. Card crée puis Plan inscrit, sans transaction commune ; une carte née sans être inscrite reste visible
 sur son board et rien n'est perdu. **Armer est l'acte du Directeur seul** (amendement, carte 346) : armer lance la production et consomme du
 budget, donc `arm` répond `DIRECTOR` à tout appelant qui n'est pas le Directeur, une session comprise, avant le verrou et avant Card.
+*Amendé (carte 670)* : `plans.arm` reste au Directeur ; hors du plan, une routine qu'il a allumée arme aussi une issue, par
+`Cards.create(Arm)` de sa carte, sous ce que son `arms` dit et sous la borne de l'instance (ADR 0041). Seul le Directeur l'allume.
 
 **D4. Les horizons sont dans `plans/plan.toml`, et le ledger garde la dernière définition valide.** Le fichier déclare les horizons
 dans l'ordre (par défaut *now*, *next*, *later*). `plans.sync()` le relit là où `boards.sync` relit les boards : si le fichier est

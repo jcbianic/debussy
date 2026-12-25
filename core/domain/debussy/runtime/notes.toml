@@ -132,3 +132,12 @@ La note de la carte 573 (élargir le type des mères à tous les états des autr
 
 Geste : dans les briefs, dis au handler d'une mère de la déplacer lui-même. Pour lui donner le type des mères : `debussy card type --id <carte> --to <type>`.
 '''
+
+[[note]]
+version = "0.3.0-nightly.10"
+title = "La carte d'une routine sans `arms` n'arme plus rien (carte 670)"
+text = '''
+La session d'une carte ouverte par une routine armait librement (`debussy card arm`). Elle est maintenant refusée (ROUTINE_ARMS) si sa routine ne déclare pas `arms`, et depuis une PR dans tous les cas.
+
+Geste : pour chaque routine dont la consigne fait armer une carte, dans `boards/<id>.toml`, donne-lui `arms = { group = "<groupe d'issues>", type = "<type de carte>" }`, et dans `debussy.toml` règle la borne (`[routines]` puis `live = <nombre>`). Sa consigne arme avec `debussy card arm --board <id> --issue N --why "…"`. Vérifie avec `debussy board routines --id <id>`.
+'''

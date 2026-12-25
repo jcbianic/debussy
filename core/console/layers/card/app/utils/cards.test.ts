@@ -30,17 +30,17 @@ test("an artifact is served by its line, and shown when it is an image", () => {
 });
 
 test("an option that asks for a note is chosen once it is written", () => {
-  assert.equal(cardCanChoose({ id: "go", label: "Go", green: true, note: false }, ""), true);
-  assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true }, "  "), false);
-  assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true }, "Trop lent."), true);
-  assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true }, "", 2), true, "560: comments that go with the verdict say what the note would");
-  assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true }, "", 0), false);
+  assert.equal(cardCanChoose({ id: "go", label: "Go", green: true, note: false, closes: false }, ""), true);
+  assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true, closes: false }, "  "), false);
+  assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true, closes: false }, "Trop lent."), true);
+  assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true, closes: false }, "", 2), true, "560: comments that go with the verdict say what the note would");
+  assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true, closes: false }, "", 0), false);
 });
 
 test("the main option is the green one while the note is empty, the first that asks for a note once one is written", () => {
-  const go = { id: "go", label: "Go", green: true, note: false };
-  const revise = { id: "revise", label: "Réviser", green: false, note: true };
-  const drop = { id: "drop", label: "Abandonner", green: false, note: true };
+  const go = { id: "go", label: "Go", green: true, note: false, closes: false };
+  const revise = { id: "revise", label: "Réviser", green: false, note: true, closes: false };
+  const drop = { id: "drop", label: "Abandonner", green: false, note: true, closes: false };
   assert.equal(cardMainOption([go, revise, drop], "")?.id, "go");
   assert.equal(cardMainOption([go, revise, drop], "  \n ")?.id, "go");
   assert.equal(cardMainOption([go, revise, drop], "Trop lent.")?.id, "revise");
@@ -49,11 +49,11 @@ test("the main option is the green one while the note is empty, the first that a
 });
 
 test("an option is quiet when it is neither the green one nor the first that asks for a note", () => {
-  const go = { id: "go", label: "Go", green: true, note: false };
-  const revise = { id: "revise", label: "Réviser", green: false, note: true };
-  const drop = { id: "drop", label: "Abandonner", green: false, note: true };
-  const ok = { id: "ok", label: "Validé", green: true, note: false };
-  const fix = { id: "fix", label: "Corriger", green: false, note: true };
+  const go = { id: "go", label: "Go", green: true, note: false, closes: false };
+  const revise = { id: "revise", label: "Réviser", green: false, note: true, closes: false };
+  const drop = { id: "drop", label: "Abandonner", green: false, note: true, closes: false };
+  const ok = { id: "ok", label: "Validé", green: true, note: false, closes: false };
+  const fix = { id: "fix", label: "Corriger", green: false, note: true, closes: false };
   const quiet = (options: typeof go[]) => options.filter((o) => cardOptionQuiet(options, o.id)).map((o) => o.id);
   assert.deepEqual(quiet([go, revise, drop]), ["drop"]);
   assert.deepEqual(quiet([ok, fix]), []);
@@ -346,7 +346,7 @@ test("cardTabPath opens the card on a type's tab, the type encoded", () => {
   assert.equal(cardTabPath({ id: 12 }, "a b/c"), "/cards/12?vue=a%20b%2Fc");
 });
 
-const OK = { id: "ok", label: "Validé", green: true, note: false }, FIX = { id: "fix", label: "Corriger", green: false, note: true }, BACK = { id: "back", label: "Reprendre", green: false, note: false };
+const OK = { id: "ok", label: "Validé", green: true, note: false, closes: false }, FIX = { id: "fix", label: "Corriger", green: false, note: true, closes: false }, BACK = { id: "back", label: "Reprendre", green: false, note: false, closes: false };
 
 test("the consequences say, per option, what its data says: the way it opens, the note it takes", () => {
   const [ok, fix, back] = cardConsequences([OK, FIX, BACK], FR_TONGUE);
@@ -356,6 +356,16 @@ test("the consequences say, per option, what its data says: the way it opens, th
   assert.equal(back!.text, "Renvoie au handler avec la note ; le verdict sera redemandé après un nouveau dépôt. Note facultative.");
   assert.equal(cardConsequences([{ ...OK, note: true }], FR_TONGUE)[0]!.text, "Ouvre la suite. Note requise.");
   assert.deepEqual(cardConsequences([], FR_TONGUE), []);
+});
+
+test("an option that closes says so; on a card a routine armed it adds that the issue stays open; the others say what they said", () => {
+  const drop = { ...BACK, id: "drop", closes: true, note: true };
+  const [ok, fix, plain] = cardConsequences([OK, FIX, drop], FR_TONGUE);
+  assert.equal(plain!.text, "Ferme la carte et sa PR. Note requise.");
+  assert.equal(fix!.text, "Renvoie au handler avec la note ; le verdict sera redemandé après un nouveau dépôt. Note requise.");
+  const armed = cardConsequences([OK, FIX, drop], FR_TONGUE, "", undefined, true);
+  assert.equal(armed[2]!.text, "Ferme la carte et sa PR. L'issue reste ouverte : la routine ne la reprend pas, vous pouvez la réarmer. Note requise.");
+  assert.deepEqual([armed[0], armed[1]], [ok, fix]);
 });
 
 test("a decision is taken on a piece: its type's label and version, the deposit's time and author; none without a deposit", () => {

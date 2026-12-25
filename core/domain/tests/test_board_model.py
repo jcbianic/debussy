@@ -11,7 +11,7 @@ from debussy.board import grammar, poste, prompts
 from debussy.board import model as m
 from debussy.board.definition import Repository
 from debussy.card import BOARD_ID
-from debussy.cycle import Cycles, Facts, fold
+from debussy.cycle import Cycles, DecisionView, Facts, fold
 from debussy.cycle import model as c
 from debussy.kernel.errors import DomainError, Kind
 
@@ -510,6 +510,11 @@ def test_the_starter_is_a_valid_board_with_its_name():
         (minimal(DECISION.format(options='{ id = "go" }')), "types[0].decisions[0].options : au moins une option verte"),
         (minimal(DECISION.format(options='{ id = "go", green = "yes" }')), "types[0].decisions[0].options[0].green : true ou false"),
         (minimal(DECISION.format(options='{ id = "go", green = true }, { id = "go" }')), "options : go est déclaré deux fois"),
+        (
+            minimal(DECISION.format(options='{ id = "go", green = true, closes = true }')),
+            "types[0].decisions[0].options[0].closes : une option verte ne ferme pas la carte",
+        ),
+        (minimal(DECISION.format(options='{ id = "go", closes = "yes" }')), "types[0].decisions[0].options[0].closes : true ou false"),
         (minimal(DECISION.format(options='{ id = "go", green = true, to = "x" }')), "options[0].to : clé inconnue"),
         (
             minimal(DECISION.format(options="") + 'on = ["diff"]\n'),
@@ -526,6 +531,12 @@ def test_the_starter_is_a_valid_board_with_its_name():
 )
 def test_a_mistake_is_refused_with_its_place(text, where):
     assert where in refused(text)
+
+
+def test_an_option_says_that_it_closes_the_card():
+    options = '{ id = "go", green = true }, { id = "drop", closes = true }'
+    decision = grammar.parse(minimal(DECISION.format(options=options))).cards.types[0].decisions[0]
+    assert [DecisionView.of(decision).options[i].closes for i in (0, 1)] == [False, True]
 
 
 def sorting(sort):

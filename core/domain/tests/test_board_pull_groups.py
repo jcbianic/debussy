@@ -41,11 +41,11 @@ def test_a_pull_group_without_labels_is_set_and_says_it_reads_every_open_pull_re
     assert g.criteria == "toutes les PR ouvertes (100 au plus)"
 
 
-@pytest.mark.proves("473:C7")
-def test_labels_stay_refused_on_an_issue_group(board):
-    with pytest.raises(DomainError) as e:
-        board.boards.group("p", GroupIssues(id="bugs", labels=["a"]))
-    assert e.value.kind.name == "INVALID"
+def test_an_issue_group_is_read_by_its_labels_too_and_says_them_in_its_criteria(board):
+    got = board.boards.group("p", GroupIssues(id="framed", assignee="", labels=[" framed ", "api", "framed", ""]))
+    (g,) = got.groups
+    assert (g.kind, g.labels) == ("issues", ["framed", "api"])
+    assert g.criteria == "ouvertes · labels framed, api"
 
 
 @pytest.mark.proves("442:C7")

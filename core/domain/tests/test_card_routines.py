@@ -4,10 +4,11 @@ the interface, on an in-memory ledger and a clock a test sets (`world.at`)."""
 
 import pytest
 
-from debussy.board import SetCapacity, SetPause
-from debussy.card import Change, NewCard, RoutineRun
+from debussy.board import GroupIssues, SetCapacity, SetPause
+from debussy.card import Arm, Change, NewCard, RoutineRun
 from debussy.card.store import CardStore
-from debussy.kernel.caller import director
+from debussy.git import Issue
+from debussy.kernel.caller import Caller, director
 from debussy.kernel.errors import DomainError, Kind, refused
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
@@ -207,7 +208,7 @@ def test_nothing_opens_while_the_board_is_paused_and_the_routine_goes_on_when_it
 
 def test_a_routine_switched_off_opens_nothing_until_it_is_switched_on_again(hyg):
     s = hyg.boards.switch_routine("hyg", "architecture", False)
-    assert (s.on, s.held, s.why) == (False, "off", "coupée sur cette machine")
+    assert (s.on, s.held, s.why) == (False, "off", "coupée par director")
     assert opened(hyg) == [] and state(hyg).on is False
     assert hyg.boards.switch_routine("hyg", "architecture", False).on is False
     assert hyg.boards.switch_routine("hyg", "architecture", True).on is True
@@ -321,7 +322,7 @@ def test_a_routine_switched_off_before_the_migration_still_is(tmp_path):
         old.db.execute("INSERT INTO card_routine_off (board, routine, since) VALUES ('hyg', 'architecture', '2026-11-01T08:00:00Z')")
     old.db.close()
     ledger = open_ledger(path, migrate=True)
-    assert [tuple(r) for r in ledger.db.execute("SELECT board, routine, since FROM board_routine_off")] == [
+    assert [tuple(r) for r in ledger.db.execute("SELECT board, routine, since FROM board_routine_switch")] == [
         ("hyg", "architecture", "2026-11-01T08:00:00Z")
     ]
     tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -420,3 +421,172 @@ def test_a_routine_no_longer_declared_still_lists_its_cards(hyg):
     card = run(hyg)
     hyg.define("hyg", HYGIENE.split("[[routines]]")[0])
     assert [c.id for c in hyg.cards.list(board="hyg", routine="architecture").cards] == [card]
+
+
+BOUNDED = """
+[board]
+name = "Relance"
+
+[[types]]
+id = "feature"
+
+[[types]]
+id = "armement"
+handler = "arming-agent"
+
+[[states]]
+id = "todo"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[routines]]
+id = "relance"
+every = "1h"
+type = "armement"
+title = "Armer une issue"
+arms = { group = "framed", type = "feature" }
+[routines.when]
+quota = "ok"
+places = 1
+"""
+
+
+def bound(w, text="[routines]\nlive = 20\n"):
+    (w.folder.parent / "debussy.toml").write_text(text)
+
+
+@pytest.fixture
+def relance(world):
+    world.define("rel", BOUNDED)
+    world.boards.group("rel", GroupIssues(id="framed", labels=["framed"], assignee=""))
+    world.boards.switch_routine("rel", "relance", True)  # one that arms is born off
+    bound(world)
+    world.at = at(0)
+    return world
+
+
+def relance_state(w):
+    (s,) = w.boards.routines("rel").routines
+    return s
+
+
+def fill(w, n):
+    return [w.cards.create(NewCard(title=f"Carte {i}", board="rel", type="feature")).id for i in range(n)]
+
+
+def checks(s):
+    return {c.id: (c.held, c.have, c.need) for c in s.checks}
+
+
+def test_a_routine_that_arms_opens_at_19_live_cards_and_is_held_at_20_with_the_count(relance):
+    fill(relance, 19)
+    assert relance_state(relance).held == ""
+    fill(relance, 1)
+    s = relance_state(relance)
+    assert (s.held, s.why) == ("live", "20 / 20 cartes vivantes")
+    assert checks(s)["live"] == (True, 20, 20)
+    assert opened(relance) == []
+
+
+def test_the_pass_opens_it_at_19(relance):
+    fill(relance, 19)
+    assert len(opened(relance)) == 1
+
+
+def test_neither_its_own_cards_nor_a_finished_card_count_and_a_sub_card_does(relance):
+    first, second = (relance.cards.create(RoutineRun("rel", "relance")).id for _ in range(2))
+    finish(relance, second)
+    done, parent = fill(relance, 2)
+    finish(relance, done)
+    relance.cards.create(NewCard(title="Sous-carte", board="rel", type="feature", parent=parent))
+    s = relance_state(relance)
+    assert relance.cards.get(str(first)).card.archived_at is None
+    assert checks(s)["live"] == (False, 2, 20)
+
+
+def test_without_a_bound_a_routine_that_arms_opens_nothing_on_its_own_but_runs_when_asked(relance):
+    bound(relance, "")
+    s = relance_state(relance)
+    assert s.held == "live" and "[routines] live" in s.why
+    assert opened(relance) == []
+    assert relance.cards.create(RoutineRun("rel", "relance")).routine == "relance"
+
+
+def test_a_bound_changed_in_the_file_holds_at_the_next_pass(relance):
+    fill(relance, 2)
+    bound(relance, "[routines]\nlive = 2\n")
+    assert opened(relance) == [] and relance_state(relance).held == "live"
+    bound(relance, "[routines]\nlive = 3\n")
+    relance.at = at(1)  # the file writes nothing to the ledger: the pass comes back to it by its age (ADR 0087, D7)
+    assert len(opened(relance)) == 1
+
+
+def test_run_now_passes_the_bound(relance):
+    fill(relance, 20)
+    assert relance.cards.create(RoutineRun("rel", "relance")).routine == "relance"
+
+
+def test_a_routine_whose_group_the_board_does_not_hold_is_held_and_names_it(relance):
+    relance.boards.ungroup("rel", "framed")
+    s = relance_state(relance)
+    assert (s.held, s.why) == ("group", "le board n'a pas de groupe d'issues « framed »")
+    assert opened(relance) == []
+
+
+def test_a_routine_that_arms_nothing_ignores_the_bound(hyg):
+    bound(hyg, "[routines]\nlive = 1\n")
+    hyg.cards.create(NewCard(title="Une autre carte", board="hyg"))
+    assert len(opened(hyg)) == 1
+
+
+def test_every_condition_is_said_at_a_read_even_when_another_holds_the_routine(relance):
+    relance.boards.set_capacity("rel", SetCapacity(value=3))
+    relance.boards.switch_routine("rel", "relance", False)
+    relance.quota = "bad"
+    s = relance_state(relance)
+    assert s.held == "off"
+    assert checks(s) == {"live": (False, 0, 20), "places": (False, 3, 1), "quota": (True, None, None)}
+
+
+def test_the_pass_does_not_ask_the_quota_of_a_routine_the_bound_holds(relance, monkeypatch):
+    asked: list[str] = []
+    monkeypatch.setattr(relance.boards, "_quota", asked.append)
+    fill(relance, 20)
+    assert opened(relance) == [] and asked == []
+
+
+PICKING = HYGIENE.replace('brief = "Cherche la dette."', 'brief = "Cherche la dette."\narms = { group = "framed", type = "work" }')
+
+
+def test_the_card_a_routine_armed_is_not_the_routine_s_last_card_and_counts_among_the_live_ones(hyg):
+    hyg.define("hyg", PICKING)
+    hyg.boards.switch_routine("hyg", "architecture", True)  # one that arms is born off
+    hyg.boards.group("hyg", GroupIssues(id="framed", assignee=""))
+    hyg.on_github["acme/produit"] = [Issue(12, "Marquée")]
+    bound(hyg, "[routines]\nlive = 1\n")
+    (chooser,) = opened(hyg)
+    session = Caller("session", hyg.cards.get(str(chooser)).handler.id)
+    hyg.cards.create(Arm(board="hyg", issue=12, why="La seule."), session)
+    finish(hyg, chooser)
+    hyg.at = at(31)
+    s = state(hyg)
+    assert (s.card, s.held, s.why) == (chooser, "live", "1 / 1 cartes vivantes")
+    bound(hyg, "[routines]\nlive = 2\n")
+    (second,) = opened(hyg)  # the card it armed still works, and the routine opens again
+    assert state(hyg).card == second
+
+
+def test_a_session_neither_switches_on_nor_runs_a_routine_that_arms_and_may_switch_it_off(hyg):
+    hyg.define("hyg", PICKING)
+    session = Caller("session", "id-0001")
+    assert hyg.boards.switch_routine("hyg", "architecture", False, session).on is False
+    for act in (
+        lambda: hyg.boards.switch_routine("hyg", "architecture", True, session),
+        lambda: hyg.cards.create(RoutineRun("hyg", "architecture"), session),
+    ):
+        with pytest.raises(DomainError) as e:
+            act()
+        assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR")
+    assert hyg.boards.switch_routine("hyg", "architecture", True, director("alice")).on is True

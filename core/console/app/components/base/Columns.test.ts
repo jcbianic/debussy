@@ -13,7 +13,7 @@ import { TILES_AT_ONCE } from "../../utils/near.ts";
 const quiet: PlacedActivity = { word: "manual", since: "", late: false, late_by: null, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: [], waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] };
 const placed = (id: number, at: string, awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   held: [],
-  card: { tuning: null, pull: "", pull_url: "", id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", board_name: "Flux", learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", requester: "director", director_name: "", state_label: "", type_label: "", director: "", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
+  card: { tuning: null, pull: "", pull_url: "", id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", board_name: "Flux", learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", requester: "director", director_name: "", state_label: "", type_label: "", director: "", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", picked_by: 0, parent: 0 },
   activity: { ...quiet, ...activity }, awaited, waiting: [], answered: [], outcome: "", out: [], follows: [], blockers: [], unblocks: [], arrived: 0, title_provisional: false, for_reader: true,
 });
 const COLUMNS: CardColumn[] = [
@@ -66,7 +66,7 @@ test("cards at a state the board does not declare are set apart, with their stat
 });
 
 test("a card shows what it awaits, as its board names it, and nothing when it awaits nothing", async () => {
-  const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
+  const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false, closes: false }] };
   const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, groups: [], drain: false, states: [
     { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(1, "review", [validation], { word: "awaits" }), placed(2, "review")] },
   ] }];
@@ -150,7 +150,7 @@ test("the page draws what holds a state's cards back in the head of a column tha
 });
 
 test("the verdict a tile offers is the page's to open: the columns relay it with the card's number", async () => {
-  const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
+  const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false, closes: false }] };
   const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 1, groups: [], drain: false, states: [
     { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(7, "review", [validation], { word: "awaits" })] },
   ] }];

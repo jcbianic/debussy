@@ -1,5 +1,10 @@
 {
   "card": {
+    "picked": {
+      "armed": "Armed by “{label}”: {why}",
+      "armedBare": "Armed by “{label}”",
+      "chosen": "chosen by card no. {n}"
+    },
     "title": "Cards",
     "one": "Card",
     "artifactTitle": "{label} · version {n}",
@@ -556,6 +561,8 @@
         "lands": "Validates; what follows goes on to “{step}”.",
         "opens": "Opens the way on.",
         "back": "Goes back to the handler with the note; the verdict is asked again after a new deposit.",
+        "closes": "Closes the card and its pull request.",
+        "issueStays": "The issue stays open: the routine does not take it again, you may arm it again.",
         "noteRequired": "Note required.",
         "noteOptional": "Note optional."
       },

@@ -65,8 +65,18 @@ class Posts(Protocol):
     def stage(self, state: str) -> Posting | None: ...
 
 
+class Arms(Protocol):
+    """What a routine's card may arm (card 670): an issue of the issue group `group`, into a card of `type`."""
+
+    @property
+    def group(self) -> str: ...
+    @property
+    def type(self) -> str: ...
+
+
 class Routine(Protocol):
-    """A routine a board declares (ADR 0041), as the card it opens reads it: its id, and the type, title and brief of its card."""
+    """A routine a board declares (ADR 0041), as the card it opens reads it: its id and label, the type, title and brief of its card,
+    and what that card may arm (None: nothing)."""
 
     @property
     def id(self) -> str: ...
@@ -76,6 +86,10 @@ class Routine(Protocol):
     def title(self) -> str: ...
     @property
     def brief(self) -> str: ...
+    @property
+    def label(self) -> str: ...
+    @property
+    def arms(self) -> Arms | None: ...
 
 
 class Rules(Protocol):

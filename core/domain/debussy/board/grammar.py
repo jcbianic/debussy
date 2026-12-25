@@ -177,6 +177,8 @@ whose grammar is this module's:
     options = [                         # one or more, at least one green
       { id = "go", label = "Go", green = true },               # green: it opens the condition `{ decision = "framing" }`
       { id = "revise", label = "Réviser", note = true },       # note: it is taken with a note, for the handler
+      { id = "drop", label = "Abandonner", closes = true },    # closes: said to whoever decides, never on a green option; the handler
+                                                               # closes the card and its pull request, the engine closes nothing
     ]
 
     [[types.journal]]                   # optional: the kinds of line its journal takes besides the core's, written by `Cards.write`
@@ -241,10 +243,17 @@ whose grammar is this module's:
     type = "work"                       # optional: the type of the card it opens, one the board declares (default: the first)
     title = "Hygiène d'architecture"    # required: the card's title, one line
     brief = "…"                         # optional: the card's text, what the task asks
+    on = false                          # optional: born switched off, it opens nothing until switched on (default: true; with
+                                        # `arms`, always: the Director alone switches it on, `on` says nothing)
     [routines.when]                     # optional: what must hold for it to open one, all of it (default: always)
     quota = "ok"                        # the account's quota at worst this level: ok | warn (an unknown quota passes)
     places = 1                          # at least this many places left in the board's capacity (1 to 99)
     empty = true                        # only when every card of the board is done or archived (none at work, at a verdict, aside)
+    [routines.arms]                     # optional: what its card may arm (default: it arms nothing). A routine that arms is born off; its
+                                        # card arms one issue that never had a card; it opens none once the board has `[routines] live`
+                                        # cards alive (`debussy.toml`); only the Director switches it on or runs it
+    group = "framed"                    # required: an issue of this issue group (one the board holds)
+    type = "work"                       # required: into a card of this type (one the board declares)
 
     [[repositories]]                    # optional: the repositories its cards move forward (ADR 0056); none: the instance's Product alone
     id = "app"                          # a word, unique in the board
@@ -320,6 +329,7 @@ from typing import Any, cast
 from debussy.artifact import AXES_MAX, AXIS_VALUES_MAX, FORMS, INTERACTIVES, ArtifactType
 from debussy.board import poste
 from debussy.board.definition import (
+    Arms,
     Definition,
     Member,
     Preset,
@@ -781,7 +791,7 @@ KEYS: dict[
         }
     ),
     "types.decisions": frozenset({"id", "label", "on", "options"}),
-    "types.decisions.options": frozenset({"id", "label", "green", "note"}),
+    "types.decisions.options": frozenset({"id", "label", "green", "note", "closes"}),
     "types.journal": frozenset({"id", "label", "by", "answers"}),
     "post": frozenset({"agents", "threshold", "brief", "tunable"}),
     "activity": frozenset({"first", "late"}),
@@ -792,7 +802,8 @@ KEYS: dict[
     "targets": frozenset({"cost", "lead", "stay", "usual"}),
     "targets.usual.figure": frozenset({"side", "low", "high"}),
     "test": frozenset({"id", "run", "cwd", "heavy", "report"}),
-    "routines": frozenset({"id", "label", "every", "type", "title", "brief", "when"}),
+    "routines": frozenset({"id", "label", "every", "type", "title", "brief", "when", "on", "arms"}),
+    "routines.arms": frozenset({"group", "type"}),
     "routines.when": frozenset({"quota", "places", "empty"}),
     "presets": frozenset({"id", "label", "capacity", "states", "paused"}),
     "presets.paused": frozenset({"states"}),
@@ -1404,7 +1415,10 @@ class _Reader:
     def option(self, o: dict[str, Any], at: str) -> Option:
         self.keys(o, at, "types.decisions.options")
         id = self.word(o.get("id"), f"{at}.id")
-        return Option(id, self.label(o.get("label"), id, f"{at}.label"), self.flag(o, "green", at), self.flag(o, "note", at))
+        green, note, closes = (self.flag(o, key, at) for key in ("green", "note", "closes"))
+        if green and closes:
+            raise self.bad(f"{at}.closes", "une option verte ne ferme pas la carte")
+        return Option(id, self.label(o.get("label"), id, f"{at}.label"), green, note, closes)
 
     def post(self, value: Any, at: str, function: str) -> Post:
         """A post of this function (ADR 0042, D3, amended): an agent; or, to say its threshold (D6) or its brief (ADR 0067), its long form,
@@ -1645,6 +1659,15 @@ class _Reader:
             quota,
             places,
             self.flag(when, "empty", f"{at}.when"),
+            self.flag({"on": True, **x}, "on", at) and "arms" not in x,  # one that arms is born off
+            self.arms(x["arms"], f"{at}.arms", types) if "arms" in x else None,
+        )
+
+    def arms(self, value: Any, at: str, types: set[str]) -> Arms:
+        t = self.table(value, at)
+        self.keys(t, at, "routines.arms")
+        return Arms(
+            self.word(t.get("group"), f"{at}.group"), self.ref(t.get("type"), f"{at}.type", types, "un type de carte du board ([[types]])")
         )
 
     def presets(self, value: Any, cards: Cycle) -> tuple[Preset, ...]:

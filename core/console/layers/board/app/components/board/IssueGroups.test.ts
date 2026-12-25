@@ -105,7 +105,8 @@ test("442:C9 a pull group is set from the form with its labels, without mileston
   const kinds = findAll("[data-test=board-group-kind] button");
   assert.deepEqual(kinds.map((b) => [b.textContent!.trim(), b.getAttribute("aria-pressed")]), [["Issues", "true"], ["PR", "false"]]);
   assert.ok(find("[data-test=board-group-milestone]"));
-  assert.equal(find("[data-test=board-group-labels]"), null);
+  assert.ok(find("[data-test=board-group-labels]"));
+  assert.match(find("[data-test=board-group-note]")!.textContent!, /tous ses labels/);
   await set({ form: { ...EMPTY, id: "front", label: "Remise front", repository: "" } });
   (kinds[1] as HTMLButtonElement).click();
   assert.deepEqual(forms.at(-1), { ...EMPTY, id: "front", label: "Remise front", kind: "pulls", assignee: "" });

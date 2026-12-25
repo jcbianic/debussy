@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from debussy import card as card_brick
 from debussy.board import HANDLER_ROLE, GroupIssues, post_of
-from debussy.card import Arm, Change, NewCard, wire
+from debussy.card import Arm, Change, NewCard, Pulled, RoutineRun, wire
 from debussy.card.store import CardStore
 from debussy.git import Issue, IssueProject
 from debussy.kernel.caller import DIRECTOR, Caller, director
@@ -81,6 +81,15 @@ def test_the_issues_are_asked_anew_only_when_asked_and_when_arming(armed):
     assert armed.fresh_asked == ["acme/produit"]
     armed.cards.create(Arm(board="p", issue=12))
     assert armed.fresh_asked == ["acme/produit"] * 2
+
+
+def test_an_issue_without_the_labels_of_a_group_is_refused_and_a_group_with_no_assignee_reads_every_labelled_one(armed):
+    armed.on_github["acme/produit"] = [Issue(12, "Marquée", labels=("framed",)), Issue(7, "Sans label")]
+    armed.boards.group("p", GroupIssues(id="framed", assignee="", labels=["framed"]))
+    assert [x.issue.number for x in armed.cards.armable("p", "framed").issues] == [12]
+    assert armed.github_asked[-1][2] == ""
+    assert refusal(lambda: armed.cards.create(Arm(board="p", group="framed", issue=7))).code == "NOT_IN_GROUP"
+    assert armed.cards.create(Arm(board="p", group="framed", issue=12)).issue == "acme/produit#12"
 
 
 def test_wire_keeps_what_gh_says_a_minute_and_arming_reads_it_anew(armed, tmp_path):
@@ -324,3 +333,151 @@ def test_the_migration_that_brings_the_issue_keeps_every_card_armed_from_none(tm
     del old
     [c] = CardStore(open_ledger(path, migrate=True)).listed()
     assert (c.title, c.issue) == ("Ancienne", "")
+
+
+ROUTINE = (
+    PRODUIT
+    + """
+[[types]]
+id = "pick"
+handler = "arming-agent"
+
+[[types]]
+id = "auto"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[routines]]
+id = "relance"
+label = "Relance"
+every = "1h"
+type = "pick"
+title = "Armer une issue"
+arms = { group = "framed", type = "auto" }
+
+[[routines]]
+id = "hygiene"
+every = "1h"
+type = "pick"
+title = "Hygiène"
+"""
+)
+MARQUEE = Issue(12, "Marquée", labels=("framed",))
+SECONDE = Issue(8, "Seconde", labels=("framed",))
+
+
+@pytest.fixture
+def picking(world):
+    world.define("r", ROUTINE)
+    world.boards.group("r", GroupIssues(id="framed", assignee="", labels=["framed"]))
+    world.boards.group("r", GroupIssues(id="backlog", assignee=""))
+    world.on_github["acme/produit"] = [MARQUEE, SECONDE, AUTRE]
+    world.at = "2026-11-10T10:00:00Z"
+    return world
+
+
+def routine_session(w, routine="relance"):
+    """The card a routine opened, and the session that handles it."""
+    card = w.cards.create(RoutineRun("r", routine)).id
+    return card, Caller("session", w.cards.get(str(card)).handler.id)
+
+
+def pick(w, caller, issue=12, why="La plus ancienne.", board="r", **kwargs):
+    return w.cards.create(Arm(board=board, issue=issue, why=why, **kwargs), caller)
+
+
+def test_a_routine_s_card_arms_an_issue_with_its_number_and_why_alone(picking):
+    chooser, session = routine_session(picking)
+    armed = pick(picking, session)
+    assert (armed.issue, armed.type, armed.routine, armed.picked_by) == ("acme/produit#12", "auto", "relance", chooser)
+    seen = picking.cards.get(str(armed.id))
+    assert (seen.picked.card, seen.picked.routine, seen.picked.routine_label, seen.picked.why) == (
+        chooser,
+        "relance",
+        "Relance",
+        "La plus ancienne.",
+    )
+    assert seen.journal[0].actor == session.ref
+    assert picking.cards.get(str(chooser)).picked is None
+
+
+@pytest.mark.parametrize(
+    ("routine", "asked"),
+    [("hygiene", {}), ("relance", {"group": "backlog"}), ("relance", {"type": "idea"})],
+    ids=["no-arms", "other-group", "other-type"],
+)
+def test_a_routine_s_card_arms_only_what_its_routine_says(picking, routine, asked):
+    _, session = routine_session(picking, routine)
+    e = refusal(lambda: pick(picking, session, **asked))
+    assert (e.kind, e.code) == (Kind.REFUSED, "ROUTINE_ARMS")
+
+
+def test_a_routine_s_card_arms_on_its_own_board_alone_and_takes_up_no_pull_request(picking):
+    picking.define("p", PRODUIT)
+    _, session = routine_session(picking)
+    assert refusal(lambda: pick(picking, session, board="p")).code == "ROUTINE_ARMS"
+    assert refusal(lambda: picking.cards.create(Pulled(board="r", pull="42"), session)).code == "ROUTINE_ARMS"
+
+
+def test_a_routine_that_left_the_file_arms_nothing_more(picking):
+    _, session = routine_session(picking)
+    picking.define("r", ROUTINE.replace('id = "relance"', 'id = "autre"'))
+    assert refusal(lambda: pick(picking, session)).code == "ROUTINE_ARMS"
+
+
+@pytest.mark.parametrize("why", ["", "  ", "Une.\nDeux.", "x" * 4001], ids=["none", "blank", "two-lines", "too-long"])
+def test_a_routine_s_card_says_why_in_one_line(picking, why):
+    _, session = routine_session(picking)
+    e = refusal(lambda: pick(picking, session, why=why))
+    assert (e.kind, e.code) == (Kind.INVALID, "WHY")
+
+
+def test_an_arming_refused_does_not_use_up_the_card_s_one_arming_and_a_second_one_is_refused(picking):
+    _, session = routine_session(picking)
+    assert refusal(lambda: pick(picking, session, issue=7)).code == "NOT_IN_GROUP"
+    armed = pick(picking, session)
+    e = refusal(lambda: pick(picking, session, issue=8))
+    assert (e.kind, e.code) == (Kind.REFUSED, "ARMED_ONCE") and str(armed.id) in e.why
+    picking.cards.set(str(armed.id), Change.archived())
+    assert refusal(lambda: pick(picking, session, issue=8)).code == "ARMED_ONCE"
+
+
+def test_an_issue_that_had_a_card_even_archived_is_refused_to_a_routine_and_not_to_the_director(picking):
+    first = picking.cards.create(Arm(board="r", group="framed", issue=12))
+    _, session = routine_session(picking)
+    e = refusal(lambda: pick(picking, session))
+    assert e.code == "ALREADY_CARDED" and str(first.id) in e.why
+    picking.cards.set(str(first.id), Change.archived())
+    assert refusal(lambda: pick(picking, session)).code == "ALREADY_CARDED"
+    assert picking.cards.create(Arm(board="r", group="framed", issue=12)).issue == "acme/produit#12"
+
+
+def test_an_ordinary_card_s_session_and_a_card_a_routine_armed_arm_freely(picking):
+    _, session = routine_session(picking)
+    armed = pick(picking, session)
+    picking.define("r", ROUTINE.replace('id = "auto"', 'id = "auto"\nhandler = "card-handler"'))
+    picking.cards.tell(str(armed.id), "Au travail.")
+    child = Caller("session", picking.cards.get(str(armed.id)).handler.id)
+    free = picking.cards.create(Arm(board="r", group="backlog", issue=8, type="idea"), child)
+    assert (free.picked_by, free.routine) == (0, "")
+
+
+def test_the_issues_of_a_group_say_the_past_card_of_each_and_how_many_a_routine_may_still_take(picking):
+    old = picking.cards.create(Arm(board="r", group="framed", issue=12)).id
+    picking.cards.set(str(old), Change.archived())
+    found = picking.cards.armable("r", "framed")
+    assert [(x.issue.number, x.card, x.past) for x in found.issues] == [(12, None, old), (8, None, None)]
+    assert found.left == 1
+
+
+def test_a_sub_card_of_a_routine_s_card_arms_under_the_same_rule_and_the_same_one_arming(picking):
+    picking.define("r", ROUTINE.replace('id = "auto"', 'id = "auto"\nhandler = "card-handler"'))
+    chooser, session = routine_session(picking)
+    piece = picking.cards.create(NewCard(title="Un morceau", board="r", type="auto", parent=chooser), session).id
+    picking.cards.tell(str(piece), "Au travail.")
+    sub = Caller("session", picking.cards.get(str(piece)).handler.id)
+    assert refusal(lambda: pick(picking, sub, group="backlog")).code == "ROUTINE_ARMS"
+    assert pick(picking, sub).picked_by == chooser
+    assert refusal(lambda: pick(picking, session, issue=8)).code == "ARMED_ONCE"

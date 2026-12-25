@@ -48,6 +48,10 @@ owns it, and its definition is a versioned file of its repository, not a table o
     first = ["walkthrough", "review"]   # read at each ask, so a change applies at once; a board's own list comes before it, a type a board does not
                                 # declare is ignored on it; a list that does not read is ignored whole (`artifacts_first` says why), never a reason to stop
 
+    [routines]                  # optional: what bounds the routines that arm an issue, on every board (ADR 0041, card 670)
+    live = 20                   # a routine that arms opens no card once its board has this many alive (1 to 999); read at each ask; without
+                                # it, or while it does not read, no routine that arms opens a card on its own (`routines_live` says why)
+
     [extensions.<name>]         # optional: an extension the instance turns on, its own configuration in the table (ADR 0057; `kernel.extension`)
     language = "fr"             # `enabled = false` turns it off; the kernel keeps the rest as written and the extension validates it
 
@@ -64,6 +68,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
     artifacts_first(folder)   its `[artifacts] first` as the file says it now, or why it does not read (`ArtifactsFirst`; never raises)
+    routines_live(folder)   its `[routines] live` as the file says it now, or why there is none (`RoutinesLive`; never raises)
     read_local(folder)   the settings of its `.env.local` (`LOCAL_KEYS` only), {} when there is none
     is_port(value)       whether a value is a port: an integer from 1 to 65535 (the one rule, the file's and the environment's)
     debussy_version()    the version of Debussy that runs (its package's, as its tag says it)
@@ -429,6 +434,39 @@ def artifacts_first(folder: Path) -> ArtifactsFirst:
     if not isinstance(first, list) or not all(isinstance(x, str) and x for x in first):
         return ArtifactsFirst(problem=f"{FILE} : artifacts.first : une liste de types d'artefact (des textes) est attendue")
     return ArtifactsFirst(first=list(dict.fromkeys(first)))
+
+
+LIVE_MAX = 999
+
+
+class RoutinesLive(View):
+    live: int = 0  # 0: no bound
+    problem: str = ""  # why there is none
+
+
+def routines_live(folder: Path) -> RoutinesLive:
+    """The instance's `[routines] live` as its file says it now, read at each ask and never raising: a file, a table or a key that is
+    missing, a value out of 1 to 999, an unknown key, a TOML that does not parse, give no bound and say why."""
+
+    def none(why: str) -> RoutinesLive:
+        return RoutinesLive(problem=f"{FILE} : [routines] live {why}")
+
+    try:
+        data = tomllib.loads((folder / FILE).read_text()).get("routines", {})
+    except OSError:
+        return none("n'est pas réglée")
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        return none(f"ne se lit pas ({e})")
+    if not isinstance(data, dict):
+        return none("ne se lit pas : une table [routines] est attendue")
+    if unknown := sorted(set(data) - {"live"}):
+        return none(f"ne se lit pas : routines.{unknown[0]} est une clé inconnue")
+    if "live" not in data:
+        return none("n'est pas réglée")
+    live = data["live"]
+    if not isinstance(live, int) or isinstance(live, bool) or not 1 <= live <= LIVE_MAX:
+        return none(f"ne se lit pas : un entier de 1 à {LIVE_MAX}, pas {live!r}")
+    return RoutinesLive(live=live)
 
 
 def _relief(table: object, bad: Callable[[str], DomainError]) -> Relief:

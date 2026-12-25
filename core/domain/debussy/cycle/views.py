@@ -193,6 +193,7 @@ class OptionView(Drawn):
     label: str
     green: bool = False
     note: bool = False
+    closes: bool = False
 
 
 class DecisionView(Drawn):
@@ -210,7 +211,7 @@ class DecisionView(Drawn):
             id=x.id,
             label=x.label,
             on=list(x.on if on is None else on),
-            options=[OptionView(id=o.id, label=o.label, green=o.green, note=o.note) for o in x.options],
+            options=[OptionView(id=o.id, label=o.label, green=o.green, note=o.note, closes=o.closes) for o in x.options],
         )
 
 

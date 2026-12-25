@@ -150,3 +150,9 @@ test("a card that stands still says that its last run ended without the deposit 
   await inLanguage("en", async () => { assert.equal(await sub(idle()), "Its last run ended without depositing “Avant / Après”"); });
   assert.equal(await sub(idle({ handler: { runs: 0 } })), "Son handler doit déposer « Avant / Après »", "no run yet: only what it owes");
 });
+
+test("670: an armed card's rail does not repeat « born of the routine », its head says it", async () => {
+  const picked = { card: 686, routine: "hygiene", routine_label: "Hygiène", why: "" };
+  const { find } = await mount(RailSummary, { detail: detail("running", { card: { id: 1, archived_at: null, state: "build", board: "flux", routine: "hygiene" } as never, picked }), links: {}, clock: () => NOW });
+  assert.equal(find("[data-test=card-routine]"), null);
+});

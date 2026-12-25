@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import SettingsRoutines from "./SettingsRoutines.vue";
 
 const text = (el: Element) => el.textContent!.replace(/\s+/g, " ").trim();
-const routine = (id: string, more = {}) => ({ id, label: id.toUpperCase(), every: 90, title: "Ménage", type: "", brief: "Rangez", quota: "", places: 0, empty: false, ...more });
+const routine = (id: string, more = {}) => ({ id, label: id.toUpperCase(), every: 90, title: "Ménage", type: "", brief: "Rangez", quota: "", places: 0, empty: false, on: true, ...more });
 const state = (r: ReturnType<typeof routine>, more = {}) => ({ routine: r, on: true, card: 0, last_at: "", next_at: "", held: "", why: "", ...more });
 const RA = routine("hygiene", { quota: "ok", places: 2, type: "m" });
 const RB = routine("audit", { every: 1440 });
@@ -56,12 +56,20 @@ test("each key has its own line, and a key the file does not write says « défa
 test("the switch is this machine's, read only: « coupée sur cette machine », with a link to the board's page", async () => {
   const { find } = await mounted();
   const off = item(find, "audit").querySelector("[data-test=board-routine-switch]")!;
-  assert.match(text(off), /coupée sur cette machine/);
+  assert.match(text(off), /coupée/);
   assert.match(text(off), /machine/);
   assert.equal(off.querySelector("a")!.getAttribute("href"), "/boards/b");
   assert.match(text(off.querySelector("a")!), /se coupe sur la page du board/);
   assert.match(text(item(find, "hygiene").querySelector("[data-test=board-routine-switch]")!), /active/);
   assert.equal(item(find, "hygiene").querySelector("button:not([data-test=board-setting-reveal])"), null);
+});
+
+test("a routine says whether its file declares it switched off", async () => {
+  const RC = routine("relance", { on: false });
+  const { find } = await mounted({ board: { id: "b", routines: [RA, RC] }, routines: [state(RA), state(RC, { on: false, held: "off", why: "jamais allumée : son fichier la déclare coupée" })] });
+  assert.match(cell(item(find, "relance"), "routines.on"), /déclarée coupée/);
+  assert.match(text(item(find, "relance").querySelector("[data-test=board-routine-held]")!), /jamais allumée/);
+  assert.match(cell(item(find, "hygiene"), "routines.on"), /allumée.*défaut|défaut/);
 });
 
 test("what holds a routine back is the brick's reason", async () => {
@@ -77,4 +85,13 @@ test("the line of a routine, and of its conditions, reveals it while the editor 
   assert.deepEqual(emitted.reveal, [[57], [61]]);
   await set({ linked: false });
   assert.equal(item(find, "hygiene").querySelector("[data-test=board-setting-reveal]"), null);
+});
+
+test("a routine that arms says from which group and into which type, one that does not says it arms nothing", async () => {
+  const RC = routine("arm", { arms: { group: "framed", type: "auto" } });
+  const { find } = await mounted({ board: { id: "b", routines: [RA, RC] }, routines: [state(RA), state(RC)] });
+  assert.match(cell(item(find, "arm"), "routines.arms.group"), /framed/);
+  assert.match(cell(item(find, "arm"), "routines.arms.type"), /auto/);
+  assert.equal(item(find, "hygiene").querySelector("[data-key='routines.arms.group']"), null);
+  assert.ok(item(find, "hygiene").querySelector("[data-key='routines.arms']"));
 });

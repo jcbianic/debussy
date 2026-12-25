@@ -48,7 +48,8 @@ démarré si son type en donne un), et son journal dit qui l'a créée.
 
 **D4. La carte garde l'issue d'où elle vient, et une issue n'arme qu'une carte non archivée.** Une colonne `cards.issue`
 (`owner/name#12`), fixée à la création comme le board et le type ; vide pour une carte qui n'est pas armée. Armer une issue qui a déjà
-une carte non archivée est refusé (`ARMED`, avec son numéro) ; une fois cette carte archivée, l'issue peut en armer une autre. La vue
+une carte non archivée est refusé (`ARMED`, avec son numéro) ; une fois cette carte archivée, l'issue peut en armer une autre. *Amendé
+(carte 670) : pour la carte d'une routine, une issue ne s'arme qu'une fois (voir en fin de document).* La vue
 d'une carte porte l'issue et son adresse (`issue`, `issue_url`), et son orchestrateur l'apprend dans son premier message, avec la
 commande pour la lire (`gh issue view`). La lecture d'un groupe dit, pour chaque issue, la carte qu'elle a armée (`Cards.armable`) :
 c'est la brique Carte qui le calcule, au-dessus de Board (ADR 0016).
@@ -146,3 +147,19 @@ et `verdicts()` ; *revenu dessus par l'amendement de la carte 473*) ; reprendre 
   (`CardTypeView.births`, règle de Cycle : décisions demandées plus loin et dont la porte est avant l'état choisi) : on avertit, on ne refuse
   pas. Quand l'état choisi diffère de la naissance du type, la ligne `state` de naissance dit « choisi à l'armement » et le premier message du
   handler le dit aussi ; sinon rien ne change. Ne s'ouvre pas : changer le type ou l'état d'une carte après sa naissance (D5, toujours ouvert).
+
+## Amendement : les labels d'un groupe d'issues (carte 670, 2026-12-24)
+
+Un groupe d'issues se filtre aussi par **labels** (`debussy board group --labels framed`), pour que le Directeur marque d'avance les
+issues qui peuvent partir. Plusieurs labels : l'issue les porte tous (`gh issue list --label`, un par label) ; aucun : pas de filtre, comme
+avant. La modale d'armement et `card arm` ne voient que ces issues : une autre est refusée (`NOT_IN_GROUP`). L'assigné reste `@me` par
+défaut ; `--assignee ""` lit toutes les issues du label. Le nom du label est celui que l'instance choisit, le moteur n'en impose aucun.
+« Un groupe d'issues refuse toujours les labels » (amendement de la carte 473) tombe. La colonne `labels` existait : aucune migration.
+**Le label vaut le Go du Directeur** : un groupe d'issues que cite `arms` d'une routine est au Directeur seul (ADR 0041).
+
+## Amendement : une routine n'arme une issue qu'une fois (carte 670, 2026-12-24)
+
+D4 tient pour le Directeur et les autres sessions. La carte d'une routine (ADR 0041) est refusée (`ALREADY_CARDED`, avec le numéro)
+dès que l'issue a eu une carte, **même archivée** : une issue abandonnée garde son label et n'est pas reprise seule. La lecture d'un
+groupe le dit (`ArmableIssue.past`, la carte archivée née de l'issue) et compte ce qu'une routine peut encore prendre
+(`ArmableIssues.left`).

@@ -45,6 +45,7 @@
      "learns_name": "",
      "lot": "",
      "parent": 0,
+     "picked_by": 0,
      "pull": "",
      "pull_url": "",
      "requester": "director",
@@ -106,6 +107,7 @@
      "learns_name": "",
      "lot": "",
      "parent": 0,
+     "picked_by": 0,
      "pull": "",
      "pull_url": "",
      "requester": "director",
@@ -167,6 +169,7 @@
      "learns_name": "",
      "lot": "",
      "parent": 0,
+     "picked_by": 0,
      "pull": "",
      "pull_url": "",
      "requester": "director",
@@ -228,6 +231,7 @@
      "learns_name": "",
      "lot": "",
      "parent": 0,
+     "picked_by": 0,
      "pull": "",
      "pull_url": "",
      "requester": "director",
@@ -261,7 +265,8 @@
         "id": "go",
         "label": "Go",
         "green": true,
-        "note": false
+        "note": false,
+        "closes": false
        }
       ]
      }
@@ -284,6 +289,7 @@
      "learns_name": "",
      "lot": "",
      "parent": 0,
+     "picked_by": 0,
      "pull": "",
      "pull_url": "",
      "requester": "director",
@@ -317,7 +323,8 @@
         "id": "go",
         "label": "Go",
         "green": true,
-        "note": false
+        "note": false,
+        "closes": false
        }
       ]
      }
@@ -340,6 +347,7 @@
      "learns_name": "",
      "lot": "",
      "parent": 0,
+     "picked_by": 0,
      "pull": "",
      "pull_url": "",
      "requester": "director",
@@ -373,7 +381,8 @@
         "id": "go",
         "label": "Go",
         "green": true,
-        "note": false
+        "note": false,
+        "closes": false
        }
       ]
      }
@@ -529,6 +538,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -555,6 +565,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -640,6 +651,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -665,6 +677,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -751,6 +764,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -777,6 +791,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -923,6 +938,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -949,6 +965,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -1070,6 +1087,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -1096,6 +1114,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -1181,6 +1200,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -1206,6 +1226,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -1292,6 +1313,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -1318,6 +1340,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -1464,6 +1487,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -1490,6 +1514,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -1611,6 +1636,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -1637,6 +1663,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -1722,6 +1749,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -1747,6 +1775,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -1833,6 +1862,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -1859,6 +1889,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -2045,6 +2076,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -2071,6 +2103,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -2146,6 +2179,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 16,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -2172,6 +2206,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -2247,6 +2282,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 16,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -2273,6 +2309,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -2358,6 +2395,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -2384,6 +2422,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -2469,6 +2508,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",
@@ -2494,6 +2534,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -2580,6 +2621,7 @@
           "learns_name": "",
           "lot": "",
           "parent": 0,
+          "picked_by": 0,
           "pull": "",
           "pull_url": "",
           "requester": "director",
@@ -2606,6 +2648,7 @@
            ],
            "options": [
             {
+             "closes": false,
              "green": true,
              "id": "go",
              "label": "Go",

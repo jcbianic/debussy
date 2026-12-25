@@ -47,7 +47,7 @@ const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
       <template v-if="detail.card.asked_from === 'instance'">{{ t("card.rail.askedInstance") }}</template>
       <i18n-t v-else keypath="card.rail.asked" tag="span"><template #name><b>{{ detail.card.asked_from_name }}</b></template></i18n-t>
     </p>
-    <p v-if="detail.card.routine" class="rail-summary__sub" data-test="card-routine">
+    <p v-if="detail.card.routine && !detail.picked" class="rail-summary__sub" data-test="card-routine">
       <i18n-t keypath="card.rail.routine" tag="span"><template #id><NuxtLink :to="boardRoutinesPath(detail.card.board, detail.card.routine)"><b>{{ detail.card.routine }}</b></NuxtLink></template></i18n-t>
     </p>
     <ul v-if="jobs.length" class="rail-jobs" :aria-label="t('card.rail.jobs.list')" data-test="rail-jobs">

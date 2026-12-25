@@ -133,6 +133,7 @@ class CardEntry:
     theme: str = ""  # the subject of the product it moved forward (ADR 0111), one short line; empty: none
     tuning: str = ""  # what it asked of its handler's agent at its creation (ADR 0115), the JSON of the values chosen alone, fixed at birth; empty: none
     lot: str = ""  # the lot of its board that carries it, a name; empty: none
+    picked_by: int = 0  # the routine's card that armed it (card 670), fixed at birth; 0: none. Such a card keeps its `routine` too
 
 
 @dataclass(frozen=True)
@@ -607,7 +608,9 @@ class GitHub(Protocol):
     """What Card asks of GitHub, as `git.Gh` answers it (`fresh`: anew, not from memory): the issues of a repository by a group's filters,
     the state of a pull request at an address, the open pull requests that carry labels, the merge commit of each merged pull request."""
 
-    def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False) -> tuple[Issue, ...]: ...
+    def issues(
+        self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False, labels: tuple[str, ...] = ()
+    ) -> tuple[Issue, ...]: ...
 
     def pull(self, url: str, fresh: bool = False) -> Pull | None: ...
 

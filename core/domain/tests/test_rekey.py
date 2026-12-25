@@ -121,7 +121,7 @@ def test_every_board_and_agent_the_ledger_cites_gets_an_emitted_id_and_the_ledge
         "board_state_capacity",
         "board_state_pause",
         "board_issue_groups",
-        "board_routine_off",  # born after the rekey: its rows are those `card_off` kept, rewritten by it
+        "board_routine_switch",  # born after the rekey: its rows are those `card_off` kept, rewritten by it
     ):
         assert one(f"SELECT board FROM {table} ORDER BY board") == sorted([a, "k7m2qx"]), table
     assert one("SELECT board FROM cards ORDER BY id") == [a, "k7m2qx"]
@@ -294,7 +294,7 @@ WITHOUT_ID = {
     "board_preset": "preset",
     "board_post_off": "board post since",  # born after the rekey: the rows `card_off` kept for the stewards, rewritten by it
     "board_told": "board kind key",  # born after the rekey: what Board told its stewards, taken from `card_told` rows that hold a state and its stamp, never an old board or agent id; the board is an id already emitted
-    "board_routine_off": "board routine since",  # born after the rekey, of the rows of `card_off` it rewrote: none is left to translate
+    "board_routine_switch": "board routine since by why",  # born after the rekey, of the rows of `card_off` it rewrote: none is left to translate
     "boards": "created_at updated_at requester_kind",
     "card_pause": "since reason held",
     "card_follow": "told",  # born after the rekey: a position of the followed card (its state, its stamps), never a board or an agent id

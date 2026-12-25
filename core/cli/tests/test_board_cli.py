@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from conftest import write_agent
-from debussy.board import CloneView
+from debussy.board import CloneView, GroupIssues
 from debussy.card import NewCard
 from debussy.ids import is_issued
 from debussy_cli.board import clone_text
@@ -521,10 +521,18 @@ def test_a_boards_routines_are_said_run_and_switched(world, cli):
         )
     )
     r = cli("board", "routine", "off", "--id", "b", "--routine", "vite")
-    assert r.exit_code == 0 and "off" in r.output and "held: off (coupée sur cette machine)" in r.output
+    assert r.exit_code == 0 and "off" in r.output and "held: off (coupée par director)" in r.output
     assert cli("board", "routine", "on", "--id", "b", "--routine", "vite").output.strip().endswith("nothing holds it")
     assert json.loads(cli("board", "routine", "run", "--id", "b", "--routine", "vite", "--json").output)["routine"] == "vite"
     assert json.loads(cli("board", "routines", "--id", "b", "--json").output)["routines"][0]["routine"]["id"] == "hygiene"
+
+
+def test_a_routine_switched_off_says_who_and_why(world, cli):
+    world.define("b", ROUTINES)
+    r = cli("board", "routine", "off", "--id", "b", "--routine", "vite", "--why", "rien à prendre")
+    assert r.exit_code == 0 and r.output.strip().endswith("held: off (coupée par director : rien à prendre)")
+    assert "coupée par director : rien à prendre" in cli("board", "routines", "--id", "b").output
+    assert cli("board", "routine", "off", "--id", "b", "--routine", "vite", "--why", "deux\nlignes").exit_code == 2
 
 
 def test_a_routine_that_asks_an_empty_board_says_it_and_what_holds_it(world, cli):
@@ -538,6 +546,20 @@ def test_a_routine_that_asks_an_empty_board_says_it_and_what_holds_it(world, cli
     out = cli("board", "routines", "--id", "b").output
     assert "asks empty board" in out and out.strip().endswith("held: nonempty (le board compte 1 carte ni finie ni archivée)")
     assert json.loads(cli("board", "routines", "--id", "b", "--json").output)["routines"][0]["routine"]["empty"] is True
+
+
+def test_a_routine_that_arms_says_what_and_the_live_cards_that_hold_it(world, cli):
+    world.define(
+        "b",
+        LIVRAISON
+        + '[[types]]\nid = "w"\n[[routines]]\nid = "arm"\nevery = "1h"\ntitle = "Armer"\narms = { group = "framed", type = "w" }\n',
+    )
+    world.boards.group("b", GroupIssues(id="framed"))
+    world.boards.switch_routine("b", "arm", True)
+    (world.folder.parent / "debussy.toml").write_text("[routines]\nlive = 1\n")
+    world.cards.create(NewCard(title="Une carte", board="b"))
+    out = cli("board", "routines", "--id", "b").output
+    assert "arms an issue of group framed as w" in out and out.strip().endswith("held: live (1 / 1 cartes vivantes)")
 
 
 def test_a_routine_that_does_not_exist_or_is_not_named_is_refused(world, cli):
@@ -877,7 +899,7 @@ def test_board_group_pulls_with_labels(world, cli):
 def test_board_group_pulls_with_a_milestone_exits_2(world, cli):
     world.add_board("p", "todo")
     assert cli("board", "group", "--id", "p", "--group", "r", "--pulls", "--labels", "a", "--milestone", "v5").exit_code == 2
-    assert cli("board", "group", "--id", "p", "--group", "r", "--labels", "a").exit_code == 2  # labels read pull requests only
+    assert json.loads(cli("board", "group", "--id", "p", "--group", "f", "--labels", "a", "--json").stdout)["groups"][0]["labels"] == ["a"]
 
 
 @pytest.mark.proves("473:C7")

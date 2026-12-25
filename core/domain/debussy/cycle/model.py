@@ -471,6 +471,7 @@ class Option:
     label: str
     green: bool = False
     note: bool = False
+    closes: bool = False  # it says so to whoever decides; the handler closes, never the engine
 
 
 @dataclass(frozen=True)

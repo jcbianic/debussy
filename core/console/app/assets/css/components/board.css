@@ -775,6 +775,19 @@ span.board-reveal { color: var(--sk-ink3); }
 .stewards-panel__pre { margin: 0; padding: 12px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-sunk); color: var(--sk-ink2); font: 12.5px/1.55 var(--sk-font-mono); white-space: pre-wrap; }
 .routine-brief .clamp__box { max-height: 3.1em; }
 .routine-brief .stewards-panel__pre { margin-top: 0; }
+.routine-conditions__list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: 12px; overflow: hidden; background: var(--sk-raised); }
+.routine-condition { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 3px 10px; padding: 8px 12px; }
+.routine-condition + .routine-condition { border-top: 1px solid var(--sk-line); }
+.routine-condition small { color: var(--sk-ink3); }
+.routine-condition__value { font-weight: 600; font-size: 13px; }
+.routine-condition__mark { color: var(--sk-ok); }
+.routine-condition__said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.routine-condition__more { grid-column: 2 / -1; color: var(--sk-ink2); font-size: 12px; }
+.routine-condition__waiting { padding: 0; border: 0; background: none; color: var(--sk-ink); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.routine-condition[data-hold] { background: color-mix(in oklab, var(--sk-warn) 10%, transparent); }
+.routine-condition[data-hold] :is(.routine-condition__value, .routine-condition__mark) { color: var(--sk-warn); }
+.routine-conditions__reach { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 6px 2px 0; color: var(--sk-ink2); font-size: 12.5px; }
+.routine-conditions__reach b { color: var(--sk-ink); }
 .routine-cards__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: 12px; overflow: hidden; background: var(--sk-raised); }
 .routine-cards__list li + li { border-top: 1px solid var(--sk-line); }
 .routine-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 10px; padding: 9px 12px; color: var(--sk-ink); text-decoration: none; }

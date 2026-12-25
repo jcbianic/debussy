@@ -3,9 +3,13 @@ grammar, then through the interface."""
 
 import pytest
 
-from debussy.board import grammar
+from debussy.board import GroupIssues, grammar
 from debussy.board import model as m
+from debussy.board.store import SCHEMA_V25
+from debussy.kernel.caller import Caller, director
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS, open_ledger
 
 BOARD = """
 [board]
@@ -113,6 +117,30 @@ def test_a_routine_out_of_the_grammar_is_refused_with_its_place(routine, place):
     assert place in refusal(f"[[routines]]\n{routine}\n")
 
 
+def test_a_routine_may_say_what_it_arms_and_the_view_carries_it(world):
+    (r,) = parse('[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\narms = { group = "framed", type = "idea" }\n').routines
+    assert r.arms is not None and (r.arms.group, r.arms.type) == ("framed", "idea")
+    assert parse().routines[0].arms is None
+    world.define("hyg", BOARD + '[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\narms = { group = "framed", type = "idea" }\n')
+    (view,) = world.boards.get("hyg").board.routines
+    assert view.arms is not None and (view.arms.group, view.arms.type) == ("framed", "idea")
+
+
+@pytest.mark.parametrize(
+    ("arms", "place"),
+    [
+        ('"framed"', "routines[0].arms"),
+        ('{ type = "idea" }', "routines[0].arms.group"),
+        ('{ group = "framed" }', "routines[0].arms.type"),
+        ('{ group = "Framed!", type = "idea" }', "routines[0].arms.group"),
+        ('{ group = "framed", type = "nowhere" }', "routines[0].arms.type"),
+        ('{ group = "framed", type = "idea", max = 2 }', "routines[0].arms.max"),
+    ],
+)
+def test_what_a_routine_arms_is_a_group_and_a_type_of_the_board(arms, place):
+    assert place in refusal(f'[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\narms = {arms}\n')
+
+
 def test_two_routines_with_the_same_id_are_refused():
     twice = ROUTINE + ROUTINE
     assert "architecture est déclaré deux fois" in refusal(twice)
@@ -143,3 +171,93 @@ def test_the_pass_opens_the_routines_of_the_boards_that_read_and_passes_over_the
     world.outdate("old", "not a board")  # adopted under a grammar no longer read: left out
     world.boards.sweep()
     assert {c.board for c in world.cards.list().cards} == {"hyg"}
+
+
+OFF = BOARD + '[[routines]]\nid = "relance"\nevery = "1h"\ntitle = "Relance"\non = false\n'
+
+
+def one_state(world):
+    (s,) = world.boards.routines("hyg").routines
+    return s
+
+
+def test_a_routine_declared_off_opens_nothing_until_it_is_switched_on(world):
+    world.define("hyg", OFF)
+    assert world.boards.get("hyg").board.routines[0].on is False
+    assert world.boards.sweep().opened == []
+    s = one_state(world)
+    assert (s.on, s.held, s.why, s.off_by, s.off_at) == (False, "off", "jamais allumée : son fichier la déclare coupée", "", "")
+    assert world.boards.switch_routine("hyg", "relance", True).on is True
+    world.at = "2026-11-10T12:00:00Z"  # the pass comes back to it by its age (ADR 0087, D7)
+    assert len(world.boards.sweep().opened) == 1
+
+
+def test_a_switch_off_says_who_and_why_and_switching_on_erases_it(world):
+    world.define("hyg", OFF.replace("on = false\n", ""))
+    world.at = "2026-11-10T10:00:00Z"
+    s = world.boards.switch_routine("hyg", "relance", False, director("alice"), why="  plus rien à prendre  ")
+    assert (s.off_by, s.off_by_name, s.off_why, s.off_at) == ("director:alice", "alice", "plus rien à prendre", world.at)
+    assert s.why == "coupée par alice : plus rien à prendre"
+    assert world.boards.switch_routine("hyg", "relance", False).off_by == "director:alice"  # off again, no reason: the first stands
+    s = world.boards.switch_routine("hyg", "relance", True)
+    assert (s.on, s.off_by, s.off_by_name, s.off_why, s.off_at) == (True, "", "", "", "")
+    assert world.boards.switch_routine("hyg", "relance", False).why == "coupée par director"
+
+
+@pytest.mark.parametrize("why", ["deux\nlignes", "x" * 4001])
+def test_a_reason_that_is_not_one_line_is_refused(world, why):
+    world.define("hyg", OFF)
+    with pytest.raises(DomainError) as e:
+        world.boards.switch_routine("hyg", "relance", False, why=why)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "WHY")
+
+
+def test_a_switch_recorded_before_it_was_signed_is_still_off(tmp_path):
+    path = tmp_path / "old.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V25)], migrate=True)
+    with old.lock, old.transaction():
+        old.db.execute("INSERT INTO board_routine_off (board, routine, since) VALUES ('hyg', 'relance', 't')")
+    old.db.close()
+    ledger = open_ledger(path, migrate=True)
+    assert [tuple(r) for r in ledger.db.execute('SELECT board, routine, since, ison, "by", why FROM board_routine_switch')] == [
+        ("hyg", "relance", "t", 0, "", "")
+    ]
+
+
+ARMING = BOARD + '[[routines]]\nid = "relance"\nevery = "1h"\ntitle = "Relance"\narms = { group = "framed", type = "idea" }\n'
+
+
+@pytest.mark.parametrize("said", ["", "on = true\n", "on = false\n"])
+def test_a_routine_that_arms_is_born_off_whatever_its_file_says_until_the_director_switches_it_on(world, said):
+    world.define("hyg", ARMING + said)
+    s = one_state(world)
+    assert (s.routine.on, s.on, s.held, s.why) == (False, False, "off", "jamais allumée : une routine qui arme naît coupée")
+    assert world.boards.sweep().opened == []
+    s = world.boards.switch_routine("hyg", "relance", True, director("alice"))
+    assert s.on is True
+
+
+def test_a_switch_a_session_posed_before_a_routine_armed_does_not_switch_it_on(world):
+    world.define("hyg", OFF)
+    world.boards.switch_routine("hyg", "relance", True, Caller("session", "s-1"))
+    world.define("hyg", ARMING)
+    s = one_state(world)
+    assert (s.on, s.held, s.why) == (False, "off", "jamais allumée : une routine qui arme naît coupée")
+
+
+def test_a_group_a_routine_arms_from_is_the_director_s_alone_to_change_or_remove(world):
+    world.define("hyg", ARMING)
+    session = Caller("session", "s-1")
+    world.boards.group("hyg", GroupIssues(id="framed", labels=["framed"], assignee=""))
+    for gesture in (
+        lambda: world.boards.group("hyg", GroupIssues(id="framed", assignee=""), session),
+        lambda: world.boards.group("hyg", GroupIssues(id=" framed ", assignee=""), session),
+        lambda: world.boards.ungroup("hyg", "framed", session),
+    ):
+        with pytest.raises(DomainError) as e:
+            gesture()
+        assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR")
+    assert world.boards.get("hyg").board.issues[0].labels == ["framed"]
+    world.boards.group("hyg", GroupIssues(id="other", assignee=""), session)  # a group no routine arms from stays anyone's
+    world.boards.ungroup("hyg", "other", session)
+    world.boards.ungroup("hyg", "framed", director("alice"))

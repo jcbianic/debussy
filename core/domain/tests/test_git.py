@@ -87,6 +87,17 @@ def test_gh_is_asked_for_a_repositorys_issues_by_their_filters_and_what_it_says_
     assert "--assignee" not in (tmp_path / "args").read_text() and Gh(fake_gh(tmp_path, "")).issues("a/b", "open") == ()
 
 
+def test_gh_is_asked_for_the_issues_that_carry_all_the_labels_and_keeps_them_apart_by_label(tmp_path):
+    gh = Gh(fake_gh(tmp_path, "[]"))
+    gh.issues("acme/app", "open", labels=("framed", "api"))
+    args = (tmp_path / "args").read_text().splitlines()
+    assert args[-4:] == ["--label", "framed", "--label", "api"]
+    gh.issues("acme/app", "open", labels=("framed",))  # not what was kept for both labels
+    assert "api" not in (tmp_path / "args").read_text().splitlines()
+    gh.issues("acme/app", "open")
+    assert "--label" not in (tmp_path / "args").read_text()
+
+
 def test_a_gh_that_fails_is_refused_with_what_it_said_and_one_that_cannot_run_is_not_found(tmp_path):
     with pytest.raises(DomainError) as e:
         Gh(fake_gh(tmp_path, code=1, err="To get started with GitHub CLI, please run:  gh auth login\n")).issues("acme/app", "open")

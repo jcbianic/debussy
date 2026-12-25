@@ -300,3 +300,11 @@ avance rapide) et jamais un squash de `next` : ce que la version publiée contie
   sur une nightly que le Directeur a choisie, elle ne se casse pas elle-même en plein travail. Le mode dev reste pour une machine qui
   veut le checkout.
 - *Le tag `vX.Y.Z.devN`, identique à la version du paquet* : rien à traduire, mais « dev » est déjà le mode d'une machine.
+
+## Amendement (2026-12-24, carte 670 « garder un board actif en l'absence du Directeur »)
+
+**D5 : `debussy.toml` gagne une table facultative, `[routines]`**, avec une clé, `live` (un entier de 1 à 999) : le nombre de cartes
+vivantes d'un board à partir duquel une routine qui arme n'en ouvre plus (ADR 0041). Lue à chaque demande, comme `[artifacts] first` :
+un changement vaut à la passe suivante, sans redémarrage ; ce qui ne se lit pas n'est aucune borne, donc rien ne s'arme seul, et la
+raison est dite (`kernel.instance.routines_live`). L'ADR 0049 avait écarté des plafonds dans le fichier de l'instance ; le Directeur a
+voulu celui-ci ici, parce qu'il borne la dépense de l'instance.

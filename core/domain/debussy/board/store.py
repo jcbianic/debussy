@@ -19,7 +19,7 @@ from contextlib import AbstractContextManager
 from contextvars import ContextVar
 from typing import Any
 
-from debussy.board.model import IssueGroup, Lot, lot_rank
+from debussy.board.model import IssueGroup, Lot, RoutineSwitch, lot_rank
 from debussy.board.records import BoardEntry
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
@@ -193,6 +193,15 @@ SCHEMA_V24 = """
     ALTER TABLE board_lots_v24 RENAME TO board_lots;
 """
 
+# A routine's switch, either way (card 670): a routine may be declared off by its file, so a line now says `ison`, and who switched it
+# and why. The lines of `board_routine_off` were switches off, nameless.
+SCHEMA_V25 = """
+    ALTER TABLE board_routine_off RENAME TO board_routine_switch;
+    ALTER TABLE board_routine_switch ADD COLUMN ison INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE board_routine_switch ADD COLUMN "by" TEXT NOT NULL DEFAULT '';
+    ALTER TABLE board_routine_switch ADD COLUMN why TEXT NOT NULL DEFAULT '';
+"""
+
 _SEARCHED = ("id", "name")
 
 
@@ -312,16 +321,16 @@ class BoardStore:
         else:
             self._db.execute("DELETE FROM board_queue_share WHERE board=?", (id,))
 
-    def routines_off(self, id: str) -> set[str]:
-        """The routines of the board switched off on this machine, by id."""
-        return {str(r[0]) for r in self._db.execute("SELECT routine FROM board_routine_off WHERE board=?", (id,))}
+    def routine_switches(self, id: str) -> dict[str, RoutineSwitch]:
+        """The routines of the board switched on this machine, by id; none for one that is as its file declares it."""
+        found = self._db.execute('SELECT routine, ison, "by", why, since FROM board_routine_switch WHERE board=?', (id,))
+        return {str(r[0]): RoutineSwitch(bool(r[1]), str(r[2]), str(r[3]), str(r[4])) for r in found}
 
-    def set_routine_off(self, id: str, routine: str, since: str) -> None:
-        """The routine switched off since `since`; an empty `since` switches it back on. One already off keeps its time."""
-        if since:
-            self._db.execute("INSERT OR IGNORE INTO board_routine_off (board, routine, since) VALUES (?, ?, ?)", (id, routine, since))
-        else:
-            self._db.execute("DELETE FROM board_routine_off WHERE board=? AND routine=?", (id, routine))
+    def set_routine_switch(self, id: str, routine: str, switch: RoutineSwitch) -> None:
+        self._db.execute(
+            'INSERT OR REPLACE INTO board_routine_switch (board, routine, ison, "by", why, since) VALUES (?, ?, ?, ?, ?, ?)',
+            (id, routine, int(switch.on), switch.by, switch.why, switch.since),
+        )
 
     def posts_off(self, id: str) -> dict[str, str]:
         """The stewards' posts of the board switched off on this machine (`watch`, `stage:<state>`), since when."""
@@ -558,7 +567,7 @@ class BoardStore:
             "board_preset",
             "board_issue_groups",
             "board_lots",
-            "board_routine_off",
+            "board_routine_switch",
             "board_post_off",
             "board_told",
             "board_watch",

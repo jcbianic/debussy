@@ -101,7 +101,7 @@ from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board import preview as screens
 from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
-from debussy.board.model import Lot, confined, post_of, steward_name
+from debussy.board.model import Lot, RoutineSwitch, confined, post_of, steward_name
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.reliefs import LINE_MAX, Cause, relief_text
@@ -147,6 +147,7 @@ from debussy.board.views import (
     RecruitPost,
     Removal,
     RepositoryClone,
+    RoutineCheck,
     RoutineHeld,
     Routines,
     RoutineState,
@@ -176,11 +177,20 @@ from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import now, shifted
 from debussy.kernel.draft import Draft, Gestures, InPlace
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.kernel.instance import Archive, Group
+from debussy.kernel.instance import Archive, Group, RoutinesLive
 from debussy.kernel.sqlite import Ledger, Settled
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.library import SHORT, Declared, Offer, Upstream
 from debussy.library import Line as Pulled
+
+
+def _off_why(off: RoutineSwitch | None, name: str, arms: bool) -> str:
+    """Why a routine that is off is: who switched it off here and their reason, or that nothing ever switched it on."""
+    if off is None:
+        return "jamais allumée : " + ("une routine qui arme naît coupée" if arms else "son fichier la déclare coupée")
+    if not off.by:  # switched off before switches were signed
+        return "coupée sur cette machine"
+    return f"coupée par {name}" + (f" : {off.why}" if off.why else "")
 
 
 @lru_cache(maxsize=64)
@@ -234,6 +244,7 @@ class Boards:
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
         first: Callable[[], Sequence[str]] = lambda: (),
+        bound: Callable[[], RoutinesLive] = lambda: RoutinesLive(problem="[routines] live n'est pas réglée"),
         cards: Callable[[], Cards] | None = None,
         paused: Callable[[], bool] = lambda: False,
         quota: Callable[[str], bool] = lambda worst: True,
@@ -247,7 +258,8 @@ class Boards:
         the pass reads and the Director's editor shows another thing, see `_drafted`. `files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `folders_at`: where a board with no clone has the folder of its conversations (`<id>` in it; ADR 0121); `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `groups`: the instance's `[[groups]]`,
-        read at each ask so that a change applies at once (default: none); `first`: the instance's `[artifacts] first`, read at each ask the same way (card 556; default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
+        read at each ask so that a change applies at once (default: none); `first`: the instance's `[artifacts] first`, read at each ask the same way (card 556; default: none); `bound`: the instance's `[routines] live`, asked at each judging of a routine that arms (card 670; default:
+        none, so none opens on its own); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `cards`: the Card brick, below
         (ADR 0065, D1), asked when a routine is read or opens its card, handed late by the composition root, which wires Card after
         Board; `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the
@@ -263,7 +275,7 @@ class Boards:
         self._folders = (
             folders_at  # where a board with no clone keeps its conversations' folder, `<id>` in it (ADR 0121; None: the instance's)
         )
-        self._groups, self._archive, self._first = groups, archive, first
+        self._groups, self._archive, self._first, self._bound = groups, archive, first, bound
         self._seen: tuple[str, ...] | None = None
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._upstream = upstream
@@ -1062,13 +1074,22 @@ class Boards:
         b = self._need_read(key)
         return Routines(board=b.id, routines=[self._routine(b.id, r) for r in self.rules(b.id).routines])
 
-    def switch_routine(self, key: str, id: str, on: bool, caller: Caller = DIRECTOR) -> RoutineState:
+    def switch_routine(self, key: str, id: str, on: bool, caller: Caller = DIRECTOR, why: str = "") -> RoutineState:
         """The routine switched on or off on this machine: off, the pass opens none of its cards (the Director may still run it). The
-        board's file is not touched: a change of interval is a decision of design, this is for stopping one for a while."""
+        board's file is not touched: a change of interval is a decision of design, this is for stopping one for a while. A switch off
+        keeps who and `why` (one line, `LINE_MAX` at most); one already off keeps the first unless a reason is given. A routine that
+        arms is switched on by the Director alone (card 670): the card that chooses would pass its bound by starting itself again."""
+        why = "" if on else why.strip()
+        if len(why.splitlines()) > 1 or len(why) > LINE_MAX:
+            raise invalid("WHY", f"une raison de coupure : une ligne, {LINE_MAX} caractères au plus")
         b = self._need_read(key)
         r = self._declared_routine(b.id, id)
+        if on and r.arms and caller.kind == "session":
+            raise refused("DIRECTOR", f"la routine {r.id} arme des issues : seul le Directeur l'allume")
         with self._lock, self._store.transaction():
-            self._store.set_routine_off(b.id, r.id, "" if on else self._clock())
+            found = self._store.routine_switches(b.id).get(r.id)
+            if on or why or found is None or found.on:
+                self._store.set_routine_switch(b.id, r.id, RoutineSwitch(on, party_key(caller), why, self._clock()))
         return self._routine(b.id, r)
 
     def stewards(self, key: str) -> Stewards:
@@ -1187,7 +1208,7 @@ class Boards:
                 continue
             for r in declared:
                 try:
-                    if self._paused() or self._routine(b.id, r).held:
+                    if self._paused() or self._routine(b.id, r, read=False).held:
                         continue
                     opened.append(self._open(b.id, r, engine("routine")))
                 except DomainError:
@@ -1227,25 +1248,39 @@ class Boards:
         """A routine's card, born as any card of its board (Card's verb), of the routine's type, title and brief: its number."""
         return self._cards().create(RoutineRun(board, r.id), caller).id
 
-    def _routine(self, board: str, r: RoutineView) -> RoutineState:
+    def _routine(self, board: str, r: RoutineView, read: bool = True) -> RoutineState:
         """Where a routine is now: its last card, when it is due, and the first thing that holds it back, in the order the Director
-        would ask: the switch, the pause, its card in flight, its interval, the board not empty (if it asks it empty: its own card counts),
-        the quota, the places. The quota, which is read outside the ledger, is asked after what the ledger says, and only if nothing else holds the routine. What its cards say is Card's to read (`cards.reads.routined`)."""
+        would ask: the switch, the pause, the issue group it arms from, its card in flight, its interval, the board not empty (if it
+        asks it empty: its own card counts), the instance's bound of live cards (if it arms: its own cards do not count), the quota, the
+        places. `read`: a read, which says every condition of `checks`; the pass (`read` false) asks the quota, which is read outside
+        the ledger, only if nothing else holds the routine. What its cards say is Card's to read (`cards.reads.routined`)."""
         cards = self._cards().reads.routined(board)
         with self._lock:
-            off = r.id in self._store.routines_off(board)
+            switch = self._store.routine_switches(board).get(r.id)
             halted, capacity = bool(self._store.board_paused(board)), self._store.capacity(board)
+            groups = {g.id for g in self._store.groups(board) if g.kind == "issues"} if r.arms else set()
         last = cards.last.get(r.id)
         due = shifted(last.at, r.every * 60) if last else ""
         spare = 0 if halted else max(0, capacity - cards.taken) if capacity else None
+        others = cards.live - cards.opened.get(r.id, 0)
+        bound = self._bound() if r.arms else None
+        over = bound is not None and (not bound.live or others >= bound.live)
+        full = bool(r.places) and spare is not None and spare < r.places
         held: RoutineHeld = ""
         why = ""
-        if off:
-            held, why = "off", "coupée sur cette machine"
+        # one that arms is on by the Director's gesture alone: a line a session posed, before the file said `arms`, does not count
+        on = switch.on and (not r.arms or is_director(switch.by)) if switch else r.on
+        off = None if on or (switch and switch.on) else switch
+        by = off.by if off else ""
+        name = self._agents.names([by]).get(by, by.removeprefix("director:")) if by else ""
+        if not on:
+            held, why = "off", _off_why(off, name, bool(r.arms))
         elif self._paused():
             held, why = "paused", "Debussy est en pause"
         elif halted:
             held, why = "paused", "le board est en pause"
+        elif r.arms and r.arms.group not in groups:
+            held, why = "group", f"le board n'a pas de groupe d'issues « {r.arms.group} »"
         elif last is not None and last.live:
             held, why = "running", f"la carte {last.card} de cette routine travaille encore"
         elif due > self._clock():
@@ -1255,12 +1290,31 @@ class Boards:
                 "nonempty",
                 f"le board compte {cards.live} {'carte ni finie ni archivée' if cards.live == 1 else 'cartes ni finies ni archivées'}",
             )
-        elif r.quota and not self._quota(r.quota):
+        elif bound is not None and over:
+            held, why = "live", f"{others} / {bound.live} cartes vivantes" if bound.live else bound.problem
+        within = self._quota(r.quota) if r.quota and (read or not held) else True
+        if not held and not within:
             held, why = "quota", f"le quota dépasse « {r.quota} »"
-        elif r.places and spare is not None and spare < r.places:
+        elif not held and full:
             held, why = "places", f"il faut {r.places} {'place libre' if r.places == 1 else 'places libres'}, il en reste {spare}"
+        checks = [
+            *([RoutineCheck(id="live", held=over, have=others, need=bound.live or None)] if bound is not None else []),
+            *([RoutineCheck(id="places", held=full, have=spare, need=r.places)] if r.places else []),
+            *([RoutineCheck(id="quota", held=not within)] if r.quota else []),
+        ]
         return RoutineState(
-            routine=r, on=not off, card=last.card if last else 0, last_at=last.at if last else "", next_at=due, held=held, why=why
+            routine=r,
+            on=on,
+            off_by=by,
+            off_by_name=name,
+            off_why=off.why if off else "",
+            off_at=off.since if off else "",
+            card=last.card if last else 0,
+            last_at=last.at if last else "",
+            next_at=due,
+            held=held,
+            why=why,
+            checks=checks,
         )
 
     def posts(self) -> builtins.list[AgentPost]:
@@ -1474,7 +1528,7 @@ class Boards:
     def group(self, key: str, req: GroupIssues, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
         and filters. Kept by the ledger, the machine's (ADR 0029). Returns the board's groups."""
-        del caller  # the machine's setting, not the instance's history: nothing keeps who set it
+        self._keep_label(key, req.id, caller)  # who set it is kept nowhere: the machine's setting, not the instance's history
         g = d.checked_group(
             req.id, req.label, req.state, self._assignee_of(req), req.milestone, req.status, req.repository, req.kind, req.labels
         )
@@ -1487,6 +1541,18 @@ class Boards:
             self._store.set_group(id, replace(g, repository=which))
             return self._group_views(b)
 
+    def _keep_label(self, key: str, group: str, caller: Caller) -> None:
+        """An issue group a routine arms from is the Director's to change or remove (REFUSED `DIRECTOR` to anyone else): its label is
+        the Director's go for the issues that carry it."""
+        if is_director(caller):
+            return
+        group = group.strip()
+        arming = next((r for r in self.rules(self._need_read(key).id).routines if r.arms and r.arms.group == group), None)
+        if arming:
+            raise refused(
+                "DIRECTOR", f"la routine « {arming.id} » arme les issues du groupe « {group} » : son filtre est au Directeur seul"
+            )
+
     @staticmethod
     def _assignee_of(req: GroupIssues) -> str:
         """Whom a group is assigned to: what the caller said, else `@me` for an issue group and anyone for a pull request group."""
@@ -1494,7 +1560,7 @@ class Boards:
 
     def ungroup(self, key: str, group: str, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups removed; the cards armed from its issues stay as they are. Returns the board's groups."""
-        del caller
+        self._keep_label(key, group, caller)
         with self._lock, self._store.transaction():
             id = self._without_model(self._need(key))
             if not self._store.drop_group(id, group.strip()):

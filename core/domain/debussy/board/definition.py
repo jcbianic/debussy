@@ -16,10 +16,19 @@ from debussy.cycle import Activity, Column, Cycle, Cycles, Post, Targets, Watch
 
 
 @dataclass(frozen=True)
+class Arms:
+    """What a routine's card may arm (card 670): an issue of the board's issue group `group`, into a card of `type`."""
+
+    group: str
+    type: str
+
+
+@dataclass(frozen=True)
 class Routine:
     """A card the board opens by itself (ADR 0041): `every` minutes apart, of `type` (empty: the board's first), with this `title` and
     `brief`, when the conditions hold: the account's `quota` at worst this level, at least `places` places left (empty, 0: no condition), and, if `empty`,
-    only when every card of the board is done or archived."""
+    only when every card of the board is done or archived. `on` false: it is born switched off, and opens nothing until switched on.
+    `arms`: what its card may arm; with it, the routine is bounded by the instance's `[routines] live`."""
 
     id: str
     label: str
@@ -30,6 +39,8 @@ class Routine:
     quota: str = ""
     places: int = 0
     empty: bool = False
+    on: bool = True
+    arms: Arms | None = None
 
 
 @dataclass(frozen=True)

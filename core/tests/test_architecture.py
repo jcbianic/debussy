@@ -770,11 +770,12 @@ INTERFACE = {
         57,  # card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads
     ),
     "board": (
-        85,  # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned
+        86,  # card 670 (T1): + `SCHEMA_V25`, the signed switch of a routine
+        # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned
         78,  # card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show)
     ),
     "card": (
-        123,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of
+        124,  # `CardHead`, what a list of many shows of a card (its brief aside), which the CLI prints a line of; card 670: + `SCHEMA_V34`, the card that chose
         78,  # card 641: `Change.blocked` ; card 642: `Change.parented`, the one gesture on the mother-daughter link ; card 663: `Cards.relot`, a renamed lot's cards follow it in Board's transaction
     ),
     "host": (
@@ -853,11 +854,11 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_account_vibe_quota_cli.py": 52,
     "cli/tests/test_agent_cli.py": 757,
     "cli/tests/test_agent_merge_cli.py": 57,
-    "cli/tests/test_board_cli.py": 1007,  # card 661: a relief by the pass takes two syncs, the last run between them; card 663 (T1): `rename-lot` done, and refused to a session; card 664: the case of `board show` saying what a lot means, on one line and on several; card 647 (T1): the three exclusive options and `--abandoned` in the lot's cases
+    "cli/tests/test_board_cli.py": 1029,  # card 670 (T3): + the case of a routine that arms, said and held by the bound; card 670 (T1): + the case of `routine off --why`, said and refused on two lines; card 661: a relief by the pass takes two syncs, the last run between them; card 663 (T1): `rename-lot` done, and refused to a session; card 664: the case of `board show` saying what a lot means, on one line and on several; card 647 (T1): the three exclusive options and `--abandoned` in the lot's cases
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 105,
-    "cli/tests/test_card_cli.py": 2277,  # card 642: `create --parent`, the sub-card born and whose link it is on `show`; `card parent`, attach, detach and one of `--to`/`--off` ; card 641: `card block`, its refusals by exit code; `create --blocked-by`, both ends and the gate on `show`
+    "cli/tests/test_card_cli.py": 2297,  # card 670: a routine's card arms with `--why`; `issues` says the past card and what is left, `show` who picked and why; card 642: `create --parent`, the sub-card born and whose link it is on `show`; `card parent`, attach, detach and one of `--to`/`--off` ; card 641: `card block`, its refusals by exit code; `create --blocked-by`, both ends and the gate on `show`
     "cli/tests/test_card_clone_cli.py": 166,
     "cli/tests/test_card_recap_cli.py": 49,
     "cli/tests/test_card_recipe_cli.py": 109,
@@ -899,7 +900,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_account_vibe_quota_gateway.py": 55,
     "gateway/tests/test_agent_gateway.py": 812,
     "gateway/tests/test_board_delete_gateway.py": 15,
-    "gateway/tests/test_board_gateway.py": 604,  # card 663 (T1): + the rename route in the lots contract case (200, 404, 409, 422); card 647 (T1): the lots contract case also says the third state and refuses an unknown one; card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
+    "gateway/tests/test_board_gateway.py": 607,  # card 670 (T1): + `{on, why}` crosses and a two-line reason is 422; card 663 (T1): + the rename route in the lots contract case (200, 404, 409, 422); card 647 (T1): the lots contract case also says the third state and refuses an unknown one; card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
     "gateway/tests/test_card_gateway.py": 1171,  # card 584 (T2): + one contract test for `?lot=` on GET /cards and GET /cards/board/{board} (it reaches the brick; 422 without a board);  # card 568 (T2): + one contract test for POST /cards/{id}/lot (200, 422 unknown, 409 landed, 404, detach); the role rules are the domain's tests;  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
     "gateway/tests/test_changes_gateway.py": 112,  # a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop while the ledger's lock is free, in a thread while held
     "gateway/tests/test_cli_gateway.py": 222,  # the folder of the files a run sent is thrown away once its command is over
