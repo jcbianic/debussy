@@ -6,7 +6,7 @@ this machine: Debussy keeps no token of it. The only file of the core that asks 
     Gh("gh").pulls("acme/app", ("remise",), "")   the open pull requests of a repository that carry all the labels (and are assigned to the
                                           assignee; empty: anyone), the newest first, `LIMIT` at most
     Gh("gh").merges(repository)           the merge commit of every merged pull request of a repository, `{number: commit}`, in one question
-    open_pull(gh, folder, head, base, title, body), merge_pull(gh, folder, url)
+    open_pull(gh, folder, head, base, title, body), merge_pull(gh, folder, url, body)
                                           the pull request of a branch opened (the open one is taken up) and merged as a squash, asked from a
                                           clone: the instance's draft is published through them (draft.py)
     Gh("gh").pull(url)                    the state, title, head and base of the pull request at `url`, or None when `url` is not one of
@@ -192,12 +192,12 @@ class Conflicted(DomainError):
         self.url = url
 
 
-def merge_pull(gh: Gh, folder: Path, url: str) -> None:
-    """The pull request at `url` merged as a squash. A merge `gh` refuses is REFUSED `CONFLICT` when GitHub, asked for it, says the pull
+def merge_pull(gh: Gh, folder: Path, url: str, body: str) -> None:
+    """The pull request at `url` merged as a squash, `body` its commit's (the title stays GitHub's). A merge `gh` refuses is REFUSED `CONFLICT` when GitHub, asked for it, says the pull
     request is `CONFLICTING` (the branch stays as it is); any other case is `GITHUB`'s, with what `gh` said of the merge. `gh`'s words are not
     read: the last line alone is kept, and it need not name the conflict."""
     try:
-        gh._run(["pr", "merge", url, "--squash"], f"gh pr merge {url}", folder)
+        gh._run(["pr", "merge", url, "--squash", "--body", body], f"gh pr merge {url}", folder)
     except DomainError as e:
         if e.kind is Kind.REFUSED and _conflicting(gh, folder, url):  # a `gh` that did not answer is not asked again
             raise Conflicted("le brouillon est en conflit avec la branche par défaut : il reste en place", url) from None

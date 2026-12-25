@@ -1,6 +1,7 @@
 """kernel: what every brick shares and no brick owns. No brick's rule lives here, and nothing here imports a brick.
 
 caller.py    who asks: the director, a session (by its id), the engine (`Caller`); declared, never proven
+signature.py the line a gesture's commit carries to say who wrote each file it touches (`signed`, card 677)
 errors.py    `DomainError` and its three kinds (not found, invalid, refused), that the CLI and the gateway translate
 clock.py     the time stamps and the ids, injected into the bricks so a test can read them
 sqlite.py    `Ledger`: one SQLite file, its numbered migrations, its transactions (Debussy has one: `debussy.schema`), its mark;

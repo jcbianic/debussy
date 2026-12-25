@@ -69,6 +69,11 @@ d'agent. Tout passe par le module Git ; les deux gardes de D5 tiennent sans exce
 qui écrivent n'ont qu'un appelant, le module de l'instance (`test_debussy_writes_git_in_the_instance_repository_alone`). Le commit
 demandé à l'Instance Steward (carte 193) part avec T4.*
 
+*Amendement du 2026-12-25 (carte 677) : chaque commit du brouillon dit qui a fait le geste, une ligne `Debussy-By: <type>[:<réf>]
+<fichier>` par fichier, et la publication la garde : le corps du squash reprend les messages des gestes. Sans cela l'auteur est perdu,
+tous les commits portant le nom du Directeur. La ligne se suffit, puisqu'un squash mêle les gestes ; elle est déclarée, jamais prouvée
+(ADR 0018).*
+
 *Amendement du 2026-12-17 (carte 554) : une quatrième exception, le retrait des worktrees des cartes livrées. Depuis la vue Clone, le
 Directeur retire en un geste les worktrees de son clone dont la carte est livrée, propres, sans opération en cours ni session vivante.
 Aucun agent n'est là pour le faire. Debussy relit chaque worktree juste avant, le retire sans forcer (`git worktree remove`, jamais

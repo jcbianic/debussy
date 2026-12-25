@@ -80,7 +80,7 @@ elif args[:2] == ["pr", "merge"]:
         pr["refused"] = True
         save()
         sys.exit(1)
-    commit = git("commit-tree", tree, "-p", pr["base"], "-m", pr["title"]).stdout.strip()
+    commit = git("commit-tree", tree, "-p", pr["base"], "-m", pr["title"], "-m", option("--body")).stdout.strip()
     git("update-ref", f"refs/heads/{pr['base']}", commit)
     pr["state"] = "merged"
     save()
