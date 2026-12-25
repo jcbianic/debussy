@@ -43,10 +43,10 @@ test("an answer is the gateway's", async () => {
   await unmount();
 });
 
-test("no answer is the browser's own copy of one: on Back, until the page has loaded, it would give the one it keeps of the address, however old", async (t) => {
+test("no answer is the browser's own copy of one, which it would give on Back, however old, until the page has loaded; and a write has it drop the one it keeps of the address, which `no-store` would leave", async (t) => {
   const made = t.mock.method($fetch, "create");
   const { unmount } = await mountComposable(() => useGateway());
-  assert.equal(made.mock.calls[0]!.arguments[0].cache, "no-store");
+  assert.equal(made.mock.calls[0]!.arguments[0].cache, "no-cache");
   await unmount();
 });
 

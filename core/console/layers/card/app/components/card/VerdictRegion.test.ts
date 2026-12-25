@@ -83,6 +83,22 @@ test("once the decision is taken the region leads to the first card that waits i
   unmount();
 });
 
+test("a verdict answered once its card's page was left leads nowhere: the reader stays where they went", async () => {
+  serve();
+  let answer!: () => void;
+  gateway.on("POST /api/cards/1/decisions", () => new Promise((done) => { answer = () => done({}); }));
+  nuxt.route.path = "/cards/1";
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  click(find("[data-test=card-option-validation-ok]"));
+  await settle();
+  nuxt.route.path = "/";
+  unmount();
+  answer();
+  await settle();
+  assert.deepEqual(nuxt.navigations, []);
+});
+
 test("after a STALE refusal the notice shows above the band and a second decision passes", async () => {
   serve();
   gateway.on("POST /api/cards/1/decisions", () => { throw gateway.failure(409, "alice a décidé", "STALE"); });

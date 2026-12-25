@@ -56,7 +56,7 @@ export const nuxt = {
   onNavigate: undefined as ((to: unknown, options?: unknown) => unknown) | undefined,
   toasts: [] as { id?: string; open?: boolean; icon?: string; color?: string; title: string; description?: string; duration?: number; actions?: { label: string; to?: string; onClick?: () => void }[] }[],
   states: new Map<string, Ref<unknown>>(),
-  data: new Map<string, { data: Ref<unknown>; error: Ref<unknown>; reading?: Promise<void>; peers?: Set<() => void> }>(),
+  data: new Map<string, { data: Ref<unknown>; error: Ref<unknown>; reading?: Promise<void>; peers?: Map<() => void, () => Promise<void>> }>(),
   /** The options each key was last read with (`server`, `lazy`, `dedupe`…): what a test asks to see of a read's declaration. */
   options: new Map<string, { server?: boolean; lazy?: boolean; dedupe?: string }>(),
   refreshed: [] as string[][],
@@ -85,8 +85,8 @@ export const useFormField = () => ({ id: inject<ComputedRef<string> | undefined>
 export const useRoute = () => nuxt.route;
 /** What a page does before it lives is in the server's HTML: the e2e prove it. */
 export const onPrehydrate = (_act: (el: HTMLElement) => void) => undefined;
-/** Of Nuxt's app, whether the page hydrates (a test sets `nuxt.hydrating`), whether the server drew it, its count of each key's readers (`_deps`), and the answers of its payload, by key, which a read asked ahead adds to (`readAhead`). */
-export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating, _asyncData: new Proxy({} as Record<string, { _deps: number } | undefined>, { get: (_, key) => ({ _deps: nuxt.data.get(String(key))?.peers?.size ?? 0 }) }), payload: { serverRendered: nuxt.drawn, _errors: {}, data: new Proxy({} as Record<string, unknown>, {
+/** Of Nuxt's app, whether the page hydrates (a test sets `nuxt.hydrating`), whether the server drew it, the reads its readers hold (how many, and what reads again), and the answers of its payload, by key, which a read asked ahead adds to (`readAhead`). */
+export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating, _asyncData: new Proxy({} as Record<string, { _deps: number; execute: () => Promise<void> } | undefined>, { get: (_, key) => { const [first, ...others] = nuxt.data.get(String(key))?.peers?.values() ?? []; return first && { _deps: 1 + others.length, execute: first }; } }), payload: { serverRendered: nuxt.drawn, _errors: {}, data: new Proxy({} as Record<string, unknown>, {
   get: (_, key) => (typeof key === "string" ? answered(key).data.value : undefined), set: (_, key, answer) => { answered(String(key)).data.value = answer; return true; },
 }) } });
 const answered = (key: string) => {
@@ -121,8 +121,9 @@ export function useAsyncData<T, D = undefined>(
   const error = shallowRef<unknown>(undefined);
   const sync = () => { data.value = entry().data.value as T | D | undefined; error.value = entry().error.value; };
   // Whoever reads the key sees an answer whoever asked for it (the timer of a key is held by one reader, as in Nuxt where `data` is the key's).
-  const peers = (entry().peers ??= new Set<() => void>()), shared = peers.size > 0;
-  peers.add(sync);
+  const shared = !!entry().peers?.size;
+  const join = () => { const peers = (entry().peers ??= new Map()); peers.set(sync, refresh); return peers; };
+  let peers = join();
   onScopeDispose(() => peers.delete(sync));
   const status = shallowRef<"idle" | "pending" | "success" | "error">("idle");
   async function refresh(ask: { dedupe?: string } = {}) {
@@ -138,7 +139,7 @@ export function useAsyncData<T, D = undefined>(
     own.reading = undefined;
     done();
     sync();
-    for (const peer of own.peers ?? []) peer();
+    for (const peer of own.peers?.keys() ?? []) peer();
   }
   // As Nuxt does at first (`dedupe: "defer"`), and for a read of the browser's (`server: false`): a key being read by another component is not read again by this one.
   const held = entry();
@@ -153,6 +154,7 @@ export function useAsyncData<T, D = undefined>(
   watch([...(o.watch ?? []), () => toValue(key)], (now, before) => {
     const [k, old] = [now[now.length - 1], before[before.length - 1]] as string[];
     const was = nuxt.data.get(old!);
+    if (k !== old) { peers.delete(sync); peers = join(); }   // its reader is the new key's from now on
     if (k !== old && o.immediate === false && was?.data.value === undefined && !was?.reading) { status.value = "idle"; sync(); return; }
     void refresh();
   });

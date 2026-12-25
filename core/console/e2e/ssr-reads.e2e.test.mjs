@@ -591,7 +591,7 @@ test("of what a page loaded at rest is drawn on, the browser asks again only wha
   }
 });
 
-test("a page the browser takes from its own copy of it, as Back does, reads again all it draws: what it reads once is of now too, before the page has loaded as after", { timeout: 120_000 }, async () => {
+test("a page the browser takes from its own copy of it, as Back does, reads again all it draws: what it reads once is of now too, however late the page loads", { timeout: 120_000 }, async () => {
   const path = `/boards/${BOARD}/stats`, figuresOf = `/cards/board/${BOARD}/`;   // its figures are read once, never polled: nothing else would tell them
   await (await fetch(`${instance.gatewayUrl}${figuresOf}stats`, { headers: { cookie, connection: "close" } })).text();   // of now, for the page to be drawn so: on an answer of a moment ago, it reads them again anyway
   const { page, close } = await tabAt(path);
@@ -609,6 +609,27 @@ test("a page the browser takes from its own copy of it, as Back does, reads agai
   assert.deepEqual(await page.evaluate(() => [performance.getEntriesByType("navigation")[0].transferSize, document.readyState]), [0, "interactive"], "the page came from the server, not from the browser's copy, or has loaded: this proves nothing");
   assert.deepEqual(counted.asked.slice(from).filter((r) => r.startsWith(figuresOf)).toSorted(), [`${figuresOf}stats`, `${figuresOf}stays`], "each is read again, once");
   release();
+  await close();
+});
+
+// One pixel wide, then two: `naturalWidth` says which is drawn.
+const IMAGES = ["iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4z8AAAAMBAQD3A0FDAAAAAElFTkSuQmCC", "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR42mP4z8AARAAI/gH/GcBr5wAAAABJRU5ErkJggg=="];
+test("the Director's image, once changed, is the new one on a page the browser takes from its own copy: a write has it drop the one it keeps of the address", { timeout: 120_000 }, async () => {
+  const { page, close } = await tabAt("/instance");
+  const width = (where) => page.evaluate((of) => document.querySelector(`[data-test=${of}] img`)?.naturalWidth, where);
+  const change = async (to) => {
+    await page.setInputFiles("[data-test=director-avatar-file]", { name: "directeur.png", mimeType: "image/png", buffer: Buffer.from(IMAGES[to - 1], "base64") });
+    await page.waitForFunction((wide) => document.querySelector("[data-test=director-avatar] img")?.naturalWidth === wide, to);
+  };
+  await change(1);
+  await page.reload();
+  assert.equal(await width("director-who"), 1, "the header does not draw it: the browser keeps no copy of it");
+  await change(2);
+  await page.goto("about:blank");
+  await page.goBack();
+  assert.deepEqual([await page.evaluate(() => performance.getEntriesByType("navigation")[0].transferSize), await width("director-who")], [0, 2]);
+  await page.click("[data-test=director-avatar-remove]");   // the tests that follow know a Director without one
+  await page.waitForFunction(() => !document.querySelector("[data-test=director-avatar] img"));
   await close();
 });
 

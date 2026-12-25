@@ -83,22 +83,23 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
     document.querySelector(`[data-test=journal-day][data-day="${day}"]`)?.scrollIntoView?.({ block: "start" });
   }
 
-  let refreshing = false;
+  let refreshing = false, again = false;   // `again`: it grew once more while it was read, maybe after the answer on its way was written
   async function refreshNewer() {
-    if (refreshing || !shown()) return;
+    if (!shown()) return;
+    if (refreshing) { again = true; return; }
     refreshing = true;
     let grew = false;
     try {
       await readAnswered(read.ready);   // as above
-      for (let more = true; more;) {
+      for (let more = true; more || again;) {
+        more = again = false;
         const newest = lines.value.at(-1)?.id;
         if (!newest) {
           if (isNotFound(read.error.value)) return;   // a scope the gateway says is not there is not asked for again (usePolledRead's rule)
           await read.refresh();
-          if (read.data.value?.lines.length) await digestRead.refresh();
-          return;
+          grew = !!read.data.value?.lines.length;
+          continue;
         }
-        more = false;
         await whileHere(
           () => gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, { after: newest }, state(), kinds()) }),
           (page) => { if (page.lines.length) { newers.value = [...newers.value, page]; grew = true; } more = page.more && page.lines.length > 0; },
