@@ -102,6 +102,11 @@
       "remove": "Delete",
       "team": "The team"
     },
+    "evolve": {
+      "group": "Evolve the board",
+      "requests": "Open requests",
+      "already": "Already open"
+    },
     "tuning": {
       "title": "Harness, model, effort",
       "help": "Set at creation: can't be changed afterwards.",

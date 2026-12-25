@@ -192,7 +192,9 @@ useHead({ title: computed(() => `${shown.value?.name ?? id.value}`) });
       </BoardRecruitPills>
       <UButton v-if="!data.board.problem && (tab === 'cards' || tab === 'clone')" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" :aria-label="$t('board.tools.search')" :title="$t('board.page.searchTitle')" data-test="board-search-jump" @click="focusSearch" />
       <BaseSegmented class="page-head__compact" :model-value="tab" :options="tabs" :label="$t('board.tools.tab')" data-test="board-tab-compact" @update:model-value="showTab" />
-      <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" :with-team="recruited.recruits.value.length > 0" :arm-text="boardArmPlace(data.board) === 'menu' ? boardArmText(data.board, tongue) : ''" @team="teamOpen = true" @arm="armOpen = true" @edit="editLook" @copy="copy(data.board.id)" @remove="removal.open.value = true" />
+      <BoardEvolveRegion :id="data.board.id" v-slot="{ evolution: gesture, opened, begin }" :name="data.board.name" :post="boardIsPost(data.board)">
+        <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" :with-team="recruited.recruits.value.length > 0" :arm-text="boardArmPlace(data.board) === 'menu' ? boardArmText(data.board, tongue) : ''" :evolution="gesture" @team="teamOpen = true" @arm="armOpen = true" @edit="editLook" @copy="copy(data.board.id)" @remove="removal.open.value = true" @opened="opened" @evolve="begin" />
+      </BoardEvolveRegion>
     </template>
     <template #tools>
       <BoardTools v-model:search="search" :agent="filtered" :turns="turns" :awaiting="awaiting" :presets="data.board.presets" :preset="data.board.preset" :modified="data.board.modified" :busy="capacitating.busy.value"

@@ -12,6 +12,7 @@ import { solid } from "./png.mjs";
 
 const EACH = { timeout: 120_000 };
 const BOARD = "boutique1";
+const OWN = "medicis1";   // the instance's own board: where an evolution is asked
 const MOTHER = "Tunnel de commande : paiement en trois fois sans frais";
 const ENDED = "Mode sombre de la boutique ok.";   // 30 characters
 const toml = (handler) => `[board]
@@ -64,6 +65,10 @@ before(async () => {
   writeFileSync(join(instance.instance, "boards", `${BOARD}.toml`), toml(agent));
   assert.equal(instance.adopt("board", BOARD).status, 0);
   for (let i = 0; i < 100 && instance.debussy("board", "show", "--id", BOARD).status; i++) await sleep(200);
+  writeFileSync(join(instance.instance, "boards", `${OWN}.toml`), toml(agent).replace('name = "Boutique"', 'name = "Atelier"\nself = true'));
+  assert.equal(instance.adopt("board", OWN).status, 0);
+  for (let i = 0; i < 100 && instance.debussy("board", "show", "--id", OWN).status; i++) await sleep(200);
+  d("card", "request", "--from", `board:${BOARD}`, "Une seule question par tour au cadrage, et un titre assez long pour que la ligne soit coupée");
   const make = (title) => String(JSON.parse(d("card", "create", "--board", BOARD, "--title", title, "--json")).id);
   const move = (id, to) => d("card", "state", "--id", String(id), "--to", to);
   move(make(ENDED), "done");
@@ -117,6 +122,22 @@ test("the header says its open cards and has one « … », which leads to the t
   await page.locator("[data-test=board-team-open]").click();
   await page.locator("[data-test=board-team]").waitFor();
   await page.close();
+});
+
+test("669:C1 both pages of a board have the request in their « … », and at 390 px the open menu stays on the screen", EACH, async () => {
+  for (const [path, ready] of [[`/boards/${BOARD}`, "[data-test=board-card]"], [`/instance/boards/${BOARD}`, "[data-test=board-tools]"]]) {
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      const page = await open(path, width, height, ready);
+      assert.equal(await page.locator("[data-test=board-evolve-ask]").count(), 0, "nothing more in the header");
+      await page.locator("[data-test=board-more]").click();
+      await page.locator("[data-test=board-evolve-ask]").waitFor();
+      await page.locator("[data-test=board-requests]").waitFor();
+      await shot(page, `evolve-${path.startsWith("/instance") ? "config" : "cards"}-${width}`);
+      const box = await page.locator("[data-test=board-more-menu]").boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= width, `${path} at ${width}: the menu spans ${box.x} to ${box.x + box.width}`);
+      await page.close();
+    }
+  }
 });
 
 test("scrolled, no card reads through the shell's top bar", EACH, async () => {

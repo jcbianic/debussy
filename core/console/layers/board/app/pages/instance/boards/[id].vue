@@ -53,7 +53,9 @@ useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? 
     <template #actions>
       <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace" :presence="boardAgentPresence(team.recruits.value, data.board.steward.agent)" :tally="talk.tally.value" @open="talk.open.value = true" />
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
-      <BoardMore :editable="false" :configurable="false" :to="boardConfigPath(data.board.id)" @copy="copy(data.board.id)" />
+      <BoardEvolveRegion :id="data.board.id" v-slot="{ evolution, opened, begin }" :name="data.board.name" :post="boardIsPost(data.board)">
+        <BoardMore :editable="false" :configurable="false" :to="boardConfigPath(data.board.id)" :evolution="evolution" @copy="copy(data.board.id)" @opened="opened" @evolve="begin" />
+      </BoardEvolveRegion>
       <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
     <template #rail>

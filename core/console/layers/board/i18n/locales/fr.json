@@ -102,6 +102,11 @@
       "remove": "Supprimer",
       "team": "L'équipe"
     },
+    "evolve": {
+      "group": "Faire évoluer le board",
+      "requests": "Demandes ouvertes",
+      "already": "Déjà ouvertes"
+    },
     "tuning": {
       "title": "Harnais, modèle, effort",
       "help": "Fixé à la création : ne se change plus ensuite.",
