@@ -90,8 +90,13 @@ export async function up(start, ...urls) {
 }
 
 /** Nothing the page asked is under way: waited for before an act that takes away what it reads (a read that met it gone would be a 404 in the browser's console), before the server is cut (an answer that
- *  came after the first failed read would say that it is there, and no other read fails for 10 s), and before a page is left when what moves next is counted. */
-export const answered = (page) => page.waitForFunction(() => Object.values(window.useNuxtApp()._asyncData).every((read) => read?.status.value !== "pending"));
+ *  came after the first failed read would say that it is there, and no other read fails for 10 s), and before a page is left when what moves next is counted. `button`: the act's, pressed in the very task
+ *  that sees it: a tick of the page's polls between the two would send such a read. */
+export const answered = (page, button) => page.waitForFunction((button) => {
+  if (Object.values(window.useNuxtApp()._asyncData).some((read) => read?.status.value === "pending")) return false;
+  if (button) document.querySelector(button).click();
+  return true;
+}, button);
 
 /** What the page just loaded declares it reads (`reads`, in its meta), by key: whether a composable of the page holds it, and whether the server handed it, which waits for a moment only: a busy machine may pass it. */
 export const declared = (page) => page.evaluate(() => {

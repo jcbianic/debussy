@@ -2,7 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,13 +37,16 @@ async function until(what, ask, { tries = 300, pause = 200 } = {}) {
 }
 
 function leftBy(name, folder = runnerFolder) {
-  for (const entry of existsSync(folder) ? readdirSync(folder) : []) {
-    const path = join(folder, entry);
-    if (entry === name) return path;
-    if (statSync(path).isDirectory()) { const deeper = leftBy(name, path); if (deeper) return deeper; }
+  for (const entry of existsSync(folder) ? readdirSync(folder, { withFileTypes: true }) : []) {   // each with its kind, asked of no file: the runner's own are renamed as it works
+    const path = join(folder, entry.name);
+    if (entry.name === name) return path;
+    if (entry.isDirectory()) { const deeper = leftBy(name, path); if (deeper) return deeper; }
   }
   return undefined;
 }
+
+/** What the fake wrote in `name` of a command it ran, by line, the first its exit code: once it is written, for the file is there, empty, a moment before. */
+const written = (name) => until(name, () => { const f = leftBy(name), text = f ? readFileSync(f, "utf8") : ""; return text.includes("\n") && text.split("\n"); });
 
 before(async () => {
   root = mkdtempSync(join(tmpdir(), "debussy-e2e-runners-"));
@@ -112,11 +115,10 @@ test("a session told --runner runs at the runner: its steps show in the console,
   await work.getByRole("button", { name: /Travail/ }).click();
   await until("its five steps", async () => (await work.locator("[data-test=tool]").count()) === 5, { tries: 150 });   // streamed from the runner, parsed at the Hub
   await page.locator("[data-test=chat]").getByText(/^Réponse à : WHOAMI/).waitFor();
-  const whoami = await until("whoami.out", () => leftBy("whoami.out"));
-  const [code, ...said] = readFileSync(whoami, "utf8").split("\n");
+  const [code, ...said] = await written("whoami.out");
   assert.equal(code, "0", said.join("\n"));
   assert.match(said.join("\n"), /name aleph/, "the run's `debussy whoami` was answered by the Hub: it acts as its session");
-  const [filedCode, ...filed] = readFileSync(leftBy("filed.out"), "utf8").split("\n");
+  const [filedCode, ...filed] = await written("filed.out");
   assert.equal(filedCode, "0", filed.join("\n"));
   assert.equal((await (await gateway("/sessions/fille")).json()).session?.name, "fille", "a file named in argv crossed the door with the command");
   assert.deepEqual(errors, []);
@@ -190,7 +192,7 @@ test("a card of the Director's runs its handler at his runner, its stewards at t
   const id = await newCard("Une carte à l'atelier", "FRAME");
   const handler = await until("its handler", async () => (await detail(id)).handler);
   assert.equal(handler.runner, await runnerId(), "the handler is born at the Director's runner");
-  const [code, ...said] = readFileSync(await until("frame.out", () => leftBy("frame.out")), "utf8").split("\n");   // the fake's own folder, at the runner
+  const [code, ...said] = await written("frame.out");   // the fake's own folder, at the runner
   assert.equal(code, "0", said.join("\n"));
   assert.ok(await until("the framing", async () => (await detail(id)).artifacts.find((a) => a.type === "framing")), "the framing crossed the door with the command, as a file");
   assert.ok((await ofCard(id)).every((s) => s.runner === handler.runner), "every session of the card is at the runner");
@@ -201,7 +203,7 @@ test("a card of the Director's runs its handler at his runner, its stewards at t
   assert.equal(decided.status, 200, await decided.clone().text());
   assert.equal(hub("card", "tell", "--id", String(id), `ADVANCE card=${id} to=build`).status, 0);   // the go opened the way: the handler, at the runner, moves the card
   const after = await until("the card in go", async () => { const d = await detail(id); return d.card.state === "build" ? d : undefined; });
-  assert.equal(readFileSync(await until("advance.out", () => leftBy("advance.out")), "utf8").split("\n")[0], "0", "the handler's own `debussy card state` crossed the door");
+  assert.equal((await written("advance.out"))[0], "0", "the handler's own `debussy card state` crossed the door");
   assert.equal(after.journal.find((l) => l.kind === "decision").actor, `director:${LOGIN}`, "the journal is signed by the Director who decided");
 });
 
@@ -210,8 +212,9 @@ test("a silent runner holds the handler of a new card at ABSENT: nothing is born
   const serving = procs.find((p) => p.spawnargs.includes("serve"));
   serving.kill("SIGINT");
   await until("serve's end", () => serving.exitCode !== null || serving.signalCode !== null);
-  // Its last beat, long gone: the stamp the Hub keeps for it, aged past HEARD_S (a real silence lasts 90 s)
-  writeFileSync(join(hubEnv.DEBUSSY_RUNTIME, "runners", "heard", id0), "2020-01-01T00:00:00Z\n");
+  // Its last beat, long gone: the stamp the Hub keeps for it, aged past HEARD_S (a real silence lasts 90 s), and again if its last request, still at the Hub, wrote another
+  const heard = join(hubEnv.DEBUSSY_RUNTIME, "runners", "heard", id0);
+  await until("its silence", async () => { writeFileSync(heard, "2020-01-01T00:00:00Z\n"); await sleep(1000); return readFileSync(heard, "utf8").startsWith("2020"); });
   const id = await newCard("Une carte sans atelier", "FRAME");
   await sleep(3000);   // the pass would have started its handler by now
   assert.equal((await detail(id)).handler, null, "no handler is born");

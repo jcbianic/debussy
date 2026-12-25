@@ -188,10 +188,12 @@ says why for each entry, and only shrinks.
   A page the server draws is given the last answer though the mark moved, and of what no mark tells (`AGO`: the machine, the update) that of
   a moment ago, and reads it again once it lives: never one of before a
   Director's act, nor of a route its page reads `fresh` (`FRESH`). So what a page fixes for the visit (what it pins, what it marks read)
-  is read `fresh`, or waits for what the visit asked (`readAnswered`): the review.
+  is read `fresh`, or waits for what the visit asked (`readAnswered`): the review. A page the browser takes from its own copy of it (Back, a
+  tab it had put to sleep) reads again all its server drew: a page draws a read's `data` or follows it, never a copy made at setup: the review.
   `test_the_answers_given_again_are_the_polled_reads_whose_all_the_mark_says`, `test_what_a_kept_answer_looks_at_the_mark_looks_at_too`,
   `test_a_kept_answer_says_nothing_of_its_request_but_its_path_its_query_and_the_caller_its_route_takes`,
-  `test_a_page_is_drawn_on_no_former_answer_of_what_it_reads_fresh`, `test_kept_gateway.py`.
+  `test_a_page_is_drawn_on_no_former_answer_of_what_it_reads_fresh`, `test_kept_gateway.py`,
+  the e2e « a page the browser takes from its own copy of it » (`console/e2e/ssr-reads.e2e.test.mjs`).
 - **The browser hydrates onto what the server drew.** The console reads through `useRead` (`usePolledRead` builds on it), never
   `useAsyncData` or `useFetch`: on the server, a key read once in a request is not read again in it, so the layout's header and a page
   that read the same key draw one answer, and the payload says it. `debussy/one-read`, `useRead.test.ts`.

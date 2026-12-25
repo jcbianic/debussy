@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
+import { ref, shallowRef } from "vue";
 import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
 import type { AgentAssignments } from "../utils/assignments.ts";
 import { useAgentDelegations } from "./useAgentDelegations.ts";
@@ -121,6 +121,41 @@ test("the summary is read once when the tab is first shown, never on a tick, and
   assert.equal(gateway.to(summaryRoute).length, 1);
   await result.reload();
   assert.equal(gateway.to(summaryRoute).length, 2);
+  await unmount();
+});
+
+test("the summary the server drew is asked of the gateway when it is read again, as the lists are: the page may be the browser's own copy of it, older than they are", async () => {
+  nuxt.route.query = {};
+  gateway.on(route, answer as never);
+  gateway.on(summaryRoute, (() => ({ ...summary, given: 121 })) as never);
+  nuxt.data.set("agent-delegations-summary-lead", { data: shallowRef(summary), error: shallowRef(undefined) });
+  nuxt.hydrating = true;
+  const shown = ref(true);
+  const { result, unmount } = await mountComposable(() => useAgentDelegations(ref("lead"), shown));
+  const seen = () => [gateway.to(summaryRoute).length, result.summary.data.value?.given];
+  assert.deepEqual(seen(), [0, 120], "drawn by the server");
+  const readAgain = async () => { shown.value = false; await settle(); shown.value = true; await settle(); };
+  await readAgain();
+  assert.deepEqual(seen(), [1, 121]);
+  await readAgain();
+  assert.deepEqual(seen(), [1, 121], "its own answer is held");
+  await unmount();
+});
+
+test("the tab left before what it asked is answered, then shown again: the answer is drawn, never what was drawn before it", async () => {
+  nuxt.route.query = {};
+  const answers: (() => void)[] = [], late = (given: unknown) => () => new Promise((ok) => { answers.push(() => ok(given)); });
+  gateway.on(route, late({ assignments: [], total: 121 }) as never);
+  gateway.on(summaryRoute, late({ ...summary, given: 121 }) as never);
+  for (const [key, drawn] of [["summary", summary], ["given", { assignments: [], total: 120 }], ["received", { assignments: [], total: 120 }]]) nuxt.data.set(`agent-delegations-${key}-lead`, { data: shallowRef(drawn), error: shallowRef(undefined) });
+  nuxt.hydrating = true;   // onto what the server drew, which may be the browser's own copy: it is asked again (`readRedrawn`)
+  const shown = ref(false);
+  const { result, unmount } = await mountComposable(() => useAgentDelegations(ref("lead"), shown));
+  for (const now of [true, false, true]) { shown.value = now; await settle(); }
+  assert.equal(answers.length, 3, "each is asked once");
+  for (const give of answers) give();
+  await settle();
+  assert.deepEqual([result.summary.data.value?.given, result.given.data.value?.total, result.received.data.value?.total], [121, 121, 121]);
   await unmount();
 });
 

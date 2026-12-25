@@ -18,7 +18,7 @@
     "cancel": "Annuler",
     "failed": "L'opération a échoué : {why}",
     "raw": "Texte du résumé",
-    "rawHint": "Ce que lit l'agent si vous analysez, octet pour octet.",
+    "rawHint": "Ce que lit l'agent si vous analysez : relu au clic, puis transmis octet pour octet.",
     "copy": "Copier",
     "copied": "Copié",
     "empty": "Rien de tracé sur cette période.",

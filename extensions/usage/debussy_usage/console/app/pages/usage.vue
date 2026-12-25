@@ -1,29 +1,29 @@
 <script setup lang="ts">
-// The preview is the very text the server returned; what « Analyser… » posts when confirmed is that string, nothing recomposed. Nothing is drawn that the text does not say. Read on demand, never polled.
+// The preview is the very text the server returned; what « Analyser… » posts when confirmed is that string, nothing recomposed. Nothing is drawn that the text does not say.
 definePageMeta({ crumbs: [{ label: tk("usage.title") }] });
 const { t, locale } = useI18n();
 useHead({ title: () => t("usage.title") });
 const api = useUsageApi();
-const digest = ref<UsageDigest | null>(null);
-const days = ref("7");
-const failure = ref("");
-const busy = ref(false);
-const confirmingClear = ref(false);
-const previewing = ref<string | null>(null);
-const copied = ref(false);
 const why = (e: unknown) => String((e as { data?: { detail?: string } })?.data?.detail ?? (e as Error)?.message ?? e);
+/** A window, or a day where fewer days are kept: the gateway refuses it (422). */
+const digestOf = (n: number) => api.digest(n).catch((e) => { if ((e as { statusCode?: number }).statusCode === 422) return api.digest(1); throw e; });
+// One read, its key the window asked: what is asked last is what is drawn, whatever comes after it. It is asked again while it fails, at « Effacer » and « Analyser… »,
+// and by the console in a page the browser takes from its own copy (Back).
+const days = ref("7");
+const read = usePolledRead(() => `usage-digest-${days.value}`, () => digestOf(Number(days.value)), { outside: true, fresh: true, when: (d) => d === undefined });
+await read.ready;
+const digest = computed(() => read.data.value ?? null);
+const { busy, failure: refused, run } = useAct();   // « Effacer », and the card « Analyser… » opens
+const failure = computed(() => refused.value || (read.error.value ? why(read.error.value) : ""));
+const confirmingClear = ref(false);
+const previewing = ref<UsageDigest | null>(null);
+const copied = ref(false);
 const say = useUsageSay();
 
-async function read() {
-  try {
-    digest.value = await api.digest(Number(days.value)).catch(() => api.digest(1));   // fewer than 7 days kept: the window falls back to one
-    if (digest.value.days !== Number(days.value)) days.value = String(digest.value.days);
-    failure.value = "";
-  } catch (e) { failure.value = why(e); }
-}
-await read();
-watch(days, () => { if (digest.value && Number(days.value) !== digest.value.days) void read(); });
-const windows = computed(() => usageWindows(digest.value?.kept ?? 1).map((n) => ({ id: String(n), label: t("usage.windowDays", { n }) })));
+const kept = ref(0);   // said by the last digest read: a window that fails leaves the others to choose
+watch(digest, (d) => { if (d) kept.value = d.kept; }, { immediate: true });
+const windows = computed(() => usageWindows(kept.value).map((n) => ({ id: String(n), label: t("usage.windowDays", { n }) })));
+const chosen = computed({ get: () => (windows.value.some((w) => w.id === days.value) ? days.value : "1"), set: (n) => { days.value = n; refused.value = ""; } });
 
 const figures = computed(() => digest.value?.figures ?? null);
 const totals = computed(() => usageTotals(figures.value ?? { pages: [], commands: [], surfaces: [] }));
@@ -43,19 +43,19 @@ const context = computed(() => {
 const beforeTrace = computed(() => !!digest.value?.since && !!figures.value?.by_day.some((d) => d.day < digest.value!.since!));
 const day = (iso: string) => new Intl.DateTimeFormat(locale.value, { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${iso}T00:00:00Z`));
 
-async function clear() {
-  busy.value = true;
-  try { await api.clear(); confirmingClear.value = false; await read(); } catch (e) { failure.value = why(e); } finally { busy.value = false; }
+const clear = () => run(async () => { await api.clear(); confirmingClear.value = false; await read.refresh(); });
+/** Read at the press: the page may be drawn on an old one. Nothing opens where that fails, which the page says, nor on another window, chosen meanwhile. */
+async function preview() {
+  const asked = days.value;
+  await read.refresh();
+  if (days.value === asked && digest.value && !digest.value.why) previewing.value = digest.value;
 }
-async function entrust() {
-  if (previewing.value === null || !digest.value) return;
-  busy.value = true;
-  try {
-    const { card } = await api.analyse({ days: digest.value.days, markdown: previewing.value });
-    previewing.value = null;
-    await navigateTo(`/cards/${card}`);
-  } catch (e) { failure.value = why(e); } finally { busy.value = false; }
-}
+const entrust = () => run(async () => {
+  if (!previewing.value) return;
+  const { card } = await api.analyse({ days: previewing.value.days, markdown: previewing.value.markdown });
+  previewing.value = null;
+  await navigateTo(`/cards/${card}`);
+});
 async function copy() {
   copied.value = await copyText(digest.value?.markdown ?? "");
   if (copied.value) setTimeout(() => { copied.value = false; }, 1500);
@@ -79,12 +79,12 @@ async function copy() {
           <UButton size="sm" color="neutral" variant="ghost" :label="t('usage.keep')" data-test="usage-clear-keep" @click="confirmingClear = false" />
         </span>
         <UButton v-else size="sm" color="neutral" variant="outline" icon="i-lucide-trash-2" :label="t('usage.clear')" data-test="usage-clear" @click="confirmingClear = true" />
-        <UButton size="sm" icon="i-lucide-sparkles" :label="t('usage.analyse')" :disabled="!!digest.why" :title="digest.why || t('usage.analyseHint')" data-test="usage-analyse" @click="previewing = digest.markdown" />
+        <UButton size="sm" icon="i-lucide-sparkles" :label="t('usage.analyse')" :disabled="!!digest.why" :title="digest.why || t('usage.analyseHint')" data-test="usage-analyse" @click="preview" />
       </template>
     </template>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="usage-failure">{{ t("usage.failed", { why: failure }) }}</BaseNotice>
+    <div v-if="windows.length" class="usage-bar"><BaseSegmented v-model="chosen" :options="windows" :label="t('usage.window')" /></div>
     <template v-if="digest && figures">
-      <div class="usage-bar"><BaseSegmented v-model="days" :options="windows" :label="t('usage.window')" /></div>
       <BaseNotice v-if="figures.capped" tone="warn" icon="i-lucide-triangle-alert" data-test="usage-capped">{{ t("usage.capped", { n: figures.capped }) }}</BaseNotice>
       <BaseEmpty v-if="!figures.events" data-test="usage-empty">{{ t("usage.empty") }}</BaseEmpty>
       <div v-else class="usage-sections" data-test="usage-digest">
@@ -166,7 +166,7 @@ async function copy() {
     <UModal :open="previewing !== null" :title="t('usage.previewTitle')" @update:open="(o: boolean) => { if (!o) previewing = null; }">
       <template #body>
         <p>{{ t("usage.previewHint", { board: digest?.board ?? "" }) }}</p>
-        <pre class="usage-raw" data-test="usage-preview">{{ previewing }}</pre>
+        <pre class="usage-raw" data-test="usage-preview">{{ previewing?.markdown }}</pre>
         <div class="usage-buttons">
           <UButton :label="busy ? t('usage.confirming') : t('usage.confirm')" :loading="busy" data-test="usage-confirm" @click="entrust" />
           <UButton color="neutral" variant="ghost" :label="t('usage.cancel')" data-test="usage-cancel" @click="previewing = null" />

@@ -237,6 +237,12 @@ test("a feature is made while ranking, a second intake joins it, the road drags 
   const before = await cards();
   for (const title of ["Trier les idées", "Lire la feuille de route"])
     assert.equal((await gateway("/plan/ideas", { method: "POST", headers: json, body: JSON.stringify({ title, brief: "Pour y voir clair" }) })).status, 201);
+  /** Ranks the intake shown with its feature: two writes, and the intake leaves the list at the first. */
+  const rank = async () => {
+    const attached = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/plan/changes" && r.request().postDataJSON().change.kind === "attached");
+    await page.locator("[data-test=plan-rank]").click();
+    await attached;
+  };
   await page.goto(`${BASE}/plan`);
   await hydrated();
   await page.locator("[data-test=plan-intake]", { hasText: "Trier les idées" }).click();
@@ -244,12 +250,12 @@ test("a feature is made while ranking, a second intake joins it, the road drags 
   await page.locator("[data-test=plan-feature-title]").fill("Planifier");
   await page.locator("[data-test=plan-feature-destination]").fill("Le Directeur trie sans créer de carte.");
   await choose();
-  await page.locator("[data-test=plan-rank]").click();
+  await rank();
   await page.locator("[data-test=plan-intake]", { hasText: "Trier les idées" }).waitFor({ state: "detached" });
   await page.locator("[data-test=plan-intake]", { hasText: "Lire la feuille de route" }).click();
   await page.locator("[data-test=plan-feature-pick]").selectOption({ label: "Planifier" });
   await choose();
-  await page.locator("[data-test=plan-rank]").click();
+  await rank();
   await page.locator("[data-test=plan-intake]", { hasText: "Lire la feuille de route" }).waitFor({ state: "detached" });
   const features = (await plan()).columns.flatMap((c) => c.tiles).filter((t) => t.kind === "feature").map((t) => t.feature);
   assert.deepEqual(features.map((f) => [f.title, f.destination, f.progress.total, f.progress.to_arm]), [["Planifier", "Le Directeur trie sans créer de carte.", 2, 2]]);

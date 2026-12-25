@@ -93,6 +93,7 @@ for (const height of [900, 620]) {
   test(`at 1440 × ${height} the field of a capture is not under the bar docked at its foot (UX 44)`, EACH, async () => {
     const { page, close } = await open(`/cards/${ids.card}?vue=demo`, 1440, height);
     await page.locator("[data-test=capture-tile]").first().click();   // the captures open on their sheet
+    await page.waitForFunction(() => { const shots = [...document.querySelectorAll("[data-test=card-shots] img")]; return shots.length && shots.every((shot) => shot.naturalHeight); });   // a picture has its height once it is there, and pushes the field
     const field = page.locator("[data-test=card-feedback] textarea");
     await field.click();
     const seen = await field.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.top + 4, r.bottom - 4].map((y) => document.elementFromPoint(r.left + r.width / 2, y)?.className ?? null); });

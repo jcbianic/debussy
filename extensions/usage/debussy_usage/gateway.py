@@ -46,7 +46,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/usage/digest")
     async def digest(days: int = 7) -> UsageDigest:
-        """The last `days` days, said in Markdown (1 to the days kept): read on demand, never polled."""
+        """The last `days` days, said in Markdown (1 to the days kept): read on demand, and again only while it fails."""
         return await run_in_threadpool(usage().digest, days)
 
     @r.delete("/usage/events", status_code=204, response_class=Response)

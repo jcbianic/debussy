@@ -5,6 +5,7 @@ import { gateway, mountComposable, nuxt, startEach, tick, settle } from "../../t
 import { fromTop } from "../utils/fromTop.ts";
 import type { JournalLine } from "../utils/journal.ts";
 import { useJournal } from "./useJournal.ts";
+import { readRedrawn } from "./useRead.ts";
 
 startEach(import.meta.url);
 
@@ -229,6 +230,46 @@ test("a day asked for that is not held is read by `day`, with the days between i
   await result.goTo("2026-11-09");
   await result.goTo("2026-11-06");
   assert.equal(asked().length, 3);
+  await unmount();
+});
+
+test("older lines and a day, asked before the first page its server drew is read again, are asked beside the one that stays: no line is missing between them", async () => {
+  for (const [ask, first] of [[(j: ReturnType<typeof useJournal>) => j.older(), { before: 20 }], [(j: ReturnType<typeof useJournal>) => j.goTo("2026-11-06"), { day: "2026-11-06" }]] as const) {
+    gateway.calls.length = 0;
+    gateway.on("GET /api/journal", page([3, 4], true));
+    gateway.on("GET /api/journal/digest", DIGEST);
+    const { result, unmount } = await mountComposable(() => useJournal(() => "board:b"));
+    let there = () => {};
+    readRedrawn([], new Promise<void>((ok) => { there = ok; }));
+    const asking = ask(result);
+    await settle();
+    assert.equal(asked().length, 1, "nothing beside a page about to go");
+    if ("before" in first) assert.equal(result.busy.value, true, "the press is seen");
+    const read = nuxt.data.get("journal-board:b---all")!;
+    read.data.value = page([20, 21], true);
+    for (const reader of read.peers!) reader();
+    gateway.on("GET /api/journal", { lines: [line(18, { at: "2026-11-06T09:00:00Z" }), line(20)], more: true, day: "" });
+    there();
+    await asking;
+    assert.deepEqual([asked().slice(1), ids(result)], [[{ scope: "board:b", ...first }], [18, 20, 21]]);
+    await unmount();
+  }
+});
+
+test("polled before the first page its server drew is read again, it asks what is newer than the one that stays: no line is missing between them", async () => {
+  gateway.on("GET /api/journal", ((c: { query?: { after?: number } }) => (c.query?.after ? page([]) : page([3, 4], true))) as never);
+  gateway.on("GET /api/journal/digest", DIGEST);
+  const { unmount } = await mountComposable(() => useJournal(() => "board:b", { poll: true }));
+  let there = () => {};
+  readRedrawn([], new Promise<void>((ok) => { there = ok; }));
+  await tick(2000);
+  assert.equal(asked().length, 1, "nothing beside a page about to go");
+  const read = nuxt.data.get("journal-board:b---all")!;
+  read.data.value = page([20, 21], true);
+  for (const reader of read.peers!) reader();
+  there();
+  await settle();
+  assert.deepEqual(asked().slice(1), [{ scope: "board:b", after: 21 }]);
   await unmount();
 });
 

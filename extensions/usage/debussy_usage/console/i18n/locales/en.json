@@ -18,7 +18,7 @@
     "cancel": "Cancel",
     "failed": "The operation failed: {why}",
     "raw": "Summary text",
-    "rawHint": "What the agent reads if you analyse, byte for byte.",
+    "rawHint": "What the agent reads if you analyse: read again at the press, then handed over byte for byte.",
     "copy": "Copy",
     "copied": "Copied",
     "empty": "Nothing traced over this period.",

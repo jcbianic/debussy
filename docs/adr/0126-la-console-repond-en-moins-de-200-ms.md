@@ -65,6 +65,10 @@ présent un quart de seconde après s'être dessiné, au lieu de le faire attend
 écriture sur l'instance ou un « Vérifier » compris, que le repère ne dit pas toujours : qui agit puis recharge voit ce qu'il a fait. Un acte fait au
 terminal, que la porte ne voit pas passer, se lit un quart de seconde plus tard.
 
+Une page que le navigateur reprend de sa propre copie (Retour, un onglet qu'il avait endormi, une session qu'il restaure) n'a rien demandé au serveur :
+elle est vieille comme cette copie. Elle se dessine aussitôt, puis relit tout ce que son serveur avait dessiné. Ce qu'une page ne lit qu'une fois (les
+chiffres d'un board, un skill) restait sinon, pour toute la visite, celui de la copie.
+
 Ce que dit la machine (sa charge, la version de Debussy, l'entretien de l'instance) n'a pas de repère, et toute page le montre dans son en-tête. Un rendu
 reçoit donc ce qui en a été dit il y a moins de 25 s (`AGO`), et la page le relit de même dès qu'elle vit. Qui le demande pendant qu'on le lit attend
 cette lecture-là, et échoue avec elle : une page le demande deux fois (son serveur, puis son navigateur), et GitHub, quand il ne répond pas, tient un fil

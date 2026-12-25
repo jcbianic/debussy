@@ -188,7 +188,12 @@ async function reading(run, hands) {
       await tab.evaluate(() => new Promise((told) => requestAnimationFrame(() => new IntersectionObserver((_, o) => { o.disconnect(); told(); }).observe(document.querySelector(".page__sentinel")))));
       await tab.evaluate(() => Promise.all(document.querySelector(".page-head").getAnimations().map((a) => a.finished.catch(() => undefined))));
     };
-    const open = async (i) => { await row(made.titles[i]).locator("[data-test=thread-open]").click(); await title(made.titles[i]).waitFor(); await atRest(); };
+    const open = async (i) => {
+      await row(made.titles[i]).locator("[data-test=thread-open]").click();
+      await title(made.titles[i]).waitFor();
+      await read.locator("[data-test=thread-reading]").waitFor({ state: "detached" });   // the exchange read, the region draws its field again
+      await atRest();
+    };
     await run({ ...made, tab, row, read, title, at, atRest, open });
   } finally { await mine.close(); }
 }

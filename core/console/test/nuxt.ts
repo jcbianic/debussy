@@ -130,8 +130,11 @@ export function useAsyncData<T, D = undefined>(
     if (ask.dedupe === "defer" && own.reading) { await own.reading; sync(); return; }   // the read under way is joined, never asked again
     status.value = "pending";
     let done!: () => void;
-    own.reading = new Promise<void>((r) => { done = r; });   // what another component reading this key at first waits for
-    try { own.data.value = await handler(); own.error.value = undefined; status.value = "success"; } catch (e) { own.error.value = e; status.value = "error"; }
+    const reading = own.reading = new Promise<void>((r) => { done = r; });   // what another component reading this key at first waits for
+    let answer: { data: T } | { error: unknown };
+    try { answer = { data: await handler() }; } catch (error) { answer = { error }; }
+    if (own.reading !== reading) { await own.reading; done(); sync(); return; }   // asked again meanwhile: Nuxt drops this answer, and the newest is waited for
+    if ("data" in answer) { own.data.value = answer.data; own.error.value = undefined; status.value = "success"; } else { own.error.value = answer.error; status.value = "error"; }
     own.reading = undefined;
     done();
     sync();

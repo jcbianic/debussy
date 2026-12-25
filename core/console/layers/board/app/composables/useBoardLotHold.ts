@@ -1,5 +1,5 @@
 // The lot's page holds what the Director reads (card 635): the head or the cards, above and out of sight, change height when the steward writes, and the page moves by as
-// much, so the talk does not jump. The frame turns the browser's own anchoring off (`.page`).
+// much, so the talk does not jump. The frame turns the browser's own anchoring off (`.shell__main`).
 import type { Ref } from "vue";
 
 export function useBoardLotHold(...parts: Readonly<Ref<HTMLElement | null>>[]) {

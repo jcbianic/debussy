@@ -13,6 +13,24 @@ test("a search field in view takes the focus without scrolling the page: the scr
   assert.deepEqual(seen, [{ preventScroll: true }]);
 });
 
+test("the field of a header that turns compact takes it at the page's top: one that has just scrolled turns its header at the next frame, which would hide the field under the words being typed", () => {
+  document.body.innerHTML = `<div id="main"><header data-tools=""><input data-search></header></div>`;
+  const field = document.querySelector<HTMLInputElement>("#main [data-search]")!, header = document.querySelector("header")!;
+  Object.defineProperty(field, "offsetParent", { value: document.body });
+  const did: unknown[] = [];
+  field.addEventListener("focus", () => did.push("focus"));
+  const { scrollTo } = window;
+  window.scrollTo = ((to: unknown) => { did.push(to); }) as typeof window.scrollTo;
+  try {
+    focusSearch();
+    assert.deepEqual(did.splice(0), [{ top: 0 }, "focus"]);
+    field.blur();
+    header.dataset.tools = "kept";
+    focusSearch();
+    assert.deepEqual(did, ["focus"], "a header that keeps its tools hides no field: the page stays where it is");
+  } finally { window.scrollTo = scrollTo; }
+});
+
 test("a field a compact header hides takes it as soon as the header, back at the page's top, shows it", () => {
   document.body.innerHTML = `<div id="main"><input data-search></div>`;
   const field = document.querySelector<HTMLInputElement>("#main [data-search]")!;

@@ -188,10 +188,11 @@ const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrat
 async function addProvider(harness) {
   const section = page.locator(`[data-test=provider-region][data-provider=${harness}]`);
   await page.locator("[data-test=provider-region], [data-test=providers-empty], [data-test=providers-adder]").first().waitFor();
-  if (await section.count()) return;
-  await page.click("[data-test=provider-add]");
-  await page.click(`[data-test=provider-pick-${harness}]`);
-  await section.waitFor();
+  if (!(await section.count())) {
+    await page.click("[data-test=provider-add]");
+    await page.click(`[data-test=provider-pick-${harness}]`);
+  }
+  await section.locator("[data-test=provider-foot]").waitFor();   // drawn once the account is read: until then the section says « … »
 }
 /** Wait until what moves has stopped: the next frame drawn, then every animation and transition that ends (the curtain's scene loops) ended. */
 const atRest = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
@@ -247,7 +248,7 @@ const readsNoId = async (path, ids) => {
     body.querySelectorAll("[data-test=preamble]").forEach((e) => e.remove());
     body.querySelectorAll("[data-test=board-editor]").forEach((e) => e.remove());   // the board's file in its editor: the text the Director edits, which writes the ids its `recruits` take (the guard reads what the console says, not the file)
     body.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });
-    body.querySelectorAll("[data-test=thread-said]").forEach((e) => e.remove());   // what an agent last said, drawn above the reply: its words, not the console's (the fake claude repeats the brief it was given, which names the board)
+    body.querySelectorAll("[data-test=thread-said], [data-test=work]").forEach((e) => e.remove());   // what an agent last said, drawn above the reply, and what it says as it works: its words, not the console's (the fake claude repeats the brief it was given, which names the board)
     const said = [...body.querySelectorAll("[title], [aria-label]")].map((e) => `${e.getAttribute("title") ?? ""} ${e.getAttribute("aria-label") ?? ""}`)
       .filter((t) => !/Copier l'identifiant|\.toml/.test(t))   // tooltips and names for readers, but the addresses that say they are: the copy button, a file's path
       .map((t) => t.replace(/\S*\/runtime\/boards\/\S+/g, ""));   // and the path of the folder a conversation on a board runs in: it alone, the rest of what says it is read
@@ -961,9 +962,10 @@ test("the old address of the agents, /organisation, is permanent: its query and 
   const before = errors.length;
   await page.evaluate(() => window.useNuxtApp().$router.push("/organisation/card-handler?view=costs#x"));
   await page.waitForURL(`${BASE}/agents/card-handler?view=costs#x`);
-  await page.getByText("Agent introuvable : card-handler").waitFor();   // no agent has that id yet: asked ahead of its page, and once more by it if the ledger moved meanwhile
+  await page.getByText("Agent introuvable : card-handler").waitFor();   // no agent has that id yet: it and its costs are asked ahead of its page, and once more by it if the ledger moved meanwhile
   await expected(404, "/api/agents/card-handler/costs");
-  errors.splice(before).forEach((e) => assert.match(e, /404.*\/api\/agents\/card-handler\)$/));
+  await answered(page);
+  errors.splice(before).forEach((e) => assert.match(e, /404.*\/api\/agents\/card-handler(\/costs)?\)$/));
 });
 
 test("the home page is the Director's: it redirects nowhere, shows the health band, and the brand leads back to it", EACH, async () => {
@@ -1357,7 +1359,7 @@ test("a session's page fits the window: the last bubble is whole above the compo
     const [bubble, foot, thread] = [await last.boundingBox(), await page.locator(".chat__footer").boundingBox(), await page.locator("[data-test=chat]").boundingBox()];
     assert.ok(bubble.y >= thread.y && bubble.y + bubble.height <= foot.y, `the last bubble ends at ${bubble.y + bubble.height}, the composer starts at ${foot.y}`);
     assert.ok(foot.y + foot.height <= 900, `the composer ends at ${foot.y + foot.height}, under the window`);
-    assert.match(await page.locator("[data-test=session-failure]").innerText(), /^Le dernier run a échoué à \d\d:\d\d : API Error: 529 overloaded_error\. Un message relance un run\.$/);
+    assert.match(await page.locator("[data-test=session-failure]").innerText(), /^Le dernier run a échoué à (\d\d\/\d\d )?\d\d:\d\d : API Error: 529 overloaded_error\. Un message relance un run\.$/);   // with its day, once midnight has passed
     assert.match(await page.locator("[data-test=metrics]").innerText(), /Ouverte depuis[\s\S]*Temps de run/i);
     if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "session-failed.png") });   // for a demo, not a check
   } finally {
@@ -3032,9 +3034,8 @@ async function confirmDeletion(name, counts) {
   const field = page.locator("[data-test=board-remove-name]");
   for (const wrong of [name.toLowerCase(), `${name} `, name.slice(0, -1)]) { await field.fill(wrong); assert.equal(await confirm.isDisabled(), true, wrong); }
   await field.fill(name);
-  assert.equal(await confirm.isDisabled(), false);
-  await answered(page);
-  await confirm.click();
+  await confirm.click({ trial: true });
+  await answered(page, "[data-test=board-remove-confirm]");
   await page.waitForURL(`${BASE}/instance/boards`);
 }
 
@@ -3274,7 +3275,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-decisions]").waitFor();   // the handler has treated the message sent above: while it works, the Gate is held and a line written now races it
   await openFold("Réglages");
   await page.fill("[data-test=card-line]", "Montre-moi d'abord la démo.");
-  await page.click("button[type=submit][aria-label='Écrire : Réponse']");
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/cards\/\d+\/journal$/.test(r.url())), page.click("button[type=submit][aria-label='Écrire : Réponse']")]);   // answered once the handler is told: the Gate is held from then on
   await goTab("journal");
   await page.locator("[data-test=journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();
   await openPiece("demo");
@@ -3803,7 +3804,8 @@ test("the boards a Director hides leave their own sidebar alone, drawn by the se
   const hydratedIn = (visit) => visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   /** What the server drew (the HTML before any script) and what the page says once hydrated, for the entry of X. */
   const seen = async (visit, path) => {
-    const served = await (await visit.context().request.get(`${BASE}${path}`)).text();
+    const badge = (await visit.context().cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+    const served = path === "/" ? await drawsHome(BASE, badge) : await (await visit.context().request.get(`${BASE}${path}`)).text();
     await visit.goto(`${BASE}${path}`);
     await hydratedIn(visit);
     await visit.locator("[data-test=nav-boards]").waitFor();
@@ -3852,7 +3854,6 @@ test("the boards a Director hides leave their own sidebar alone, drawn by the se
 
     assert.deepEqual(await seen(clara, "/instance/boards"), { served: true, hydrated: true });
     assert.deepEqual(await seen(other, "/instance/boards"), { served: false, hydrated: false });
-    await drawsHome(BASE, cookie);
     assert.deepEqual(await seen(clara, "/"), { served: true, hydrated: true });
     assert.deepEqual(await seen(other, "/"), { served: false, hydrated: false });
 
@@ -4855,11 +4856,12 @@ test("the pages are drawn by the server: `/instance` carries its title in the HT
   const html = await (await fetch(`${BASE}/instance`, { headers: { cookie } })).text();
   assert.match(html, /<h1[^>]*page-title[^>]*>[\s\S]*Démo/, "its title is in the first bytes");
   assert.doesNotMatch(html, /data-test="curtain"/);
-  await drawsHome(BASE, cookie);
-  const home = await (await fetch(BASE, { headers: { cookie } })).text();
+  const home = await drawsHome(BASE, cookie);
   for (const part of ["home-band", "home-threads", "home-boards"]) assert.ok(home.includes(`data-test="${part}"`), part);
   assert.doesNotMatch(home, /data-test="curtain"/);
-  assert.match((await fetch(BASE, { redirect: "manual" })).headers.get("location") ?? "", /^\/login/, "and it sends a visitor with no session to the door");
+  let door;
+  for (let i = 0; i < 5 && !door; i++) door = (await fetch(BASE, { redirect: "manual" })).headers.get("location");   // none from one left to the browser, which any is while the gateway takes a second to say it is there
+  assert.match(door ?? "", /^\/login/, "and it sends a visitor with no session to the door");
   for (const url of [await justStarted(), await unanswered()]) {
     const cold = await (await fetch(url, { headers: { cookie } })).text();
     assert.match(cold, /data-test="curtain"/, "a console that has just started, or whose gateway does not answer, leaves it to the browser, behind the curtain");
@@ -6842,7 +6844,9 @@ test("453:C9 the handler of a card delegates: its conversation shows the delegat
   const { context, page: view } = await visitor();
   const seen = [];
   const headClear = async () => {
-    const [name, state, open] = await Promise.all(["name", "state", "open"].map((k) => view.locator("[data-test=card-delegation]").first().locator(k === "open" ? "[data-test=card-delegation-open]" : `.deleg__${k}`).boundingBox()));
+    const [name, state, open] = await view.locator("[data-test=card-delegation]").first().evaluate((el) => [".deleg__name", ".deleg__state", "[data-test=card-delegation-open]"]
+      .map((part) => { const { x, y, width, height } = el.querySelector(part).getBoundingClientRect(); return { x, y, width, height }; }));   // in one go: the conversation follows its end between two measures
+    assert.ok([name, state, open].every((box) => box.width && box.height), `the header draws all three: ${JSON.stringify({ name, state, open })}`);
     const apart = (a, b) => a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5;
     assert.ok(apart(name, state) && apart(state, open) && apart(name, open), `the header is clear: ${JSON.stringify({ name, state, open })}`);
   };
@@ -7424,7 +7428,7 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     await hydrated();
     await page.locator("[data-test=queue-pause]").click();
     await page.locator("[data-test=queue-working] [data-test^=queue-job-]").waitFor();
-    assert.equal(await page.locator("[data-test=queue-paused]").count(), 0);
+    await page.locator("[data-test=queue-paused]").waitFor({ state: "detached" });
     await page.locator("[data-test=tab-mark-File]").waitFor({ state: "detached" });
     await page.goto(`${BASE}/observability/host`);
     await page.locator("[data-test=tab-count-File]").waitFor({ state: "detached" });   // it runs: the badge counts what waits
@@ -7614,9 +7618,17 @@ test("from the rail of a board of two repositories, the clone's page dates the l
   assert.match(await page.locator("[data-test=clone-count-rest]").innerText(), /\d/);
   assert.match(await page.locator("[data-test=clone-counts]").innerText(), /Tronc\s*main[\s\S]*Branches\s*1\b/);
   // The keyboard: j walks the branches, Enter opens the panel of the one chosen, with its worktree's path, and Échap closes it.
+  await page.setViewportSize({ width: 1200, height: 720 });   // the tree is under the window's foot
   const chosen = () => page.evaluate(() => document.querySelector("[role=treeitem][aria-selected=true]")?.getAttribute("aria-label"));
   for (let i = 0; i < 3 && (await chosen()) !== "work-a"; i++) await page.keyboard.press("j");
   assert.equal(await chosen(), "work-a");
+  // The page follows the branch chosen, its header turns compact, and it stays there: the browser, anchoring its scroll on a text for screen readers, took it back to its top.
+  await page.waitForFunction(() => document.querySelector(".page").hasAttribute("data-compact"));
+  const followed = await page.evaluate(() => new Promise((done) => setTimeout(() => {
+    const { top, bottom } = document.querySelector("[role=treeitem][aria-selected=true]").getBoundingClientRect();
+    done({ compact: document.querySelector(".page").hasAttribute("data-compact"), inView: top >= 0 && bottom <= innerHeight });
+  }, 300)));
+  assert.deepEqual(followed, { compact: true, inView: true });
   await page.keyboard.press("Enter");
   await page.locator("[data-test=clone-panel]").waitFor();
   assert.match(await page.locator("[data-test=panel-path]").innerText(), /wt-twin$/);
@@ -8319,6 +8331,7 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
       await page.evaluate((to) => window.useNuxtApp().$router.push(to), at);
     }
     await page.locator(type === "notes" ? ".card-doc--md h3" : "[data-view=formatted] h3").first().waitFor();   // the path it takes: the text is drawn as it is until the source of its lines answers
+    await page.evaluate(() => document.fonts.ready);   // the face it is read in decides its column and its lines: a page reached from the console asks for it by then only
     const rows = await lines(".md--page p");
     assert.ok(rows.length >= 3, `${type}: the paragraph runs over several lines`);
     assert.ok(Math.max(...rows) <= 90, `${type}: a line holds ${Math.max(...rows)} signs`);
@@ -8370,6 +8383,7 @@ test("572:C1 572:C2 572:C3 543:C1 543:C7 the reading column is 72ch (647px) and 
     await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
     await hydrated();
     await page.locator("[data-view=formatted] h3").first().waitFor();   // never the text as it is, drawn until the source of its lines answers
+    await page.evaluate(() => document.fonts.ready);
     const m = await page.evaluate(() => {
       const tables = [...document.querySelectorAll(".md__table")];
       const wrapping = tables.find((t) => t.querySelectorAll("th").length === 3);
@@ -9967,10 +9981,9 @@ test("« + Demande » to a board's steward makes a new thread, marked in the lis
   const n = (await badge.locator("span[aria-hidden]").innerText()).trim();
   assert.ok(Number(n) >= 1);
   assert.match(await page.title(), new RegExp(`^\\(${n}\\) Accueil`));
-  await page.goto(`${BASE}/observability/sessions`);   // away from the Home the same figure is counted from the counts and the conversations
-  await page.locator("[data-test=nav-home-badge]").waitFor();
-  assert.equal((await page.locator("[data-test=nav-home-badge] span[aria-hidden]").innerText()).trim(), n);
-  assert.match(await page.title(), new RegExp(`^\\(${n}\\) `));
+  await page.goto(`${BASE}/observability/sessions`);   // away from the Home the same figure is counted from the counts and the conversations, first drawn as they stood a moment ago
+  await page.locator("[data-test=nav-home-badge] span[aria-hidden]", { hasText: new RegExp(`^\\s*${n}\\s*$`) }).waitFor();
+  await page.waitForFunction((n) => document.title.startsWith(`(${n}) `), n);
 });
 
 /** Nothing of the page draws wider than the screen, and no section does: what is too wide scrolls in itself (the contents, the editor), never the document. */
@@ -10124,7 +10137,8 @@ test("the console shows no emitted id: no page of the Director's reads one of th
     `[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\nfrom = ["todo"]\nsteward = "${verdiQuai}"\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["landing"]`,
     `[[types]]\nid = "carte"\nlabel = "Carte"\nhandler = "${lucie}"`,
   ].join("\n") + "\n");
-  const quaiCard = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à quai", board: quai, brief: "Livre." }) })).json();
+  const run = heldRun("quai");   // at work for as long as the pages are read
+  const quaiCard = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à quai", board: quai, brief: `Livre. ${run.words}` }) })).json();
   assert.equal(debussy("card", "state", "--id", String(quaiCard.id), "--to", "landing").status, 0);
   await gateway(`/cards/${quaiCard.id}/relaunch`, { method: "POST", headers: json, body: "{}" });
   let stage;
@@ -10149,6 +10163,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
     }
     await readsNoId(path, ids);
   }
+  run.release();
   // An agent nothing names says so, in its title and in the browser's tab.
   await page.goto(`${BASE}/agents/${anonyme}`);
   await hydrated();
@@ -10249,16 +10264,12 @@ test("the Relèves of a stage steward: seven reliefs fold to four, the relay say
   }
   await page.setViewportSize({ width: 1200, height: 800 });
   // A card's page names the relief in its journal, and shows no id the system emitted.
-  const emitted = /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}$/;
-  const ids = [...JSON.parse(debussy("board", "list", "--json").stdout).boards.map((b) => b.id), ...JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id)].filter((id) => emitted.test(id));
+  const ids = emittedIds();
   for (const n of [first, second]) {
     await page.goto(`${BASE}/cards/${n}`);
     await hydrated();
     await page.waitForLoadState("networkidle");
-    const seen = await page.evaluate(() => { const b = document.body.cloneNode(true); b.querySelectorAll("script, style, [data-test=preamble]").forEach((e) => e.remove());
-      b.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });   // the agent's brief is written for it, as in the guard above
-      return b.textContent; });
-    for (const id of ids) { const at = new RegExp(`(^|[^0-9a-z])${id}([^0-9a-z]|$)`).exec(seen); assert.ok(!at, `/cards/${n} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 300), at.index + 100).replace(/\s+/g, " ")} »`); }
+    await readsNoId(`/cards/${n}`, ids);
   }
 });
 
@@ -10630,8 +10641,7 @@ test("663:C1 a lot is renamed from its page: the address, the title, the crumbs 
   await page.locator("[data-test=lot-name]", { hasText: "1.9.0" }).waitFor();
   await page.locator("[data-test=lot-rename-edit]").click();
   await page.locator("[data-test=lot-rename-field]").fill("1.10.0");
-  await answered(page);
-  await page.locator("[data-test=lot-rename-field]").press("Enter");
+  await answered(page, "[data-test=lot-rename-save]");
   await page.waitForURL(lotAt("1.10.0"));
   await page.locator("[data-test=lot-name]", { hasText: "1.10.0" }).waitFor();
   await page.locator("h1", { hasText: "1.10.0" }).waitFor();
