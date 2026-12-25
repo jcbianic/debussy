@@ -67,7 +67,11 @@ terminal, que la porte ne voit pas passer, se lit un quart de seconde plus tard.
 
 Une page que le navigateur reprend de sa propre copie (Retour, un onglet qu'il avait endormi, une session qu'il restaure) n'a rien demandé au serveur :
 elle est vieille comme cette copie. Elle se dessine aussitôt, puis relit tout ce que son serveur avait dessiné. Ce qu'une page ne lit qu'une fois (les
-chiffres d'un board, un skill) restait sinon, pour toute la visite, celui de la copie.
+chiffres d'un board, un skill) restait sinon, pour toute la visite, celui de la copie. Le serveur seul répond à ces lectures : tant que la page n'a pas
+fini de charger (une image qui tarde), le navigateur redonnerait la réponse qu'il garde de la même adresse, d'aussi loin qu'elle date (`useGateway`).
+
+Une page quittée ne relit plus rien, sauf ce qu'une autre dessine. Un geste dont la réponse arrivait après son départ faisait sinon lire pour personne, et la
+visite suivante dessinait cette lecture-là sans rien demander, d'aussi loin qu'elle date (`useRead`).
 
 Ce que dit la machine (sa charge, la version de Debussy, l'entretien de l'instance) n'a pas de repère, et toute page le montre dans son en-tête. Un rendu
 reçoit donc ce qui en a été dit il y a moins de 25 s (`AGO`), et la page le relit de même dès qu'elle vit. Qui le demande pendant qu'on le lit attend

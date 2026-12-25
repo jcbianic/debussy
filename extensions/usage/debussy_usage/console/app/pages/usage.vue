@@ -20,7 +20,7 @@ const previewing = ref<UsageDigest | null>(null);
 const copied = ref(false);
 const say = useUsageSay();
 
-const kept = ref(0);   // said by the last digest read: a window that fails leaves the others to choose
+const kept = ref<number>(USAGE_WINDOWS.at(-1)!);   // as the last digest read says it, or any until one is: a window that fails leaves the others to choose
 watch(digest, (d) => { if (d) kept.value = d.kept; }, { immediate: true });
 const windows = computed(() => usageWindows(kept.value).map((n) => ({ id: String(n), label: t("usage.windowDays", { n }) })));
 const chosen = computed({ get: () => (windows.value.some((w) => w.id === days.value) ? days.value : "1"), set: (n) => { days.value = n; refused.value = ""; } });

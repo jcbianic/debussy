@@ -12,6 +12,7 @@ export function useGateway(): typeof $fetch {
   const asked = useAskedPage();
   const report = useReachableReport();   // each read says whether it reached the server: the curtain follows (useReachable)
   return $fetch.create({
+    cache: "no-store",   // on Back, until the page has loaded, the browser answers with the copy it keeps of an address, however old
     onRequestError() { report(true); },   // no answer at all
     onResponse({ response, options }) {
       report(isUnreachable(response));   // 502, 503, 504: the proxy has no server behind it

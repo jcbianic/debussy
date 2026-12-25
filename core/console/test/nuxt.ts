@@ -85,8 +85,8 @@ export const useFormField = () => ({ id: inject<ComputedRef<string> | undefined>
 export const useRoute = () => nuxt.route;
 /** What a page does before it lives is in the server's HTML: the e2e prove it. */
 export const onPrehydrate = (_act: (el: HTMLElement) => void) => undefined;
-/** Of Nuxt's app, whether the page hydrates (a test sets `nuxt.hydrating`), whether the server drew it, and the answers of its payload, by key, which a read asked ahead adds to (`readAhead`). */
-export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating, _asyncData: {}, payload: { serverRendered: nuxt.drawn, _errors: {}, data: new Proxy({} as Record<string, unknown>, {
+/** Of Nuxt's app, whether the page hydrates (a test sets `nuxt.hydrating`), whether the server drew it, its count of each key's readers (`_deps`), and the answers of its payload, by key, which a read asked ahead adds to (`readAhead`). */
+export const useNuxtApp = () => ({ isHydrating: nuxt.hydrating, _asyncData: new Proxy({} as Record<string, { _deps: number } | undefined>, { get: (_, key) => ({ _deps: nuxt.data.get(String(key))?.peers?.size ?? 0 }) }), payload: { serverRendered: nuxt.drawn, _errors: {}, data: new Proxy({} as Record<string, unknown>, {
   get: (_, key) => (typeof key === "string" ? answered(key).data.value : undefined), set: (_, key, answer) => { answered(String(key)).data.value = answer; return true; },
 }) } });
 const answered = (key: string) => {
@@ -156,7 +156,7 @@ export function useAsyncData<T, D = undefined>(
     if (k !== old && o.immediate === false && was?.data.value === undefined && !was?.reading) { status.value = "idle"; sync(); return; }
     void refresh();
   });
-  return { data, error, status, refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
+  return { data, error, status, refresh, execute: refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
 }
 
 export function useNuxtData<T>(key: string) {

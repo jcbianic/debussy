@@ -35,7 +35,7 @@ on = false
 `;
 const SKILL = "relire", CONNECTOR = "agenda", LOT = "1.0";   // of the instance's own, for their pages
 
-let instance, cookie, first, second, session, feature, browser, counted;
+let instance, cookie, first, second, session, feature, browser, counted, loading = Promise.resolve();   // `loading`: what `/loading` waits for, of which `counted` holds the answer
 const consoles = [];
 const stopAll = async () => { await browser?.close(); for (const c of consoles) c.stop(); await instance?.stop(); };
 onKilled(stopAll);
@@ -103,7 +103,7 @@ before(async () => {
   assert.equal((await asks(`/boards/${BOARD}/lots`, { name: LOT, goal: "Plus vite" }, "PUT")).lots[0].name, LOT);
   feature = (await asks("/plan/features", { title: "Un chantier", destination: "Plus vite" })).key.split(":")[1];
   browser = await launched(chromium);
-  counted = await consoleBehind();
+  counted = await consoleBehind(["/loading"], () => loading);
 }, { timeout: 900_000 });
 after(stopAll);
 
@@ -591,20 +591,24 @@ test("of what a page loaded at rest is drawn on, the browser asks again only wha
   }
 });
 
-test("a page the browser takes from its own copy of it, as Back does, reads again all it draws: what it reads once is of now too", { timeout: 120_000 }, async () => {
-  const path = `/boards/${BOARD}/stats`;   // its figures are read once, never polled: nothing else would tell them
-  await (await fetch(`${instance.gatewayUrl}/cards/board/${BOARD}/stats`, { headers: { cookie, connection: "close" } })).text();   // of now, for the page to be drawn so: on an answer of a moment ago, it reads them again anyway
+test("a page the browser takes from its own copy of it, as Back does, reads again all it draws: what it reads once is of now too, before the page has loaded as after", { timeout: 120_000 }, async () => {
+  const path = `/boards/${BOARD}/stats`, figuresOf = `/cards/board/${BOARD}/`;   // its figures are read once, never polled: nothing else would tell them
+  await (await fetch(`${instance.gatewayUrl}${figuresOf}stats`, { headers: { cookie, connection: "close" } })).text();   // of now, for the page to be drawn so: on an answer of a moment ago, it reads them again anyway
   const { page, close } = await tabAt(path);
-  const figures = page.locator("[data-test=stays-totals]"), were = await figures.innerText();
+  const were = await page.locator("[data-test=stays-totals]").innerText();
+  await page.evaluate((of) => Promise.all(["stats", "stays"].map((r) => fetch(`/api${of}${r}`).then((a) => a.text()))), figuresOf);   // the browser keeps a copy of these too, which it gives, unasked, to a page it comes back to and that has not loaded
+  const { held, release } = gate();
+  loading = held;
+  await page.addInitScript(() => { if (location.pathname.endsWith("/stats")) new Image().src = "/api/loading"; });
   await page.goto("about:blank");
   await create("Une carte née pendant l'absence");
   const from = counted.asked.length;
-  await page.goBack();
-  assert.equal(await page.evaluate(() => performance.getEntriesByType("navigation")[0].transferSize), 0, "the page came from the server, not from the browser's copy: this proves nothing");
-  await page.waitForFunction((former) => document.querySelector("[data-test=stays-totals]").innerText !== former, were);
+  await page.goBack({ waitUntil: "commit" });
+  await page.waitForFunction((former) => ![undefined, former].includes(document.querySelector("[data-test=stays-totals]")?.innerText), were);
   await page.waitForTimeout(1500);   // a late second read counts too
-  const figuresOf = `/cards/board/${BOARD}/`;
+  assert.deepEqual(await page.evaluate(() => [performance.getEntriesByType("navigation")[0].transferSize, document.readyState]), [0, "interactive"], "the page came from the server, not from the browser's copy, or has loaded: this proves nothing");
   assert.deepEqual(counted.asked.slice(from).filter((r) => r.startsWith(figuresOf)).toSorted(), [`${figuresOf}stats`, `${figuresOf}stays`], "each is read again, once");
+  release();
   await close();
 });
 

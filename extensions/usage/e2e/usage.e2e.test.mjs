@@ -343,6 +343,7 @@ test("a digest that fails is asked again, and drawn once it comes", EACH, async 
   await page.goto(`${BASE}/`);   // reached in the browser, as above
   await page.evaluate(() => window.useNuxtApp().$router.push("/usage"));
   assert.match(await page.locator("[data-test=usage-failure]").innerText(), /le fichier du jour ne se lit pas/);
+  assert.equal(await page.locator(".usage-bar button").count(), 3, "the windows are there, to choose another");
   ill = false;
   await page.locator("[data-test=usage-digest]").waitFor();
   assert.equal(await page.locator("[data-test=usage-failure]").count(), 0);
@@ -362,6 +363,28 @@ test("a digest asked before « Effacer » and come after it is not drawn: the tr
   await givenLate(held.answers[0]);
   assert.equal(await page.locator("[data-test=usage-empty]").count(), 1);
   await held.comeAll();
+});
+
+test("« Effacer » answered once its page was left asks nothing more, and the next visit draws the digest of now", EACH, async () => {
+  await visitDrawn();
+  let answer;
+  const held = new Promise((done) => { answer = done; }), erased = page.waitForResponse((r) => r.request().method() === "DELETE");
+  await page.route("**/api/usage/events*", async (route) => { if (route.request().method() === "DELETE") await held; await route.continue(); });
+  await page.locator("[data-test=usage-clear]").click();
+  await Promise.all([page.waitForRequest((r) => r.method() === "DELETE"), page.locator("[data-test=usage-clear-confirm]").click()]);
+  const go = (to) => page.evaluate((path) => window.useNuxtApp().$router.push(path), to);
+  await go(`/boards/${BOARD}`);
+  await page.locator("[data-test=usage-digest]").waitFor({ state: "detached" });
+  const from = requests.length;
+  answer();
+  await (await erased).finished();
+  await page.evaluate(() => fetch("/api/limits").then((r) => r.text()));   // what the page left asks after it is asked by then
+  assert.deepEqual(requests.slice(from).filter((u) => u.includes("/api/usage/digest")), []);
+  const visit = { type: "visit", page: "index", active_ms: 1200, width: "wide", rail: "open", lang: "fr" };
+  assert.equal((await gateway("/usage/events", { method: "POST", headers: json, body: JSON.stringify({ events: [visit] }) })).status, 204);
+  await go("/usage");
+  await page.locator("[data-test=usage-digest]").waitFor();
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("the page draws the figures: a drawing and its total a section, bars with their figure in text, the scroll gauge, and the text of the summary folded below", EACH, async () => {

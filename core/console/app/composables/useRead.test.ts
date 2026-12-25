@@ -528,6 +528,20 @@ test("in the browser, that there is nothing there (404) is an answer: asked ahea
   assert.equal(times, 6, "it may be there now");
 });
 
+test("in the browser, an act whose page was left before its answer reads nothing again: the next page would find a read nobody holds, and draw it for its whole visit; what another page draws is read again", async () => {
+  let times = 0;
+  const page = () => mountComposable(() => useRead("digest", async () => (times += 1)));
+  const { result: left, unmount } = await page();
+  await unmount();
+  await left.refresh();
+  await left.execute();
+  assert.equal(times, 1);
+  const { result: next, unmount: gone } = await page();
+  await left.refresh();
+  assert.deepEqual([times, next.data.value], [3, 3], "the reader is back before the act is answered");
+  await gone();
+});
+
 const read = (key: string) => useRead(key, async () => 1);
 
 test("596:R1 a read begun inside browserReads is not the server's", async () => {
