@@ -1,0 +1,69 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mountComposable, shallowRef, startEach, tick } from "../../../../test/composable.ts";
+import { dayNetwork } from "../utils/boardDay.ts";
+import { dayLine, BOARDS, DAY } from "../test/day.ts";
+import { useBoardReplay } from "./useBoardReplay.ts";
+
+startEach(import.meta.url);
+
+/** A day of `n` active minutes, one line each. */
+const net = (n: number, day = DAY) => dayNetwork(day, Array.from({ length: n }, (_, k) => dayLine(k + 1, { at: `${day}T09:0${k}:00Z` })), BOARDS);
+const replay = async (n = 4) => {
+  const of = shallowRef(net(n));
+  return { of, ...(await mountComposable(() => useBoardReplay(() => of.value))) };
+};
+
+test("the day opens at its end; play starts over, walks minute by minute and stops at the last", async () => {
+  const { result: r, unmount } = await replay();
+  assert.equal(r.i.value, 3);
+  r.toggle();
+  const seen = [r.i.value];
+  for (let k = 0; k < 4; k++) { await tick(780); seen.push(r.i.value); }   // a minute of one exchange holds 780 ms
+  assert.deepEqual(seen, [0, 1, 2, 3, 3]);
+  assert.equal(r.playing.value, false);
+  await unmount();
+});
+
+test("a new speed takes at once; moving the cursor pauses", async () => {
+  const { result: r, unmount } = await replay();
+  r.toggle();
+  r.speed.value = 4;
+  await tick(195);
+  assert.equal(r.i.value, 1);
+  r.seek(2);
+  assert.equal(r.playing.value, false);
+  await tick(2000);
+  assert.equal(r.i.value, 2);
+  await unmount();
+});
+
+test("a hidden tab pauses the replay, and nothing starts it again", async (t) => {
+  const { result: r, unmount } = await replay();
+  r.toggle();
+  t.mock.getter(document, "hidden", () => true);
+  document.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(r.playing.value, false);
+  t.mock.getter(document, "hidden", () => false);
+  document.dispatchEvent(new Event("visibilitychange"));
+  await tick(2000);
+  assert.equal(r.i.value, 0);
+  await unmount();
+});
+
+test("at the end the cursor follows the new lines; gone back, it is never brought again", async () => {
+  const { of, result: r, unmount } = await replay();
+  of.value = net(5);
+  assert.equal(r.i.value, 4);
+  r.seek(1);
+  of.value = net(6);
+  assert.equal(r.i.value, 1);
+  r.seek(99);
+  of.value = net(7);
+  assert.equal(r.i.value, 6);
+  r.seek(0);
+  of.value = net(3, "2026-11-30");
+  await tick(0);
+  assert.equal(r.i.value, 2, "another day opens at its end");
+  await unmount();
+});
