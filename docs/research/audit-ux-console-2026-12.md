@@ -90,7 +90,7 @@ Les tuiles affichent « 0 En cours · 0 En file · 0 Échoué » juste au-dessus
 
 À faire : Nommer l'objet compté : « Fils en cours », « Fils en file », « Fils en échec ». Écrire le bandeau « Sessions : 7 sur 8 places, 2 en attente ». Ajouter une info-bulle « 3 fils + 4 cartes » sur « À toi », et l'entrée « échouées » à la légende du panneau Boards.
 
-*Moyen · effort S · À qui* · `core/console/app/utils/home.ts:170`, `core/console/app/components/home/Boards.vue:60`
+*Moyen · effort S · À qui* · `core/console/app/utils/home.ts:170-179`, `core/console/app/utils/home.ts:278-281`
 
 **2. « Demande » et « + » : deux portes, rien ne dit laquelle** — / (Accueil), dialogues « Nouvelle demande » et « Nouvelle carte »
 
@@ -98,7 +98,7 @@ Les tuiles affichent « 0 En cours · 0 En file · 0 Échoué » juste au-dessus
 
 À faire : Renommer le bouton en « Demande au steward » et ajouter au dialogue : « Pour changer un board, l'instance ou un agent. Pour du travail à faire, créez une carte (+). » Ajouter une info-bulle « Nouvelle carte » sur le +, le verbe « Créer la carte », un texte indicatif au brief et le même sélecteur de board.
 
-*Moyen · effort S · Mots* · `core/console/app/components/home/Demand.vue:1`, `core/console/app/layouts/default.vue:192`
+*Moyen · effort S · Mots* · `core/console/app/pages/index.vue:19`, `core/console/app/components/home/Demand.vue:1-4`
 
 **3. Dialogue Demande : listes sans nom, bouton désactivé qui paraît actif** — / (Accueil), dialogue « Nouvelle demande », 1440 et 390 px
 
@@ -106,7 +106,7 @@ Les listes « Board » et « Agent » n'ont pas de nom accessible : le libellé 
 
 À faire : Remplacer le select natif par USelect, ou lui donner l'id du UFormField. Dessiner le bouton désactivé en contour grisé, avec « Écrivez votre demande » sous le champ vide. Monter le voile à 60 % au moins dans les palettes sombres.
 
-*Moyen · effort S · Lisibilité* · `core/console/app/components/home/Demand.vue:25`, `core/console/app/components/base/FormDialog.vue`
+*Moyen · effort S · Lisibilité* · `core/console/app/components/home/Demand.vue:25-29`, `core/console/app/components/home/Demand.vue:31-35`
 
 **4. Des fils sans question occupent la page, les décisions restent repliées** — / (Accueil : colonne Fils et panneau Boards)
 
@@ -114,7 +114,7 @@ La colonne « Fils » s'ouvre sur trois fils de steward « À toi », chacun ave
 
 À faire : Avec le filtre « À toi », afficher en tête des fils, même quand la liste n'est pas vide, « 4 cartes attendent votre verdict » avec leurs titres et un lien vers chacune. Replier le compositeur d'un fil à la main du Directeur derrière un bouton « Répondre ».
 
-*Moyen · effort M · À qui* · `core/console/app/components/home/Threads.vue:52`, `core/console/app/components/home/ThreadRow.vue:10`
+*Moyen · effort M · À qui* · `core/console/app/pages/index.vue:24-27`, `core/console/app/composables/useHome.ts:27-32`
 
 **5. L'accueil n'explique rien et ses avis parlent jargon technique** — / (Accueil, premier contact après /welcome)
 
@@ -122,7 +122,7 @@ Rien n'explique ce que sont un board, une carte, un fil ou le Directeur. On lit 
 
 À faire : Écrire le nom des types à côté des icônes du filtre. Ouvrir chaque avis Instance par une phrase en clair et mettre le détail technique dans un pli « Détails ». Après /welcome, montrer une seule fois une note refermable : « Les agents demandent, vous décidez : ✋ marque ce qui vous attend. »
 
-*Moyen · effort M · Mots* · `core/console/app/components/home/Threads.vue:31`, `core/console/app/components/home/Awaiting.vue:73`
+*Moyen · effort M · Mots* · `core/console/app/pages/welcome.vue:20-24`, `core/console/app/components/home/Threads.vue:29-35`
 
 **6. Une carte en attente ne dit pas ce qu'elle attend** — / (Accueil : panneau Boards déplié)
 
@@ -130,7 +130,7 @@ Une fois dépliée, la ligne affiche « Purge RGPD des comptes inactifs · #36 �
 
 À faire : Remplacer « voir #N » par le verbe de homeGesture (« Trancher → », « Répondre → »), comme dans Awaiting.vue, et ajouter une pastille « en retard ». Ensuite, faire porter « awaited » par la vue AwaitingCard pour afficher « attend : Verdict de cadrage », comme sur le board.
 
-*Moyen · effort M · À qui* · `core/console/app/components/home/Boards.vue:51`, `core/console/app/utils/home.ts:90`
+*Moyen · effort M · À qui* · `core/console/app/components/home/Boards.vue:51-52`, `core/console/app/components/home/Awaiting.vue:53`
 
 **7. Les sessions ouvertes par le Directeur manquent dans les fils** — / (Accueil : colonne Fils, onglets Tout, Échoué, Clos)
 
@@ -138,7 +138,7 @@ Sous « Fils Hors board », seuls les stewards de board apparaissent. Le board y
 
 À faire : Inclure les sessions dont le Directeur est le demandeur et qui n'ont pas de propriétaire au-dessus, lues par find/names. À défaut, ajouter un lien « Vos sessions directes → Observabilité › Sessions ». Supprimer « Hors board », ne pas répéter le board, ne pas afficher « · » devant du vide, écrire « depuis 21 j ».
 
-*Moyen · effort M · À qui* · `core/console/app/composables/useHome.ts:46`, `core/console/app/components/home/ThreadRow.vue:101`
+*Moyen · effort M · À qui* · `core/console/app/composables/useHome.ts:46`, `core/console/app/utils/home.ts:214-231`
 
 ## 4. Planification
 
@@ -165,7 +165,7 @@ Juste après le clic sur « Release », la grille montre « En cours · now · n
 
 À faire : Date dans la langue du lecteur, avec l'écart tiré du `now` de la page : « ven. 18 déc. · dans 4 j », « dépassée de 2 j » (util de format.ts). Release vide : « Aucune feature rangée : glissez-en une dans sa colonne », en ton warn à moins de 7 jours. Aucun calcul de retard (ADR 0110 D7).
 
-*Moyen · effort S · Lisibilité* · `core/console/layers/plan/app/components/plan/Release.vue:19`
+*Moyen · effort S · Lisibilité* · `core/console/layers/plan/app/components/plan/Release.vue:18-19`, `core/console/layers/plan/i18n/locales/fr.json:190`
 
 **10. Board et type présélectionnés pour une idée sans board** — /plan, Planification, À trier
 
@@ -173,7 +173,7 @@ L'idée brute « Un tableau de bord des ventes… » s'ouvre avec « Board : Bou
 
 À faire : planForm garde le board de l'entrée, sinon celui d'une portée à un seul board, sinon rien. Decide.vue ajoute « Choisir un board… » et un type vide. « Ranger : prête » et R restent désactivés sans board et type, avec « Choisissez son board et son type pour la ranger prête. ».
 
-*Moyen · effort S · Divers* · `core/console/layers/plan/app/utils/plan.ts:77`, `core/console/layers/plan/app/components/plan/Decide.vue:64`
+*Moyen · effort S · Divers* · `core/console/layers/plan/app/utils/plan.ts:77-78`, `core/console/layers/plan/app/components/plan/Decide.vue:27-35`
 
 **11. Le board d'une entrée s'affiche par son id** — /plan/features/[n], page d'une feature ; /plan?vue=route, tuiles de la Feuille de route
 
@@ -181,7 +181,7 @@ Chaque tuile d'entrée affiche « fnmcdm » à la place du nom du board, contre 
 
 À faire : Ajouter `board_name` à IntakeView (la clé et le nom, comme ArmLoad.board_name) et l'afficher dans Tile.vue avec la pastille du board. L'id reste copiable par BaseCopyId. La correction vaut pour la page feature et pour la feuille de route.
 
-*Moyen · effort S · Noms* · `core/console/layers/plan/app/components/plan/Tile.vue:25`
+*Moyen · effort S · Noms* · `core/console/layers/plan/app/components/plan/Tile.vue:25`, `core/domain/debussy/plan/views.py:53-68`
 
 **12. Page feature : titre doublé, quatre « Armer » pour deux entrées** — /plan/features/[n], page d'une feature
 
@@ -189,7 +189,7 @@ Chaque tuile d'entrée affiche « fnmcdm » à la place du nom du board, contre 
 
 À faire : Retirer le h2 de FeatureRegion. Mettre la progression et « Horizon : Ensuite · Release : 2.5 « Soldes d'hiver » » dans le #meta de la page. Garder un seul « Armer », sur la tuile, et réduire la Frontière à un badge « armable maintenant ». Ajouter la feature au fil d'Ariane, comme dans agents/[id].vue.
 
-*Moyen · effort M · Densité* · `core/console/layers/plan/app/components/plan/FeatureRegion.vue:24`, `core/console/layers/plan/app/components/plan/FeatureRegion.vue:35`
+*Moyen · effort M · Densité* · `core/console/layers/plan/app/pages/plan/features/[id].vue:15`, `core/console/layers/plan/app/components/plan/FeatureRegion.vue:24`
 
 **13. « En cours » désigne une release et la colonne des entrées armées** — /plan?vue=route, Feuille de route, axes Horizon et Release
 
@@ -205,7 +205,7 @@ Au-dessus des colonnes de releases reste « Glissez une entrée d'un horizon à 
 
 À faire : Deux clés, choisies selon cut.columns : plan.road.hint « …ou choisissez son horizon sur sa tuile. » et plan.road.hintRelease « Glissez une feature dans une release pour l'y ranger, ou dans « Sans release » pour l'en sortir. », en FR et en EN, testées dans RoadmapRegion.test.ts.
 
-*Léger · effort S · Mots* · `core/console/layers/plan/app/components/plan/RoadmapRegion.vue:21`, `core/console/layers/plan/i18n/locales/fr.json:95`
+*Léger · effort S · Mots* · `core/console/layers/plan/app/components/plan/RoadmapRegion.vue:21`, `core/console/layers/plan/app/components/plan/Grid.vue:14`
 
 **15. Deux rangées de pastilles sans libellé visible** — /plan?vue=route, Feuille de route
 
@@ -213,7 +213,7 @@ Sous l'indice, une rangée « Libre · Par feature · Par board » puis une rang
 
 À faire : Un libellé court devant chaque groupe, « Lignes : » et « Colonnes : », relié par aria-labelledby. rows.none devient « Sans regroupement » (EN « Ungrouped »). Le style du libellé va dans assets/css.
 
-*Léger · effort S · Lisibilité* · `core/console/layers/plan/app/components/plan/RoadmapRegion.vue:22`, `core/console/layers/plan/i18n/locales/fr.json:110`
+*Léger · effort S · Lisibilité* · `core/console/layers/plan/app/components/plan/RoadmapRegion.vue:22-27`, `core/console/layers/plan/i18n/locales/fr.json:108-123`
 
 **16. « Équipe du plan » vide reste dépliée à chaque visite** — /plan, Planification, rail
 
@@ -221,7 +221,7 @@ Sous l'indice, une rangée « Libre · Par feature · Par board » puis une rang
 
 À faire : pages/plan/index.vue passe `v-model:open` à false quand l'équipe est vide (lue par usePlanTeam), avec un compteur « 0 ». L'état vide tient en une ligne, « Pas d'équipe du plan », suivie du lien « comment en déclarer une ». L'extrait plans.toml n'apparaît qu'au dépli.
 
-*Léger · effort S · Densité* · `core/console/layers/plan/app/pages/plan/index.vue:68`, `core/console/app/components/base/Fold.vue:6`
+*Léger · effort S · Densité* · `core/console/app/components/base/Fold.vue:7`, `core/console/layers/plan/app/pages/plan/index.vue:68`
 
 ## 5. Board
 
@@ -242,7 +242,7 @@ Sur le board Design (maquettes, aucun dépôt déclaré), « Armer une carte » 
 
 À faire : Nommer le bouton d'après sa source (« Armer depuis une PR ») et le ranger dans « Plus d'actions » quand le board ne déclare ni groupe d'issues ni dépôt explicite. Ne laisser dans la colonne que « Nouvelle carte ». Remplacer « Poser » par « Créer la carte » (EN « Create card »).
 
-*Moyen · effort S · Mots* · `core/console/layers/board/app/utils/boards.ts:111`, `core/console/layers/board/i18n/locales/fr.json:129`
+*Moyen · effort S · Mots* · `core/console/layers/board/app/utils/boards.ts:111-114`, `core/console/layers/board/i18n/locales/fr.json:654-655`
 
 **18. Rail Stats : taux sans effectif, chiffres sans unité** — /boards/[id], rail du board (section Stats)
 
@@ -250,7 +250,7 @@ Sur le board Design (maquettes, aucun dépôt déclaré), « Armer une carte » 
 
 À faire : « Échec (30 j) : 1 carte sur 3 terminées » ; « Cartes : 2 livrées · 1 en échec · 8 ouvertes » (EN « 8 open ») ; « pas de cible » (EN « no target ») avec un lien vers les Cibles ; frise bornée min/max ou retirée du rail. Le bouton flottant est traité en I18.
 
-*Moyen · effort S · À qui* · `core/console/layers/board/app/utils/boardStats.ts:17`, `core/console/layers/board/app/components/board/NewCardFab.vue`
+*Moyen · effort S · À qui* · `core/console/layers/board/app/utils/boardStats.ts:17-18`, `core/console/layers/board/app/components/board/StatsFacts.vue:2-4`
 
 **19. Titres des cartes livrées et bandeaux d'état coupés** — /boards/[id], colonnes de fin (Remis, Livrée, Fermée)
 
@@ -258,7 +258,7 @@ Repliés, les titres tombent à une dizaine de lettres : « Maquettes … ✓ $6
 
 À faire : En vue repliée, titre sur deux lignes (`line-clamp: 2`, comme la tuile dépliée), coût et signaux sur une seconde ligne plus petite. Bandeau d'état : retour à la ligne autorisé ou interlettrage réduit, au lieu de l'ellipse.
 
-*Moyen · effort S · Lisibilité* · `core/console/app/assets/css/components/base.css:527`, `core/console/app/assets/css/components/base.css:441`
+*Moyen · effort S · Lisibilité* · `core/console/app/assets/css/components/base.css:527-528`, `core/console/app/assets/css/components/base.css:441`
 
 **20. « En retard » partout : la pastille rouge ne distingue rien** — /boards/[id], rail « En attente » et tuiles
 
@@ -266,7 +266,7 @@ Les six entrées du rail « En attente » portent « en retard », de « depuis 
 
 À faire : Calculer dans le module Cycle un degré de retard (`late_by` = attente ÷ seuil), exposé par la vue ; la console le montre en trois tons : neutre sous le seuil, ambre jusqu'à quatre fois, rouge au-delà. Seuil du modèle `debussy-product` porté à une demi-journée.
 
-*Moyen · effort M · À qui* · `core/domain/debussy/cycle/model.py:634`, `core/console/app/components/base/CardTile.vue:84`
+*Moyen · effort M · À qui* · `core/domain/debussy/cycle/model.py:634`, `core/console/layers/board/app/components/board/Line.vue:26`
 
 **21. La carte mère répétée dans chaque colonne, avec des notes énigmatiques** — /boards/[id], colonnes du board
 
@@ -274,7 +274,7 @@ Bande « CARTE MÈRE 16 … 0/3 · 1 vous attend », puis dans chaque colonne «
 
 À faire : Garder la bande en tête ; dans les colonnes, un liseré de la teinte de la famille et la puce « ↑ n° 16 » sur les sous-cartes. Supprimer l'en-tête « 1 sur 3 ici », la tuile fantôme quand la bande est visible, et la note « 1 plus haut, avec sa mère ». La note d'épinglage reste (I39).
 
-*Moyen · effort M · Densité* · `core/console/app/components/base/Columns.vue:63`, `core/console/app/components/base/Columns.vue:83`
+*Moyen · effort M · Densité* · `core/console/app/components/base/Columns.vue:63-70`, `core/console/app/components/base/Columns.vue:83-84`
 
 **22. En-tête du board : chiffres, initiales et menus sans légende** — /boards/[id], en-tête du board et en-tête compact
 
@@ -282,7 +282,7 @@ Bande « CARTE MÈRE 16 … 0/3 · 1 vous attend », puis dans chaque colonne «
 
 À faire : « 15 ouvertes » à côté du nom ; « 20 cartes · 15 ouvertes » dans la barre latérale, avec un vrai pluriel. « Sans limite · 2 actives ». Membres nommés « Chopin · ux-designer ». « 0/7 au travail » dans l'en-tête compact. Un seul « … » : menu de l'équipe fusionné dans « Plus d'actions ».
 
-*Moyen · effort M · À qui* · `core/console/layers/board/app/pages/boards/[id]/index.vue:180`, `core/console/layers/board/i18n/locales/fr.json:380`
+*Moyen · effort M · À qui* · `core/console/layers/board/app/pages/boards/[id]/index.vue:180`, `core/console/layers/board/app/pages/boards/[id]/index.vue:188`
 
 **23. Séjours : attente du Directeur cachée, colonnes vides, médianes anonymes** — /boards/[id]/stats, Séjours par état
 
@@ -290,7 +290,7 @@ Bande « CARTE MÈRE 16 … 0/3 · 1 vous attend », puis dans chaque colonne «
 
 À faire : Écrire « 4 j 16 h · 100 % » dans la cellule d'attente. Remplacer une colonne vide par une note (« aucune cible de séjour : en fixer une dans [targets] »). Libeller « Coût médian », « Délai médian ». Borner la frise, nommer les points par leur titre, exclure les archivées, rappeler les totaux du rail.
 
-*Moyen · effort M · Densité* · `core/console/layers/board/i18n/locales/fr.json:294`, `core/console/layers/board/app/components/board/StatsTypes.vue`
+*Moyen · effort M · Densité* · `core/console/layers/board/app/utils/boardStats.ts:103`, `core/console/layers/board/app/utils/boardStats.ts:34`
 
 **24. Sur téléphone : colonnes coupées, consigne du diff fausse** — /boards/[id], /cards/[n]?vue=diff et ?vue=demo, à 390 px
 
@@ -298,7 +298,7 @@ Bande « CARTE MÈRE 16 … 0/3 · 1 vous attend », puis dans chaque colonne «
 
 À faire : Sous 640 px : une colonne par écran avec défilement aimanté (`scroll-snap`) et onglets de colonnes ; bande de découpe qui passe à la ligne. Consigne neutre : « la liste des fichiers, puis le diff du fichier choisi ». Bouton flottant remonté au-dessus de toute barre d'action fixe.
 
-*Moyen · effort L · Téléphone* · `core/console/app/assets/css/components/base.css:377`, `core/console/layers/card/i18n/locales/fr.json:927`
+*Moyen · effort L · Téléphone* · `core/console/app/assets/css/components/base.css:377`, `core/console/app/assets/css/components/base.css:388-396`
 
 **25. La barre du haut laisse voir les cartes en transparence** — /boards/[id], après défilement
 
@@ -314,7 +314,7 @@ Journal : « 1 ont bougé » et « maintenant· aujourd'hui », sans espace. Liv
 
 À faire : Pluriel i18n « {n} a bougé | {n} ont bougé » ; espace dans la clé `waitsToday` ; bouton « Lire les releases ». Les puces sans titre relèvent de I103, la tuile Dépôts de I104, « 20 carte(s) » de I37.
 
-*Léger · effort S · Langue* · `core/console/i18n/locales/fr.json:662`, `core/console/app/components/base/JournalToday.vue:44`
+*Léger · effort S · Langue* · `core/console/i18n/locales/fr.json:662`, `core/console/i18n/locales/fr.json:688-690`
 
 **27. Tuile Activité : « passe d'abord : awaits » non traduit** — /instance/boards/[id], Définition du board
 
@@ -338,7 +338,7 @@ Les tuiles 42, 39, 34 et 40 portent « ⚠ 1 out of range » sans nommer la mesu
 
 À faire : La vue tuile porte le nom des chiffres hors plage (`out: ["lead"]`) ; pour un seul, écrire « Délai hors plage » (EN « Lead time out of range ») ; au-delà, « n hors plage » avec la liste au survol. Clés FR/EN par mesure.
 
-*Léger · effort M · Mots* · `core/console/app/utils/tile.ts:124`, `core/console/app/components/base/CardTile.vue:70`
+*Léger · effort M · Mots* · `core/console/app/utils/tile.ts:124-134`, `core/console/i18n/locales/fr.json:343-348`
 
 **30. Vue Livré : quatre points anonymes, aucune liste** — /boards/[id]?view=delivered, onglet Livré
 
@@ -346,7 +346,7 @@ Des filtres plus grands que le reste de la page (« Thème Sans thème 4 », « 
 
 À faire : Une forme « Liste » par défaut (titre, date de livraison, coût, lien vers la carte), Réseau et Îlots en option. Filtres à 12–13 px, comme `.cardtile` et `.board-tools`.
 
-*Léger · effort M · Densité* · `core/console/app/assets/css/components/board.css:1059`, `core/console/layers/board/app/components/board/DeliveredFilters.vue:56`
+*Léger · effort M · Densité* · `core/console/app/assets/css/components/board.css:1059-1062`, `core/console/layers/board/app/components/board/DeliveredFilters.vue:56-66`
 
 ## 6. Carte
 
@@ -367,7 +367,7 @@ Sur la carte 35, les questions 1 et 2 sont cochées ✓ et la question 1 dit « 
 
 À faire : Distinguer réponse envoyée et brouillon : nouvelle clé card.steps.stateDraft « Brouillon · pas encore envoyé », coche creuse dans la liste, en tête « 2 brouillons · 3 sans réponse ». « Répondue » seulement quand la question porte une réponse.
 
-*Grave · effort S · États et erreurs* · `core/console/layers/card/app/components/card/QuestionSteps.vue:3-7`, `core/console/layers/card/app/components/card/QuestionSteps.vue:80`
+*Grave · effort S · États et erreurs* · `core/console/layers/card/app/components/card/QuestionSteps.vue:3-7`, `core/console/layers/card/app/components/card/QuestionSteps.vue:79-81`
 
 **32. Sur téléphone, le fil de la carte fait 16 px** — /cards/[n] (vue Échange), page de la carte sur téléphone et tablette en portrait
 
@@ -375,7 +375,7 @@ Sur la carte 35, les questions 1 et 2 sont cochées ✓ et la question 1 dit « 
 
 À faire : Sous 900 px de large, replier le Parcours derrière le bouton « Parcours ▾ » du mode focus, laisser la page défiler, donner au fil une hauteur propre (au moins 20rem) et coller le compositeur en bas. Un e2e à 390x844 vérifie un fil d'au moins 200 px et un compositeur visible.
 
-*Grave · effort M · Téléphone* · `core/console/app/assets/css/components/card.css:87-90`, `core/console/app/assets/css/components/card.css:215-226`
+*Grave · effort M · Téléphone* · `core/console/app/assets/css/components/card.css:87-90`, `core/console/app/assets/css/components/card.css:246-249`
 
 **33. Diff illisible présenté comme vide, et « Validé » proposé quand même** — /cards/[n]?vue=diff, vue Diff et barre de verdict
 
@@ -383,7 +383,7 @@ Quand la branche manque au clone : « 0 fichier +0 −0 », coche verte « 0/0 �
 
 À faire : Si la source manque : total « — », pas de coche, au centre un avis orange « Le diff ne se lit pas : la tête de la branche manque dans ce clone », « Relire » et « Lire le diff sur la PR #n ». Dans la barre de verdict, une ligne « Le diff n'a pas été lu », sans bloquer « Validé ».
 
-*Grave · effort M · États et erreurs* · `core/console/layers/card/app/components/card/Changes.vue:27-30`, `core/console/layers/card/app/components/card/Changes.vue:60`
+*Grave · effort M · États et erreurs* · `core/console/layers/card/app/components/card/Changes.vue:30`, `core/console/layers/card/app/components/card/Changes.vue:41-42`
 
 **34. Le titre de la carte recouvre son n° et son Directeur** — /cards/[n], en-tête de la page de la carte (1440 px, rail ouvert)
 
@@ -391,7 +391,7 @@ Quand la branche manque au clone : « 0 fichier +0 −0 », coche verte « 0/0 �
 
 À faire : Appliquer à toutes les largeurs les règles du téléphone : min-width:0 sur .card-title, .card-title__text et .page-head__main, titre élidé, crayon hors de l'élision. Sous 1040 px de conteneur, masquer le type puis le Directeur. Ajouter un e2e de non-chevauchement titre / méta à 1440x900.
 
-*Moyen · effort S · Lisibilité* · `core/console/app/assets/css/components/card-page.css:6-15`, `core/console/app/assets/css/components/page.css:39-42`
+*Moyen · effort S · Lisibilité* · `core/console/app/assets/css/components/card-page.css:6-7`, `core/console/app/assets/css/components/card-page.css:12-15`
 
 **35. Barre « Réponse attendue » : puces collées et état brut** — /cards/[n], barre du bas « Réponse attendue »
 
@@ -399,7 +399,7 @@ La barre lit « Boutiquen° 35framing⓪Réponse attendue: Questions — 3 quest
 
 À faire : Retirer de la barre les puces board, n° et état, que l'en-tête montre déjà. Donner à .card-expected la mise en page de la barre de verdict (flex, écart de 12 px, bouton à droite). Écrire « Réponse attendue : Questions · 3 questions ouvertes ».
 
-*Moyen · effort S · Lisibilité* · `core/console/layers/card/app/components/card/Expected.vue:13-22`, `core/console/layers/card/i18n/locales/fr.json:714-717`
+*Moyen · effort S · Lisibilité* · `core/console/layers/card/app/components/card/Expected.vue:13-22`, `core/console/app/assets/css/components/card.css:423`
 
 **36. « 1 attend » au-dessus de conversations toutes « done »** — /cards/[n], rail de la carte, pli Conversations
 
@@ -407,7 +407,7 @@ Le pli dit « CONVERSATIONS · 1 attend · 3 » au-dessus de « Bach · 1 interv
 
 À faire : Dans RailAgents, poser sur la ligne du handler la pastille « vous attend » quand il attend une réponse. Traduire le statut par des clés : « terminée », « en échec », « en cours ». Le drapeau du pli désigne alors une ligne visible.
 
-*Moyen · effort S · À qui* · `core/console/layers/card/app/components/card/Rail.vue:38`, `core/console/layers/card/app/components/card/RailAgents.vue:40-45`
+*Moyen · effort S · À qui* · `core/console/layers/card/app/components/card/Rail.vue:38`, `core/console/layers/card/app/components/card/RailAgents.vue:40`
 
 **37. « À vous : 3 » et « À TOI 5 » comptent deux choses** — /cards/[n], en-tête et colonne « À toi » de la page de la carte
 
@@ -423,7 +423,7 @@ Ouvert sur les cartes 5 et 31, le menu laisse lire les captures et le tableau à
 
 À faire : Fond var(--sk-docked), opaque dans toutes les palettes, avec l'ombre --sk-elevation. Largeur min(400px, 90vw), ou date renvoyée à la ligne. Vérifier dans appearance.test.ts qu'aucun popover n'utilise --sk-raised.
 
-*Moyen · effort S · Lisibilité* · `core/console/app/assets/css/components/card.css:90`, `core/console/app/assets/css/theme/palettes/orbite.css:36`
+*Moyen · effort S · Lisibilité* · `core/console/app/assets/css/components/card.css:90`, `core/console/app/assets/css/theme/palettes/orbite.css:36-37`
 
 **39. Type d'artefact inconnu : page blanche « 500 Server Error »** — /cards/[n]/artifacts/[type]/[n], pleine page d'un artefact
 
@@ -431,7 +431,7 @@ Ouvert sur les cartes 5 et 31, le menu laisse lire les captures et le tableau à
 
 À faire : Quand le type manque, dessiner la page comme pour une version absente : « Cette carte n'a pas d'artefact « nope » » et un bouton « Retour à la carte ». Ne plus passer shelf! aux composants enfants.
 
-*Moyen · effort S · États et erreurs* · `core/console/layers/card/app/pages/cards/[id]/artifacts/[type]/[n].vue:33`, `core/console/layers/card/app/composables/useCardArtifactPage.ts:21`
+*Moyen · effort S · États et erreurs* · `core/console/layers/card/app/pages/cards/[id]/artifacts/[type]/[n].vue:33`, `core/console/layers/card/app/pages/cards/[id]/artifacts/[type]/[n].vue:46-51`
 
 **40. La barre des artefacts range les pièces sous la mauvaise étape** — /cards/[n]/artifacts/[type]/[n], barre des artefacts
 
@@ -439,7 +439,7 @@ Sur la carte 5, la barre lit « En cours · Questions · Le cadrage | Cadrage ·
 
 À faire : Pour chaque type, prendre le groupe où le Parcours le dessine (le premier), pas le dernier écrit dans la Map. Ajouter un test : cardArtifactBar et cardCourseRows donnent les mêmes étapes pour une même carte.
 
-*Moyen · effort S · Divers* · `core/console/layers/card/app/utils/cardCourse.ts:90`, `core/console/layers/card/app/components/card/ArtifactBar.vue:21-22`
+*Moyen · effort S · Divers* · `core/console/layers/card/app/utils/cardCourse.ts:90`, `core/console/layers/card/app/utils/cardCourse.ts:92-97`
 
 **41. Pleine page d'un artefact texte : aucun accès aux versions** — /cards/[n]/artifacts/[type]/[n], cadrage, plan ou remise en pleine page
 
@@ -447,7 +447,7 @@ Sur /cards/5/artifacts/framing/2, rien ne mène à la version 1, alors que l'ong
 
 À faire : Reprendre sur la pleine page la rangée de puces de version de l'onglet (clés card.versions.row et « Version {n}, {time} » déjà au catalogue), à côté de Formaté / Source.
 
-*Moyen · effort S · Divers* · `core/console/layers/card/app/components/card/ArtifactPage.vue:69-72`
+*Moyen · effort S · Divers* · `core/console/layers/card/app/components/card/ArtifactPage.vue:17`, `core/console/layers/card/app/components/card/ArtifactPage.vue:69-73`
 
 **42. « Modifier mes réponses » offert à qui n'a pas répondu** — /cards/[n]/artifacts/questions/[n], questionnaire répondu
 
@@ -455,7 +455,7 @@ Camille ouvre le questionnaire de la carte 5, livrée depuis 3 jours : les répo
 
 À faire : Masquer le bouton une fois passé le verdict que ces réponses préparent. Ailleurs, écrire « Modifier les réponses » quand le lecteur n'en est pas l'auteur. Signer par le nom (« Inès Haddad »), pas par le login.
 
-*Moyen · effort S · Noms* · `core/console/layers/card/app/components/card/QuestionSteps.vue:116-120`, `core/console/layers/card/i18n/locales/fr.json:736`
+*Moyen · effort S · Noms* · `core/console/layers/card/app/components/card/QuestionSteps.vue:35-36`, `core/console/layers/card/app/components/card/QuestionSteps.vue:116-120`
 
 **43. En-tête surchargé : id d'état brut, compteurs sans libellé** — /cards/[n], en-tête de la page de la carte
 
@@ -471,7 +471,7 @@ Sur la carte 30 : « Conforme · À ajuster · Ajouter à la revue » par captur
 
 À faire : Un seul mot (« la revue ») et un seul envoi : la barre de verdict annonce « 3 commentaires partiront avec ce verdict ». « Terminer la revue » reste neutre tant que rien n'est noté. Marge basse du champ égale au pied collé, pas de barre de progression pour une seule capture.
 
-*Moyen · effort M · Densité* · `core/console/layers/card/app/components/card/ReviewFinish.vue`, `core/console/layers/card/app/components/card/FeedbackRegion.vue`
+*Moyen · effort M · Densité* · `core/console/layers/card/app/components/card/ReviewBar.vue`, `core/console/layers/card/app/components/card/ReviewFinish.vue:2`
 
 **45. Revue des captures encore ouverte sur une carte déjà validée** — /cards/[n]?vue=demo, vue Avant / Après d'une carte livrée
 
@@ -479,7 +479,7 @@ Sur la carte 5, livrée et validée, la revue offre encore « Conforme / À ajus
 
 À faire : Quand la version a un verdict, écrire en tête « v2 · Validée par Inès Haddad le 08/12 ». Une fois la carte livrée, passer la revue en lecture seule, sans boutons d'avis. Nommer les compteurs : « capture 1 sur 4 », « config 1 sur 3 ».
 
-*Moyen · effort M · États et erreurs* · `core/console/layers/card/app/components/card/Captures.vue`, `core/console/layers/card/app/components/card/ReviewBar.vue`
+*Moyen · effort M · États et erreurs* · `core/console/layers/card/app/components/card/Captures.vue:11`, `core/console/layers/card/app/components/card/Captures.vue:21`
 
 **46. Une carte livrée se dit encore en cours et en attente** — /cards/[n], rail d'une carte livrée
 
@@ -495,7 +495,7 @@ La carte 16 dit « À l'arrêt depuis 6 j » et « En attente du Go » alors que
 
 À faire : Carte avec sous-cartes ouvertes et handler au repos : « Suit ses sous-cartes · 0/3 finies · 1 attend un Directeur ». Une seule mention par ligne du découpage. Ajouter « Sous-carte de n° 16 » (lien) dans la méta de l'en-tête et la mère dans le fil d'Ariane.
 
-*Moyen · effort M · États et erreurs* · `core/console/layers/card/app/components/card/RailSummary.vue:17`, `core/console/layers/card/app/composables/useCardPage.ts:143`
+*Moyen · effort M · États et erreurs* · `core/console/layers/card/app/components/card/RailSummary.vue:15-17`, `core/console/i18n/locales/fr.json:315`
 
 **48. Compte rendu de délégation : id émis, statut brut, commande CLI** — /cards/[n], vue Échange et rail Conversations
 
@@ -503,7 +503,7 @@ La bulle « Vivaldi » dit « La délégation menu-accessible-focus-et-evitement
 
 À faire : Le message du core reste tel quel (ADR 0017 A12). La console le reconnaît par un champ structuré du MessageView et le dessine en compte rendu : « Vivaldi a fini · terminée », un <SessionLink> à la place de la commande, le reste replié. Run : « run 4 · 6 s · 3 tours · 0,00 $US » (format de I19).
 
-*Moyen · effort M · Mots* · `core/domain/debussy/agent/model.py:373-376`, `core/console/layers/session/app/components/session/Run.vue:19-29`
+*Moyen · effort M · Mots* · `core/domain/debussy/agent/model.py:373-376`, `core/domain/debussy/session/model.py:747-750`
 
 **49. Onglets d'artefact coupés sans signe de défilement** — /cards/[n]/artifacts/[type]/[n], barre des artefacts
 
@@ -519,7 +519,7 @@ La carte 9 (type « Écrans », sans code) a un onglet « Diff » : « 0 fichier
 
 À faire : N'ajouter l'onglet Diff que si le board lit un dépôt ou qu'une branche a été vue. Sinon, une ligne neutre « Cette carte ne touche pas de code », sans aucune ref.
 
-*Moyen · effort M · Mots* · `core/console/layers/card/app/utils/cardCourse.ts`, `core/console/layers/card/i18n/locales/fr.json:501`
+*Moyen · effort M · Mots* · `core/console/layers/card/app/utils/cardCourse.ts:63`, `core/domain/debussy/card/service.py:1246-1256`
 
 **51. « Aucun run n'a encore coûté » pendant la lecture du coût** — /cards/[n]?vue=metrics, vue Métriques
 
@@ -527,7 +527,7 @@ Pendant le chargement, la section Coût dit « Aucun run n'a encore coûté. » 
 
 À faire : N'écrire « Aucun run n'a encore coûté » que si le coût est lu et vaut 0. Tant qu'il n'est pas lu, afficher card.metrics.reading, comme la section Temps.
 
-*Léger · effort S · États et erreurs* · `core/console/layers/card/app/components/card/Figures.vue:35-38`
+*Léger · effort S · États et erreurs* · `core/console/layers/card/app/components/card/Figures.vue:35-39`, `core/console/layers/card/app/components/card/Figures.vue:44-49`
 
 **52. Vue Contrat vide, sans message** — /cards/[n]?vue=contract, vue Contrat
 
@@ -543,7 +543,7 @@ Sur la carte 5, « Cette page » propose artefact précédent et suivant, carte 
 
 À faire : Ajouter à CARD_COMMANDS une commande par vue fixe (Diff, Journal, Chronologie, Métriques, Échange), sans touche par défaut (ADR 0031), et une ligne « Aller à l'artefact… » qui ouvre la liste des artefacts.
 
-*Léger · effort S · Divers* · `core/console/layers/card/app/utils/cardCommands.ts:29-45`
+*Léger · effort S · Divers* · `core/console/layers/card/app/utils/cardCommands.ts:27-50`
 
 **54. Tableau de la remise rogné sans indice de défilement** — /cards/[n], La remise en mode Formaté
 
@@ -559,7 +559,7 @@ Sur la carte 31, la prose tient dans 540 px avec 500 px vides à droite. Le tabl
 
 À faire : Dans BaseBars, n'écrire la valeur d'une barre qu'au-delà de 5 % (sinon en title). Masquer les bornes de l'axe quand il n'y a qu'une ligne. Au Parcours, « tranchée » en icône (i-lucide-gavel avec title) pour garder la date entière.
 
-*Léger · effort S · Lisibilité* · `core/console/layers/card/app/components/card/CostSplit.vue:24-28`, `core/console/app/components/base/Bars.vue`
+*Léger · effort S · Lisibilité* · `core/console/layers/card/app/components/card/CostSplit.vue:24-28`, `core/console/app/components/base/Bars.vue:13-18`
 
 **56. Pages d'artefact sans issue : lien et version absente** — /cards/[n]/artifacts/pr/[n] et /cards/[n]/artifacts/framing/9
 
@@ -567,7 +567,7 @@ Sur la carte 31, la prose tient dans 540 px avec 500 px vides à droite. Le tabl
 
 À faire : Pour un lien, montrer le lien lui-même (titre, URL, « Ouvrir la PR ») et « Ouvrir l'onglet de la carte ». Pour une version absente, ajouter « Voir la dernière version (v2) ».
 
-*Léger · effort S · États et erreurs* · `core/console/layers/card/app/components/card/ArtifactPage.vue:60`, `core/console/layers/card/i18n/locales/fr.json:672-673`
+*Léger · effort S · États et erreurs* · `core/console/layers/card/app/components/card/ArtifactPage.vue:60`, `core/console/layers/card/app/components/card/ArtifactPage.vue:61`
 
 **57. Carte à l'arrêt : pas de « Relancer », geste au ras du bouton** — /cards/[n], rail d'une carte à l'arrêt (24, 39)
 
@@ -575,7 +575,7 @@ Le rail dit « À l'arrêt depuis 2 j · Son handler doit déposer « Avant / Ap
 
 À faire : Ajouter relaunch à l'API de la couche card (même route que le board) et, dans le pli « En cours », un bouton « Relancer » pour une carte à l'arrêt ou en échec, « Relever le handler » en lien dessous. Résumé avec la cause : « son dernier run a fini sans déposer « Avant / Après » ».
 
-*Léger · effort M · États et erreurs* · `core/console/layers/board/app/composables/useBoardsApi.ts:112-113`, `core/console/layers/card/app/components/card/RailSummary.vue`
+*Léger · effort M · États et erreurs* · `core/console/layers/board/app/composables/useBoardsApi.ts:112-113`, `core/console/layers/board/app/composables/useBoard.ts:86-87`
 
 **58. Fil d'Ariane « Observabilité › Cartes » pendant le chargement** — /cards/[n]?vue=*, fil d'Ariane de la page de la carte
 
@@ -583,7 +583,7 @@ Pendant 1,5 s, le fil d'Ariane lit « Observabilité › Cartes › 5 », puis �
 
 À faire : La carte est déjà dans le payload : composer le fil côté serveur, en retirant pour ce cas la garde import.meta.server de useCrumbs. À défaut, un fil neutre dans la meta de la page : « Carte n° 5 ».
 
-*Léger · effort M · Divers* · `core/console/app/composables/useShell.ts:186-195`, `core/console/layers/card/app/pages/cards/[id]/index.vue:6`
+*Léger · effort M · Divers* · `core/console/layers/card/app/pages/cards/[id]/index.vue:6`, `core/console/app/composables/useShell.ts:186-195`
 
 **59. Sur téléphone, artefact en colonne étroite et consigne « Survolez »** — /cards/[n]/artifacts/[type]/[n], pleine page d'un artefact sur téléphone
 
@@ -591,7 +591,7 @@ Pendant 1,5 s, le fil d'Ariane lit « Observabilité › Cartes › 5 », puis �
 
 À faire : Sous 640 px : marge du cadre à 12 px, texte en pleine largeur, en-tête repliable au défilement. Sous (hover: none), une consigne tactile : « Touchez une ligne pour la commenter ».
 
-*Léger · effort M · Téléphone* · `core/console/layers/card/i18n/locales/fr.json:698`
+*Léger · effort M · Téléphone* · `core/console/app/assets/css/components/card-artifact.css:160`, `core/console/app/assets/css/components/card-artifact.css:203`
 
 ## 7. Agents et Bibliothèque
 
@@ -619,7 +619,7 @@ Trois tuiles rouges disent « plus au catalogue », avec une corbeille sans libe
 
 À faire : Un seul libellé, sur la tuile et dans le rail : « absent du catalogue : ses sessions ne l'ont pas ». La corbeille porte le libellé « Retirer ». L'onglet affiche « Skills · 0 · 3 absents » à partir de skills_missing. Sur /agents, un drapeau « 3 skills absents » calculé dans roster.ts.
 
-*Moyen · effort S · États et erreurs* · `core/console/layers/agent/app/components/agent/Skills.vue:56`, `core/console/layers/agent/app/components/agent/Rail.vue:43`
+*Moyen · effort S · États et erreurs* · `core/console/layers/agent/app/components/agent/Skills.vue:56`, `core/console/layers/agent/app/components/agent/Skills.vue:79`
 
 **62. « Écrit » et « Réessayer le commit » sans aucune modification** — /agents/[id]?view=instructions — onglet Instructions d'un agent
 
@@ -627,7 +627,7 @@ Sans rien modifier, l'onglet affiche « Écrit » et un bouton « Réessayer le 
 
 À faire : Supprimer « Réessayer le commit » et la branche retry. Brouillon en place : n'afficher aucun état. Fichier modifié mais pas encore publié : « Dans le brouillon, pas encore publié », en ton neutre, avec un lien vers l'indicateur de brouillon. Fichier publié : « Publié · <hash> ».
 
-*Moyen · effort S · États et erreurs* · `core/console/layers/agent/app/components/agent/Instructions.vue:46-53`, `core/domain/debussy/agent/service.py:892-896`
+*Moyen · effort S · États et erreurs* · `core/console/layers/agent/app/components/agent/Instructions.vue:46-53`, `core/console/layers/agent/app/composables/useAgentInstructions.ts:60-67`
 
 **63. Un agent sans persona est titré par son id émis** — /agents/[id] — page d'un agent
 
@@ -635,7 +635,7 @@ Sur /agents/whexj9, le titre est « whexj9 », le fil d'Ariane « Agents > Whexj
 
 À faire : Dans [id].vue, remplacer partout `agent.name || agent.id` par `agent.shown` : titre, useHead, fil d'Ariane, initiale de l'avatar, BaseTalkButton, panneaux SessionTalk. L'id ne reste que dans BaseCopyId.
 
-*Moyen · effort S · Noms* · `core/console/layers/agent/app/pages/agents/[id].vue:69`, `core/domain/debussy/agent/views.py:371`
+*Moyen · effort S · Noms* · `core/console/layers/agent/app/pages/agents/[id].vue:58`, `core/console/layers/agent/app/pages/agents/[id].vue:69-73`
 
 **64. Les portraits des personas sont des images cassées** — /library/personas — Bibliothèque › Personas
 
@@ -643,7 +643,7 @@ Bach, Chopin, Clara Schumann, Farrenc et Vivaldi s'affichent avec une icône d'i
 
 À faire : La vue PersonaView donne le nom d'avatar déjà aplati (identity.flat), sans réécrire la règle dans la console. Dans LibraryPersonas, un @error retombe sur l'initiale, et chaque image porte un alt au nom du persona.
 
-*Moyen · effort S · États et erreurs* · `core/console/layers/agent/app/utils/library.ts:64-67`, `core/domain/debussy/agent/identity.py:265-269`
+*Moyen · effort S · États et erreurs* · `core/console/layers/agent/app/utils/library.ts:64-67`, `core/console/layers/agent/app/components/agent/LibraryPersonas.vue:17`
 
 **65. Skill inconnu : « Lecture du skill… » sans fin** — /library/skills/[name] — fiche d'un skill
 
@@ -651,7 +651,7 @@ Bach, Chopin, Clara Schumann, Farrenc et Vivaldi s'affichent avec une icône d'i
 
 À faire : Lire l'erreur de useAgentSkill. Sur un 404, afficher « Aucun skill « nope » dans la bibliothèque. » avec un lien « Tous les skills », sur le modèle des connecteurs.
 
-*Moyen · effort S · États et erreurs* · `core/console/layers/agent/app/pages/library/skills/[name].vue:41-44`
+*Moyen · effort S · États et erreurs* · `core/console/layers/agent/app/composables/useSkill.ts:9-21`, `core/console/layers/agent/app/pages/library/skills/[name].vue:41-44`
 
 **66. Coûts d'agent sans période, deux totaux différents pour Bach** — /agents, /agents/[id]?view=costs — Agents et onglet Coûts
 
@@ -659,7 +659,7 @@ La colonne « COÛT CUMULÉ » ne dit pas sa période. Le sous-total de « Sans 
 
 À faire : En-tête de l'agent : « {n} missions · {cost} en propre · tout l'historique ». Onglet Coûts : « {total} dont {delegated} délégués · 30 j ». Colonne « Coût propre (tout l'historique) », sous-total dans la colonne coût, ligne « Toute l'équipe », marge basse sous le tableau. Le sélecteur de période attend l'ADR 0091.
 
-*Moyen · effort M · À qui* · `core/console/layers/agent/app/components/agent/Roster.vue:46`, `core/console/layers/agent/app/pages/agents/[id].vue:79`
+*Moyen · effort M · À qui* · `core/console/layers/agent/app/components/agent/Roster.vue:46`, `core/console/layers/agent/app/components/agent/Roster.vue:60`
 
 **67. Page d'agent : onglets coupés, Missions et Délégations en double** — /agents/[id] — page d'un agent (barre d'onglets, Missions, Délégations)
 
@@ -667,7 +667,7 @@ La colonne « COÛT CUMULÉ » ne dit pas sa période. Le sous-total de « Sans 
 
 À faire : Garder Missions, Délégations, Coûts et Instructions dans la barre, et passer Versions, Skills, Connecteurs et Documents dans « Plus ▾ ». Masquer Délégations quand l'agent ne délègue rien, ou n'y montrer que la synthèse avec un renvoi à Missions. Statut en pastille sur la ligne du titre, coût avant la session.
 
-*Moyen · effort M · Densité* · `core/console/layers/agent/app/pages/agents/[id].vue:62-68`, `core/console/layers/agent/app/components/agent/Table.vue:17`
+*Moyen · effort M · Densité* · `core/console/layers/agent/app/pages/agents/[id].vue:62-68`, `core/console/layers/agent/app/pages/agents/[id].vue:81`
 
 **68. Connecteurs du compte jamais nommés, état par défaut en alerte** — /agents/[id]?view=connectors, /library/connectors — onglet Connecteurs et Bibliothèque › Connecteurs
 
@@ -683,7 +683,7 @@ L'onglet affiche « ↗ 0 · ↙ 59 · 1 agents », une colonne « ↗ DONNÉES 
 
 À faire : « Confiées · {n} », « Confiées à {name} · {n} », colonne « ↗ CONFIÉES ». Clé summary.agents au pluriel vue-i18n, « {n} agent | {n} agents », et de même « {n} mission | {n} missions », en FR et en EN. La liste en double relève de l'item des onglets.
 
-*Léger · effort S · Langue* · `core/console/layers/agent/app/components/agent/DelegationSummary.vue:32`
+*Léger · effort S · Langue* · `core/console/layers/agent/app/components/agent/DelegationSummary.vue:32`, `core/console/layers/agent/i18n/locales/fr.json:160`
 
 **70. Des phrases ont pour sujet les clés des fichiers** — /agents/[id]?view=documents|connectors, /library/connectors — onglets Documents et Connecteurs, Bibliothèque
 
@@ -691,7 +691,7 @@ On lit « Cet agent ne garde aucun document : {owns} dans son fichier le dit. »
 
 À faire : « Cet agent ne garde aucun document. », « Il reçoit tous les connecteurs du compte : rien n'est restreint. », « Aucun serveur défini. Demandez-en un à l'Instance Steward. », avec un lien vers sa page. La clé (`owns`, `mcp`, `mcp.toml`) passe en sous-texte, dans un <code>. FR et EN.
 
-*Léger · effort S · Mots* · `core/console/layers/agent/i18n/locales/fr.json (agent.documents.none, agent.connector.noKey)`, `core/console/layers/agent/app/components/agent/Connectors.vue:57`
+*Léger · effort S · Mots* · `core/console/layers/agent/i18n/locales/fr.json:196`, `core/console/layers/agent/i18n/locales/fr.json:605`
 
 **71. « à committer » demande un geste git au Directeur** — /library/sources, /agents/[id]?view=skills, /library/skills/[name] — Sources, onglet Skills, fiche d'un skill
 
@@ -699,7 +699,7 @@ On lit « inscrits à leur version dans library.toml (à committer) », « le fi
 
 À faire : Remplacer « (à committer) » par « écrit dans le brouillon, à publier » (EN « written to the draft, to publish »), avec un lien vers l'indicateur de brouillon de l'en-tête. Après une case cochée, une confirmation brève : « Écrit dans le brouillon · Annuler ».
 
-*Léger · effort S · Mots* · `core/console/layers/agent/i18n/locales/fr.json (agent.skills.info, agent.skillPage.tickNote, agent.libraryPage.sourcesNote)`
+*Léger · effort S · Mots* · `core/console/layers/agent/i18n/locales/fr.json:410`, `core/console/layers/agent/i18n/locales/fr.json:452`
 
 **72. Avatars nommés par leur fichier, tronqués** — /library/avatars — Bibliothèque › Avatars
 
@@ -731,7 +731,7 @@ Sur un même écran : onglet « Skills 11 », en-tête « 9 skill(s) de l'instan
 
 À faire : Un seul compte dans l'en-tête : « 11 skills · 9 en service · 2 à tirer ». Sélecteur de source sans nombre, ou « 99 éléments ». Pastille remplacée par « 1 agent » en texte. « Faire sien » devient « Copier dans l'instance pour le modifier ».
 
-*Léger · effort S · À qui* · `core/console/layers/agent/app/pages/library/skills/index.vue`
+*Léger · effort S · À qui* · `core/console/layers/agent/app/pages/library/skills/index.vue:24`, `core/console/layers/agent/app/utils/agentSkills.ts:125`
 
 **76. « À tirer » sur des modèles que l'instance fait déjà tourner** — /library/agents — Bibliothèque › Agents
 
@@ -747,7 +747,7 @@ Les cellules disent « Handler des cartes « work » », « Handler des cartes �
 
 À faire : La vue donne le genre du poste et le libellé, la console compose la phrase : FR « Prend les cartes « {label} » », EN « Handles “{label}” cards » ; FR « Garde l'état « {label} » », EN « Keeps the “{label}” state ». Cellule sur deux lignes au plus.
 
-*Léger · effort M · Langue* · `core/domain/debussy/cycle/judge.py:168-170`, `core/domain/debussy/board/definition.py:172-174`
+*Léger · effort M · Langue* · `core/domain/debussy/cycle/judge.py:168-170`, `core/domain/debussy/board/definition.py:172`
 
 ## 8. Observabilité
 
@@ -768,7 +768,7 @@ Les données d'Observabilité sont justes, mais elles s'affichent dans les mots 
 
 À faire : Ajouter une colonne « Terminé » à l'heure du lecteur (useFormat) et les heures de dépôt, de début et de fin dans le détail. Écrire « 3,93 Gio (par défaut : ¼ de la mémoire) », « Quand la machine sature » / « Dès qu'elle est chargée », « réussi » / « échoué (code 2) ». Souligner au survol les liens de POUR.
 
-*Moyen · effort S · Mots* · `core/console/layers/queue/app/components/queue/History.vue:10-12`, `core/console/layers/queue/app/components/queue/Rail.vue:19`
+*Moyen · effort S · Mots* · `core/console/layers/queue/app/components/queue/History.vue:2-12`, `core/console/layers/queue/app/components/queue/Rail.vue:20`
 
 **79. Le badge « hors plage » cache l'activité des cartes** — /observability/cards et /boards/[id]/cards, Observabilité › Cartes
 
@@ -776,7 +776,7 @@ Pour les cartes 42, 40 et 39, Activité n'affiche que « ⚠ 1 hors plage ». Ri
 
 À faire : Toujours afficher l'activité (« Verdict attendu », « À l'arrêt ») et mettre la mesure hors plage dans un second badge, nommé comme sur la tuile (« Délai hors plage », I40). Dans Cards._activities, lire les cartes par _every_placed (découpes comprises), avec un test de la brique. Renommer « Actives » en « Non archivées ».
 
-*Moyen · effort M · À qui* · `core/console/layers/card/app/components/card/Table.vue:26-28`, `core/domain/debussy/card/service.py:2282`
+*Moyen · effort M · À qui* · `core/domain/debussy/card/service.py:2270-2283`, `core/domain/debussy/card/reading.py:135-142`
 
 **80. Tableau des sessions trop large : coût et début hors écran** — /observability/sessions, Observabilité › Sessions
 
@@ -784,7 +784,7 @@ Pour les cartes 42, 40 et 39, Activité n'affiche que « ⚠ 1 hors plage ». Ri
 
 À faire : Remplacer DOSSIER par « Pour », dessiné par ownerShown (« #48 Click & collect… » en lien), avec le chemin en title. Masquer FIL quand aucune ligne n'en a. Placer COÛT et DÉMARRÉE avant. Placeholder : « Nom, agent, carte, fil… » / « Name, agent, card, thread… ».
 
-*Moyen · effort M · Lisibilité* · `core/console/layers/session/app/components/session/Table.vue:12-16`, `core/console/layers/session/i18n/locales/fr.json:92`
+*Moyen · effort M · Lisibilité* · `core/console/layers/session/app/components/session/Table.vue:12-16`, `core/console/layers/session/app/components/session/Table.vue:39-40`
 
 **81. Missions : « card-46 » pour une délégation, titre répété trois fois** — /observability/assignments et /agents/[id] (Missions, Délégations), Observabilité › Missions
 
@@ -792,7 +792,7 @@ Dans le même tableau, POUR dit « #48 Click & collect… » pour un handler mai
 
 À faire : Donner à une délégation l'owner_name de la carte de sa mission mère et ajouter un cas assignment à ownerShown (« pour #46 Limiter le débit… », en lien). Retirer la colonne SESSION et placer le coût à côté de l'état. Titres de poste composés par les clés de I85 (« Garde l'état « Atterrissage » · Boutique »).
 
-*Moyen · effort M · Noms* · `core/console/app/utils/owner.ts:20`, `core/domain/debussy/card/pass_.py:196`
+*Moyen · effort M · Noms* · `core/console/app/utils/owner.ts:19`, `core/console/layers/agent/app/components/agent/Table.vue:17-39`
 
 **82. Des dizaines de sessions s'appellent « Clara Schumann · pour Bach »** — /observability/sessions et /observability/assignments, Observabilité › Sessions et Missions
 
@@ -800,7 +800,7 @@ Des dizaines de lignes s'intitulent « Clara Schumann · pour Bach » ou « Viva
 
 À faire : Nommer une délégation par son travail : « Vivaldi · #34 CI : passer de 14 à 8 minutes », avec le titre de carte remonté par la mission mère. La vue porte un champ for_name, et la console écrit « pour {name} » / « for {name} » depuis le catalogue session.
 
-*Moyen · effort M · Noms* · `core/domain/debussy/agent/service.py:1725-1729`
+*Moyen · effort M · Noms* · `core/domain/debussy/agent/service.py:1725-1729`, `core/domain/debussy/agent/model.py:66`
 
 **83. Clés internes et logins dans l'en-tête et l'aperçu d'une session** — /observability/sessions (aperçu du rail) et /observability/sessions/[key], page Session
 
@@ -808,7 +808,7 @@ L'en-tête affiche « owner assignment:113 · requested by ines · Bach · threa
 
 À faire : Dans Meta et Peek, dessiner le propriétaire par ownerShown (« Mission de Bach sur #41… », en lien) et le demandeur par son nom (« Inès Haddad »). « Role » devient « Agent », avec son nom et l'id dans BaseCopyId. Écrire « 26 400 / 200 000 tokens » et « toutes permissions » ; valeur brute et version en title.
 
-*Moyen · effort M · Noms* · `core/console/layers/session/app/components/session/Meta.vue:16-17`, `core/console/layers/session/app/components/session/Peek.vue:16,20`
+*Moyen · effort M · Noms* · `core/console/layers/session/app/components/session/Meta.vue:16-17`, `core/console/layers/session/app/components/session/Peek.vue:14-20`
 
 **84. Session en échec : erreur brute cachée sous le composeur** — /observability/sessions/[key] (session failed), page Session
 
@@ -816,7 +816,7 @@ L'en-tête affiche « owner assignment:113 · requested by ines · Bach · threa
 
 À faire : Faire tenir le fil et le composeur dans la fenêtre (test e2e : dernière bulle visible à 1440x900). Pour une session failed, poser sous l'en-tête un BaseNotice tone="bad" : résultat du dernier run, heure locale, « Un message relance un run ». Renommer Durée en « Ouverte depuis » et ajouter « Temps de run ».
 
-*Moyen · effort M · États et erreurs* · `core/console/layers/session/app/components/session/Chat.vue:28-29`, `core/console/layers/session/app/components/session/Table.vue:39`
+*Moyen · effort M · États et erreurs* · `core/console/layers/session/app/components/session/Chat.vue:13`, `core/console/layers/session/app/components/session/Chat.vue:28-29`
 
 **85. Les compteurs des onglets d'Observabilité ne comptent pas pareil** — /observability (onglets et rail), Observabilité
 
@@ -824,7 +824,7 @@ L'en-tête affiche « owner assignment:113 · requested by ines · Bach · threa
 
 À faire : Une seule règle : compter ce qui demande l'attention (sessions en cours, jobs en attente, cartes bloquées), ou rien. Un title et un aria-label disent ce qui est compté (« 7 sessions en cours »). Infobulles : « siège », « la machine qui héberge l'instance » ; « valeur de l'environnement », « celle de DEBUSSY_… au démarrage ».
 
-*Léger · effort S · À qui* · `core/console/app/composables/useObservabilityCounts.ts:1-3`
+*Léger · effort S · À qui* · `core/console/app/layouts/default.vue:57`, `core/console/app/composables/useObservabilityCounts.ts:1-3`
 
 **86. Graphiques Coûts et Machine : courbe trompeuse, axes sans graduation** — /observability/host (Machine) et /agents/[id]?view=costs (Coûts d'un agent)
 
@@ -832,7 +832,7 @@ Coûts : une ligne relie toutes les sessions et plonge à zéro pour celles à �
 
 À faire : Dans agentCosts, une pièce par session (des points isolés), une session en cours en point creux, et une fenêtre arrêtée à maintenant. Étiqueter 0 / 50 / 100 % sur l'axe vertical de BaseLineChart. Pour Machine, garder les trous et permettre d'isoler une série en cliquant sur sa légende.
 
-*Léger · effort S · Lisibilité* · `core/console/layers/agent/app/utils/agentCosts.ts:38,46`, `core/console/app/components/base/LineChart.vue:23`
+*Léger · effort S · Lisibilité* · `core/console/layers/agent/app/utils/agentCosts.ts:38`, `core/console/layers/agent/app/utils/agentCosts.ts:46`
 
 **87. « 0 % en délégations » contredit « Délégations · 59 »** — /agents/[id]?view=costs, onglet Coûts d'un agent
 
@@ -840,7 +840,7 @@ Pour Vivaldi, la tuile dit « 0 % en délégations » et l'onglet voisin « Dél
 
 À faire : Libellé de agent.costs.delegatedShare : « confié à d'autres agents » / « handed to other agents ». L'onglet ne compte que les délégations confiées (« Délégations · 0 »), puisque les reçues figurent déjà dans Missions (I76), avec le mot « Confiées » de I81.
 
-*Léger · effort S · À qui* · `core/console/layers/agent/app/utils/agentCosts.ts:14`, `core/console/layers/agent/app/pages/agents/[id].vue:65`
+*Léger · effort S · À qui* · `core/console/layers/agent/app/utils/agentCosts.ts:14`, `core/console/layers/agent/i18n/locales/fr.json:137`
 
 ## 9. Instance, compte et porte
 
@@ -861,7 +861,7 @@ Comptes affiche « Aucun provider : aucune session ne peut tourner. » alors que
 
 À faire : Écrire « Aucun provider ajouté : le quota n'est pas suivi. Les sessions tournent sous le compte du CLI de cette machine. » Sans provider, Quota affiche un avis avec un lien vers /account à la place du mode, du bouton et du graphe. seen.never devient « pas encore lu ». Le fil et la barre disent « Comptes ».
 
-*Moyen · effort S · États et erreurs* · `core/console/layers/account/i18n/locales/fr.json:72`, `core/console/layers/account/app/utils/account.ts:154`
+*Moyen · effort S · États et erreurs* · `core/console/layers/account/i18n/locales/fr.json:72-73`, `core/console/layers/account/app/utils/account.ts:154`
 
 **89. Instance Steward : titre caché sous l'en-tête, quatre noms** — /instance#instance-sessions (Instance, section des sessions)
 
@@ -869,7 +869,7 @@ Le lien « Instance Steward » mène à une section dont le titre « SESSIONS DE
 
 À faire : Donner un scroll-margin-top à #instance-sessions, ou ajouter un router.options.ts qui lit le scroll-padding-top de html (toutes les ancres en profitent). Titre de section « Satie · Instance Steward », comme la pastille de l'en-tête corrigée en I12. Liste vide : « Aucun sujet ouvert » avant l'aide.
 
-*Moyen · effort S · Lisibilité* · `core/console/layers/instance/app/utils/instance.ts:279`, `core/console/app/assets/css/components/page.css:21`
+*Moyen · effort S · Lisibilité* · `core/console/layers/instance/app/utils/instance.ts:279`, `core/console/layers/instance/app/components/instance/Sessions.vue:15-19`
 
 **90. Gérer les boards : colonnes Barre et Actions hors écran** — /instance/boards (Gérer les boards)
 
@@ -877,7 +877,7 @@ Le lien « Instance Steward » mène à une section dont le titre « SESSIONS DE
 
 À faire : Mettre `.board-states { white-space: normal }`, ou un résumé « 8 états, de Cadrage à Fermée » avec la chaîne en infobulle. Placer le menu « … » dans la cellule du nom. Placeholder : « Nom du board ». Compte : « {n} board | {n} boards · {m} de poste ».
 
-*Moyen · effort S · Lisibilité* · `core/console/app/assets/css/components/board.css:7`, `core/console/app/assets/css/components/base.css:108`
+*Moyen · effort S · Lisibilité* · `core/console/app/assets/css/components/base.css:105-108`, `core/console/app/assets/css/components/board.css:7`
 
 **91. /welcome sans invitation garde un formulaire actif** — /welcome (invitation, lien sans secret)
 
@@ -885,7 +885,7 @@ La page dit « Ce lien ne porte aucune invitation : demandez-en un nouveau. ». 
 
 À faire : Sans secret, remplacer le formulaire par « Ce lien ne contient pas d'invitation. Demandez à un Directeur de l'instance de vous en envoyer une. », suivi d'un bouton « J'ai déjà un compte » vers /login.
 
-*Moyen · effort S · États et erreurs* · `core/console/app/pages/welcome.vue:29`
+*Moyen · effort S · États et erreurs* · `core/console/app/pages/welcome.vue:29-31`, `core/console/app/pages/welcome.vue:38`
 
 **92. Journal de l'instance : des numéros de carte sans titre** — /instance (Instance, bloc Journal)
 
@@ -901,7 +901,7 @@ La légende « set · default · to watch » (« à surveiller ») colore en jau
 
 À faire : status.warn devient « à vérifier » / « check ». Une tuile en avertissement écrit sa raison (« product : pas cloné ici »). Sans [[repositories]], la tuile affiche « Product ». Une tuile réglée sans chiffre montre son nom. Libellés : « 13 sections · 7 réglées · 6 par défaut », « 7 membres sans poste ».
 
-*Léger · effort S · Mots* · `core/console/layers/board/app/utils/boardSettings.ts:61`, `core/console/layers/board/i18n/locales/fr.json:1134`
+*Léger · effort S · Mots* · `core/console/layers/board/app/utils/boardSettings.ts:61`, `core/console/layers/board/i18n/locales/en.json:1135-1137`
 
 **94. Porte : « Login », erreur brute, envoi vide muet** — /login (porte)
 
@@ -917,7 +917,7 @@ Le premier champ s'appelle « Login ». Un mauvais mot de passe donne « login o
 
 À faire : Une ligne par id, avec ses pages (« Page carte, Page artefact »). Si la touche diffère : « F sur la page carte, prise par Plein écran sur la page artefact ». L'id passe dans un BaseCopyId, et un board se lit par son nom. « Enregistrer » prend la variante contour tant que rien n'a changé.
 
-*Léger · effort M · Densité* · `core/console/app/utils/keys.ts:120`, `core/console/layers/instance/app/components/instance/ShortcutTable.vue:20`
+*Léger · effort M · Densité* · `core/console/app/utils/keys.ts:119-126`, `core/console/layers/instance/app/components/instance/ShortcutTable.vue:20`
 
 ## 10. Partout : barre, en-tête, mots
 
@@ -938,7 +938,7 @@ Tous les liens de la barre latérale munis d'une info-bulle (Accueil, Planificat
 
 À faire : Scoper les quatre règles d'état de PR de board.css (`.pull-row__state[data-state=…]`, `.pill[data-state=…]`), ou passer à un attribut propre (`data-pull`) que Reka n'écrit jamais. Une règle stylelint refuse tout sélecteur `[data-state]` nu ; un test vérifie qu'un lien de la barre et « Nouvelle carte » n'ont pas la couleur --sk-bad.
 
-*Grave · effort S · Lisibilité* · `core/console/app/assets/css/components/board.css:61-64`, `core/console/app/assets/css/main.css:10-29`
+*Grave · effort S · Lisibilité* · `core/console/app/assets/css/components/board.css:60-64`, `core/console/app/assets/css/main.css:10-29`
 
 **97. Bulles d'un Directeur signées du nom du lecteur** — /cards/[n] (Échange), /observability/sessions/[key] (Conversation)
 
@@ -954,7 +954,7 @@ Camille ouvre /cards/30, dont le Directeur est theo : l'onglet dit « Attend ta 
 
 À faire : La vue de Card expose `for_reader` (règle de l'ADR 0102 D4) et `director_name`. Quand il est faux : onglet « Attend la réponse de Théo Marchand », rail « attend Théo Marchand », barre de décision repliée en boutons secondaires ; tuile neutre, sans rose ni « en retard », bouton « Ouvrir » au lieu de « Trancher ».
 
-*Grave · effort M · À qui* · `core/console/layers/card/app/utils/cardRail.ts:43`, `core/console/app/components/base/CardTile.vue:59`
+*Grave · effort M · À qui* · `core/console/layers/card/app/utils/cardRail.ts:39-46`, `core/console/layers/card/app/components/card/Rail.vue:38-39`
 
 **99. « Instance : à démarrer » fait croire l'instance arrêtée** — en-tête global (couronne), barre latérale, /agents, /instance
 
@@ -962,7 +962,7 @@ Le bouton à couronne de l'en-tête dit « Instance : à démarrer » alors que 
 
 À faire : Libellé et aria-label « Satie (Instance Steward) : pas encore de conversation » (clé instance.stewardPill.toStart), icône de conversation au lieu de la couronne. Partout, barre latérale comprise, la persona puis le rôle : « Satie · Instance Steward ».
 
-*Moyen · effort S · États et erreurs* · `core/console/layers/instance/app/utils/instance.ts:339`, `core/console/layers/instance/i18n/locales/fr.json:228-230`
+*Moyen · effort S · États et erreurs* · `core/console/layers/instance/app/utils/instance.ts:337-343`, `core/console/layers/instance/i18n/locales/fr.json:228-231`
 
 **100. Liens repliés et boutons à icône sans nom accessible** — barre latérale repliée (/cards/[n]), en-tête global
 
@@ -970,7 +970,7 @@ Barre repliée, les liens vers Agents, Bibliothèque, Observabilité ou Extensio
 
 À faire : En repli, chaque lien porte aria-label = libellé + badge (« Planification, 6 en attente ») et une info-bulle immédiate. L'aria-label de /account reprend le texte visible « Compte ». Les puces Machine, Instance et version reçoivent un title. Un contrôle e2e : tout lien de la barre repliée a un nom accessible.
 
-*Moyen · effort S · Lisibilité* · `core/console/app/components/app/Rail.vue`, `core/console/app/layouts/default.vue`
+*Moyen · effort S · Lisibilité* · `core/console/app/components/app/RailLink.vue:14-15`, `core/console/app/components/app/RailLink.vue:19`
 
 **101. Textes porteurs d'état sous 11 px sur le board** — /boards/[id] (tuiles, en-têtes de colonnes), /cards/[n]
 
@@ -978,7 +978,7 @@ Sur /boards/m01adh, « naissance » mesure 8,4 px, « EN RETARD » 10 px, les no
 
 À faire : Plancher de 12 px pour tout texte qui porte un état, un retard ou un compte ; capitales espacées réservées aux titres de section, à 12 px au moins. Une règle stylelint refuse font-size sous 11 px dans app/assets/css.
 
-*Moyen · effort S · Lisibilité* · `core/console/app/assets/css/components/board.css:59-60`
+*Moyen · effort S · Lisibilité* · `core/console/app/assets/css/components/base.css:382-384`, `core/console/app/assets/css/components/base.css:444-445`
 
 **102. « À traiter » vaut 7, 10 ou autre selon l'écran** — / (Accueil), barre latérale, /boards/[id] (rail « En attente »)
 
@@ -994,7 +994,7 @@ La pastille d'état de /cards/30 dit « validation », celle de /cards/5 « deli
 
 À faire : La vue de carte expose `state_label` et `type_label` (labels du board, connus du cycle) ; CardState les affiche, l'id reste en title et dans BaseCopyId. Un util sessionStatusLabel(status, tongue) traduit « en cours », « terminée », « en échec », « arrêtée ». lines.py cite les labels des états.
 
-*Moyen · effort M · Mots* · `core/console/layers/card/app/components/card/State.vue:1-10`, `core/domain/debussy/card/lines.py:135-143`
+*Moyen · effort M · Mots* · `core/console/layers/card/app/components/card/State.vue:1-10`, `core/console/layers/card/app/pages/cards/[id]/index.vue:39`
 
 **104. Une attente de délégation dite par un id de session** — /boards/[id] (tuiles), /cards/[n] (Échange, Chronologie), /plan/features/[n], /agents/[id]
 
@@ -1010,7 +1010,7 @@ Sur /cards/30, « À vous : 1 · suivante → » voisine avec « Attend ta répo
 
 À faire : Fixer le vouvoiement, déjà majoritaire, dans l'ADR 0082 ou PRODUCT.md. Réécrire les clés au tutoiement des fr.json (card fr.json:120, 909, 1166…). Ajouter à lint/catalogues.test.mjs un contrôle qui refuse \b(ta|ton|tes|toi|tu|t')\b dans les fr.json.
 
-*Moyen · effort M · Langue* · `core/console/layers/card/i18n/locales/fr.json:909`, `core/console/layers/board/i18n/locales/fr.json:375`
+*Moyen · effort M · Langue* · `core/console/layers/card/i18n/locales/fr.json:120`, `core/console/layers/card/i18n/locales/fr.json:909`
 
 **106. Durées sans libellé, lues comme une heure, discordantes** — /boards/[id] (tuiles, rail), /cards/[n] (en-tête, rail), /
 
@@ -1018,7 +1018,7 @@ La tuile 45 dit « depuis 8 h », le rail « depuis 8 h 31 », qui se lit comme 
 
 À faire : Une seule fonction de durée, unités toujours écrites (« 8 h 31 min »), même précision pour une même carte sur la tuile et le rail. Chaque chiffre dit ce qu'il mesure : « dans Construction depuis 4 j 8 h », « vous attend depuis 1 j 1 h », « âge 5 j ».
 
-*Moyen · effort M · Lisibilité* · `core/console/layers/card/app/pages/cards/[id]/index.vue:39-40`, `core/console/app/utils/format.ts`
+*Moyen · effort M · Lisibilité* · `core/console/app/utils/format.ts:101-119`, `core/console/app/utils/tile.ts:102-116`
 
 **107. En anglais, des phrases du domaine restent en français** — /boards/[id] (tuiles), /cards/[n] (Échange, rail), /agents, /observability/sessions/[key], en anglais
 
@@ -1026,15 +1026,15 @@ En anglais : « Its handler must déposer « La démo » », « Décision, Verdi
 
 À faire : Le domaine expose des données, la console compose par clé : waits_on devient {verb: deposit|redeposit, label}. ENGINE_VOICE prend tk("shell.engine.name") (« Engine »). Un test de catalogue cherche des mots français (déposer, vous, pour) dans les en.json. Les postes relèvent de I85, la signature des délégations de I92.
 
-*Moyen · effort M · Langue* · `core/domain/debussy/cycle/judge.py:57-58`, `core/domain/debussy/board/definition.py:170-172`
+*Moyen · effort M · Langue* · `core/domain/debussy/cycle/judge.py:54-58`, `core/console/i18n/locales/en.json:334`
 
 **108. Sur téléphone, l'en-tête et les tableaux débordent** — en-tête global et tableaux à 390 px : /agents, /observability/sessions, /plan, /instance
 
-À 390 px, le fil d'Ariane n'a que 17 px (« Ag » sur /agents), « Ctrl K » prend la place, les versions 82 px, l'avatar est coupé. On ne sait plus où l'on est. /observability/sessions fait 874 px : seuls STATUT et NOM, tronqué, sont visibles.
+À 390 px, le fil d'Ariane n'a que 17 px (« Ag » sur /agents), le bouton de palette, la puce machine, la couronne et les versions (82 px) prennent la place, l'avatar est coupé. On ne sait plus où l'on est. /observability/sessions fait 874 px : seuls STATUT et NOM, tronqué, sont visibles.
 
-À faire : Sous 640 px, regrouper machine, instance et versions derrière un seul bouton d'état, masquer « Ctrl K » et rendre sa place au titre de la page. Les tableaux de sessions et d'agents deviennent des listes de cartes : nom, statut et coût sur deux lignes.
+À faire : Sous 640 px, regrouper machine, instance et versions derrière un seul bouton d'état et rendre sa place au titre de la page. Les tableaux de sessions et d'agents deviennent des listes de cartes : nom, statut et coût sur deux lignes.
 
-*Moyen · effort M · Téléphone* · `core/console/app/layouts/default.vue`, `core/console/app/assets/css/`
+*Moyen · effort M · Téléphone* · `core/console/app/components/app/Header.vue:13-23`, `core/console/app/assets/css/components/topbar.css:7`
 
 **109. Directeur affiché par son login au lieu de son nom** — /cards/[n] (en-tête, pieds de messages), /plan, /instance
 
@@ -1042,7 +1042,7 @@ L'en-tête de /cards/30 dit « Directeur theo », le pied des messages « camill
 
 À faire : La vue de carte expose `director_name` (règle x / x_name) ; l'en-tête dit « Directeur : Théo Marchand », le pied des messages utilise sender_name. Le login ne reste qu'en title ou dans BaseCopyId.
 
-*Léger · effort S · Noms* · `core/console/layers/card/app/pages/cards/[id]/index.vue:33`
+*Léger · effort S · Noms* · `core/console/layers/card/app/pages/cards/[id]/index.vue:33`, `core/console/layers/card/i18n/locales/fr.json:268`
 
 **110. Traduction anglaise inachevée : pluriels faux, calques du français** — /cards/[n], /agents/[id], /observability/*, /instance/boards/[id], en anglais
 
@@ -1050,7 +1050,7 @@ En anglais : « Tidy the one dealt with », « 1 works » (pluriel inversé), «
 
 À faire : Corriger card en.json:630 (« {n} is working | {n} are working »), écrire « Clear handled », « Path », « {n} mission | {n} missions ». Ajouter à lint/catalogues.test.mjs un contrôle des pluriels dont la première forme finit en « s » et pas la seconde.
 
-*Léger · effort S · Langue* · `core/console/layers/card/i18n/locales/en.json:630`, `core/console/layers/agent/i18n/locales/en.json:344`
+*Léger · effort S · Langue* · `core/console/layers/card/i18n/locales/en.json:630`, `core/console/layers/card/i18n/locales/en.json:1168`
 
 **111. Le bouton flottant « + » cache les compteurs du rail** — /boards/[id], /cards/[n], /agents, /observability/cards, /observability/assignments
 
@@ -1058,7 +1058,7 @@ Sur /boards/m01adh, le « + » rond couvre la fin de la ligne « QUALITÉ » et 
 
 À faire : Une variable --sk-fab-clear (hauteur du bouton plus 16 px) dans page.css, appliquée en padding-bottom aux conteneurs défilants des rails et des tableaux. À défaut, ancrer le bouton dans la colonne centrale.
 
-*Léger · effort S · Lisibilité* · `core/console/layers/board/app/components/board/NewCardFab.vue:19`
+*Léger · effort S · Lisibilité* · `core/console/layers/board/app/components/board/NewCardFab.vue:19`, `core/console/app/assets/css/components/board.css:274`
 
 **112. Montants en dollars au format anglais en français** — /boards/[id], /boards/[id]/stats, /cards/[n], /agents
 
@@ -1074,7 +1074,7 @@ En anglais, /observability/host écrit « since Dec 13, 18:30 » et la conversat
 
 À faire : shortTime prend la langue : « 14/12 » en français, « Dec 14 » en anglais. Une règle écrite dans format.ts : l'heure seule pour le jour courant, sinon le jour court puis l'heure.
 
-*Léger · effort S · Langue* · `core/console/app/utils/format.ts:46-50`, `core/console/app/utils/format.ts:68-72`
+*Léger · effort S · Langue* · `core/console/app/utils/format.ts:47-51`, `core/console/app/utils/format.ts:67-73`
 
 **114. Page 404 par défaut de Nuxt, en anglais, hors console** — toute route inconnue (/nope, /library/agents/card-handler)
 
@@ -1090,7 +1090,7 @@ Sur /cards/5, la flèche ‹ dit « Précédente : 5 · Header : supprimer le sa
 
 À faire : Passer place.prev.id et place.next.id au lieu de place.at ∓ 1, et écrire « Précédente : n° {n} · {title} » / « Previous: #{n} · {title} ». Afficher la touche comme un raccourci, pas « ({) ». Test dans ColumnRegion.test.ts.
 
-*Léger · effort S · Divers* · `core/console/layers/card/app/components/card/ColumnRegion.vue:18-19`, `core/console/layers/card/i18n/locales/fr.json:45-46`
+*Léger · effort S · Divers* · `core/console/layers/card/app/components/card/ColumnRegion.vue:10`, `core/console/layers/card/app/components/card/ColumnRegion.vue:18-19`
 
 **116. Nouvelle carte : board sans libellé, aides en jargon** — bouton flottant « + » / dialogue Nouvelle carte
 
@@ -1098,7 +1098,7 @@ Le choix « Boutique · API & données · Design · Maintenance » est le seul c
 
 À faire : Libellé visible « Board » au-dessus des boards. Aides en mots du Directeur : « Laissez vide : l'agent proposera un titre », « Le prototype : facultatif · exigé avant la construction » avec une case « Exiger » libellée au lieu du cadenas seul. « Poser » désactivé prend le style atténué.
 
-*Léger · effort S · Mots* · `core/console/layers/board/app/components/board/NewCardFab.vue:22`, `core/console/i18n/locales/fr.json:36`
+*Léger · effort S · Mots* · `core/console/layers/board/app/components/board/NewCardFab.vue:22`, `core/console/app/components/base/Segmented.vue:22`
 
 ## 11. Hors plan : voulu, artefacts, non reproduit
 
