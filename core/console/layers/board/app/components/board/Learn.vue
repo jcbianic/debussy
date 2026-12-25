@@ -27,7 +27,7 @@ const id = useId();
         </span>
         <span v-if="tally" class="board-learn__tally num" aria-live="polite" data-test="board-learn-tally">{{ tally }}</span>
       </div>
-      <BaseComposer v-model="message" surface="card-brief" mode="form" :placeholder="t('board.evolve.remark')" :aria-label="t('board.evolve.remark')" data-test="board-learn-remark" @submit="$emit('submit')" />
+      <BaseComposer v-model="message" surface="card-brief" mode="form" :busy="busy" :placeholder="t('board.evolve.remark')" :aria-label="t('board.evolve.remark')" data-test="board-learn-remark" @submit="$emit('submit')" />
       <span class="board-learn__hint">{{ t('board.evolve.hint') }}</span>
       <slot />
     </div>

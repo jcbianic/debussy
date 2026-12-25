@@ -48,3 +48,9 @@ test("it is sent with no remark, and says why it was refused", async () => {
   assert.equal(emitted.submit?.length, 1);
   assert.match(document.body.textContent!, /Aucune carte terminée\./);
 });
+
+test("while it is sent, Ctrl+Enter in the remark asks no second card", async () => {
+  const { find, emitted } = await mount(Learn, props({ busy: true }));
+  find("[data-test=board-learn-remark]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+  assert.equal(emitted.submit, undefined);
+});
