@@ -13,8 +13,10 @@ test("without an image: their initial and their name, and nothing to remove", as
   assert.equal(find("[data-test=director-avatar-remove]"), null);
 });
 
-test("with an image: it is drawn, its address changes with each act, and it can be removed", async () => {
-  const { find, set, emitted } = await mount(DirectorAvatar, props({ persona: { name: "Directeur", has_avatar: true }, stamp: 1 }));
+test("with an image: it is drawn at the header's address, which changes with each act, and it can be removed", async () => {
+  const { find, set, emitted } = await mount(DirectorAvatar, props({ persona: { name: "Directeur", has_avatar: true } }));
+  assert.equal(find("img")!.getAttribute("src"), "/api/director/avatar");
+  await set({ stamp: 1 });
   assert.equal(find("img")!.getAttribute("src"), "/api/director/avatar?v=1");
   await set({ stamp: 2 });
   assert.equal(find("img")!.getAttribute("src"), "/api/director/avatar?v=2");

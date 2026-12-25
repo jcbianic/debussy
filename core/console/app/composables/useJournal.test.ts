@@ -290,6 +290,22 @@ test("polled before the first page its server drew is read again, it asks what i
   await unmount();
 });
 
+test("polled, a beat that comes while the newer lines are read asks nothing on top of them, nor behind them: a slow gateway is never asked without a rest", async () => {
+  gateway.on("GET /api/journal", page([1]));
+  const { result, unmount } = await mountComposable(() => useJournal(() => "board:b", { poll: true }));
+  let answer!: () => void;
+  gateway.on("GET /api/journal", (({ query }: { query?: { after?: number } }) => (query?.after ? new Promise((done) => { answer = () => done(page([])); }) : page([1]))) as never);
+  await tick(2000);
+  result.who.value = "director";   // another list, whose own beat knows nothing of the read under way
+  await settle();
+  await tick(2000);
+  assert.deepEqual(asked().slice(1), [{ scope: "board:b", after: 1 }, { scope: "board:b", actor: "director" }]);
+  answer();
+  await settle();
+  assert.equal(asked().length, 3);
+  await unmount();
+});
+
 test("a day asked for is drawn before the page is scrolled to it, however far below the lines drawn yet", async (t) => {
   gateway.on("GET /api/journal", page([1, 2]));
   const { result, unmount } = await mountComposable(() => useJournal(() => "*"));

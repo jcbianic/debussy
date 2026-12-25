@@ -627,7 +627,7 @@ test("the Director's image, once changed, is the new one on a page the browser t
   await change(2);
   await page.goto("about:blank");
   await page.goBack();
-  assert.deepEqual([await page.evaluate(() => performance.getEntriesByType("navigation")[0].transferSize), await width("director-who")], [0, 2]);
+  assert.deepEqual([await page.evaluate(() => performance.getEntriesByType("navigation")[0].transferSize), await width("director-who"), await width("director-avatar")], [0, 2, 2]);
   await page.click("[data-test=director-avatar-remove]");   // the tests that follow know a Director without one
   await page.waitForFunction(() => !document.querySelector("[data-test=director-avatar] img"));
   await close();

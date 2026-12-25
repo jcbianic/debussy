@@ -83,10 +83,9 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
     document.querySelector(`[data-test=journal-day][data-day="${day}"]`)?.scrollIntoView?.({ block: "start" });
   }
 
-  let refreshing = false, again = false;   // `again`: it grew once more while it was read, maybe after the answer on its way was written
+  let refreshing = false, again = false;   // `again`: what says it changed spoke once more while it was read, maybe after the answer on its way was written; a poll has its next beat
   async function refreshNewer() {
-    if (!shown()) return;
-    if (refreshing) { again = true; return; }
+    if (refreshing || !shown()) return;
     refreshing = true;
     let grew = false;
     try {
@@ -111,7 +110,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
 
   if (o.poll) usePolling(refreshNewer, { key });
   // What says it changed is itself read (a card): its first word is no change, the journal was asked beside it.
-  if (o.changed) watch(o.changed, (_now, before) => { if (before !== undefined) void refreshNewer(); });
+  if (o.changed) watch(o.changed, (_now, before) => { if (before !== undefined) { again = true; void refreshNewer(); } });
 
   return { ready: read.ready.then(() => digestRead.ready), who, lines, more, busy, failure, older, digest: computed(() => digestRead.data.value ?? undefined), goTo, rhythmOpen };
 }
