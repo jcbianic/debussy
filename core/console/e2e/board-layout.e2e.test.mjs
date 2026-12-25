@@ -135,6 +135,9 @@ test("669:C1 both pages of a board have the request in their « … », and at 3
       await shot(page, `evolve-${path.startsWith("/instance") ? "config" : "cards"}-${width}`);
       const box = await page.locator("[data-test=board-more-menu]").boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= width, `${path} at ${width}: the menu spans ${box.x} to ${box.x + box.width}`);
+      await page.locator("[data-test=board-evolve-learn]").click();
+      await page.locator("[data-test=board-learn-tally]").waitFor();
+      await shot(page, `learn-${path.startsWith("/instance") ? "config" : "cards"}-${width}`);
       await page.close();
     }
   }

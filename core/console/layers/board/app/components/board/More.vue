@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // `evolution`: what the board's evolution offers and its open requests (card 669), given by `BoardEvolveRegion`; without it the menu has neither.
-type Evolution = { requests: { id: number; title: string; state_label: string }[] };
+type Evolution = { requests: { id: number; title: string; state_label: string }[]; ended?: number };
 const props = withDefaults(defineProps<{ configurable: boolean; removable?: boolean; editable?: boolean; to: string; withTeam?: boolean; armText?: string; evolution?: Evolution }>(), { editable: true, armText: "", evolution: undefined });
-const emit = defineEmits<{ edit: []; copy: []; remove: []; team: []; arm: []; opened: [open: boolean]; evolve: [what: "ask"] }>();
+const emit = defineEmits<{ edit: []; copy: []; remove: []; team: []; arm: []; opened: [open: boolean]; evolve: [what: "ask" | "learn"] }>();
 const { t } = useI18n();
 const open = ref(false);
 const root = ref<HTMLElement>();
@@ -46,6 +46,8 @@ const remove = () => { hide(true); emit("remove"); };
 const team = () => { hide(true); emit("team"); };
 const arm = () => { hide(true); emit("arm"); };
 const ask = () => { hide(true); emit("evolve", "ask"); };
+// `aria-disabled`, not `disabled`: the keyboard still reaches the entry and reads why.
+const learn = () => { if (props.evolution?.ended === 0) return; hide(true); emit("evolve", "learn"); };
 </script>
 
 <template>
@@ -60,6 +62,9 @@ const ask = () => { hide(true); emit("evolve", "ask"); };
       <template v-if="evolution">
         <div class="board-more__group" role="group" :aria-label="t('board.evolve.group')">
           <button type="button" role="menuitem" tabindex="-1" data-test="board-evolve-ask" @click="ask"><UIcon name="i-lucide-sprout" class="icon-m" />{{ t('shell.evolution.title') }}</button>
+          <button type="button" role="menuitem" tabindex="-1" data-test="board-evolve-learn" :aria-disabled="evolution.ended === 0 ? 'true' : undefined" @click="learn">
+            <UIcon name="i-lucide-sparkles" class="icon-m" /><span>{{ t('board.evolve.learn') }} <small v-if="evolution.ended === 0">{{ t('board.evolve.nothing') }}</small></span>
+          </button>
         </div>
         <div v-if="evolution.requests.length" class="board-more__group" role="group" :aria-label="t('board.evolve.requests')" data-test="board-requests">
           <p>{{ t('board.evolve.requests') }} <b class="num">{{ evolution.requests.length }}</b></p>

@@ -105,7 +105,17 @@
     "evolve": {
       "group": "Evolve the board",
       "requests": "Open requests",
-      "already": "Already open"
+      "already": "Already open",
+      "learn": "Learn from its cards",
+      "nothing": "No ended card",
+      "lastCards": "Last cards",
+      "howMany": "How many cards, from 1 to 100",
+      "less": "One fewer",
+      "more": "One more",
+      "outOf": "out of {n} ended",
+      "allOf": "all of them: {n} ended",
+      "remark": "What you noticed (optional)",
+      "hint": "Nothing changes without your decision."
     },
     "tuning": {
       "title": "Harness, model, effort",

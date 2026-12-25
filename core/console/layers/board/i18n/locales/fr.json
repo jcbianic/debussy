@@ -105,7 +105,17 @@
     "evolve": {
       "group": "Faire évoluer le board",
       "requests": "Demandes ouvertes",
-      "already": "Déjà ouvertes"
+      "already": "Déjà ouvertes",
+      "learn": "Apprendre de ses cartes",
+      "nothing": "Aucune carte terminée",
+      "lastCards": "Dernières cartes",
+      "howMany": "Combien de cartes, de 1 à 100",
+      "less": "Une de moins",
+      "more": "Une de plus",
+      "outOf": "sur {n} terminée | sur {n} terminées",
+      "allOf": "toutes : {n} terminée | toutes : {n} terminées",
+      "remark": "Ce que vous avez remarqué (facultatif)",
+      "hint": "Rien ne change sans votre décision."
     },
     "tuning": {
       "title": "Harnais, modèle, effort",

@@ -52,3 +52,11 @@ test("a message to a request's handler goes through its card, with its files", a
   assert.deepEqual(gateway.to("POST /api/cards/214/handler")[0]!.body, { text: "Et la colonne Test ?", files: [{ name: "a.txt", data: "eA==" }] });
   await unmount();
 });
+
+test("a request over the last cards says how many, and goes with no text", async () => {
+  gateway.on("POST /api/cards/requests", requested);
+  const { result, unmount } = await mountComposable(() => useEvolution());
+  await result.ask("", [], "board:prod", 10);
+  assert.deepEqual(gateway.to("POST /api/cards/requests")[0]!.body, { text: "", files: [], asked_from: "board:prod", last: 10 });
+  await unmount();
+});

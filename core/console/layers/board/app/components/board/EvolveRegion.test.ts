@@ -13,8 +13,11 @@ startEach(import.meta.url);
 const request = (id: number, title: string) => ({ id, title, state: "go", state_label: "En attente du Go" });
 const listing = (...cards: ReturnType<typeof request>[]) => ({ cards, total: cards.length });
 
+const stats = (delivered = 40, failed = 24) => () => gateway.on("GET /api/cards/board/flux/stats", { board: "flux", delivered, failed });
+
 /** The region around the menu, as a page draws it; the instance has a board of its own unless `own` is null. */
-async function page(o: { own?: null; post?: boolean } = {}) {
+async function page(o: { own?: null; post?: boolean; ended?: number } = {}) {
+  stats(o.ended ?? 40, o.ended === 0 ? 0 : 24)();
   useState<string | null>("evolution-board", () => null).value = o.own === null ? null : "Medicis";
   const drawn = await mount(EvolveRegion, { id: "flux", name: "Flux", post: o.post ?? false }, {
     default: ({ evolution, opened, begin }: never & Record<string, never>) => h(More, { configurable: false, to: "/", evolution, onOpened: opened, onEvolve: begin }),
@@ -97,3 +100,26 @@ for (const [where, o] of [["a post's board", { post: true }], ["an instance with
     assert.equal(gateway.calls.length, 0);
   });
 }
+
+test("669:C3 the last ten cards are asked with no text, then the Director is led to the card made", async () => {
+  gateway.on("GET /api/cards", () => listing());
+  gateway.on("POST /api/cards/requests", { card: { id: 814 }, session: "" });
+  const { find, press } = await page();
+  await press("[data-test=board-more]");
+  await press("[data-test=board-evolve-learn]");
+  assert.match(find("[data-test=board-learn]")!.textContent!, /Medicis[\s\S]*Flux[\s\S]*sur 64 terminées/);
+  find("[data-test=board-learn]")!.closest("form")!.dispatchEvent(new Event("submit"));
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/cards/requests")[0]!.body, { text: "", files: [], asked_from: "board:flux", last: 10 });
+  assert.deepEqual(nuxt.navigations, ["/cards/814?vue=echange"]);
+});
+
+test("no ended card: the entry says why, and a press opens nothing", async () => {
+  gateway.on("GET /api/cards", () => listing());
+  const { find, press } = await page({ ended: 0 });
+  await press("[data-test=board-more]");
+  const entry = find("[data-test=board-evolve-learn]")!;
+  assert.deepEqual([entry.getAttribute("aria-disabled"), entry.textContent!.includes("Aucune carte terminée")], ["true", true]);
+  await press("[data-test=board-evolve-learn]");
+  assert.ok(find("[data-test=board-more-menu]"), "nothing was asked of the region: the menu stays");
+});
