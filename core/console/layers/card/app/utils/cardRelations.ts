@@ -495,17 +495,6 @@ export function cardFrieze(r: CardRelationsRead, end: number): CardFrieze {
 
 export const cardClock = (t: number, zone: string) => hour(new Date(t).toISOString(), zone);
 
-export function cardGlideStep(cur: Record<string, number>, target: Record<string, number>, k: number): { next: Record<string, number>; busy: boolean } {
-  let busy = false;
-  const next = Object.fromEntries(Object.entries(target).map(([p, goal]) => {
-    const from = cur[p] ?? goal, d = goal - from;
-    if (k >= 1 || Math.abs(d) <= 0.3) return [p, goal];
-    busy = true;
-    return [p, from + d * k];
-  }));
-  return { next, busy };
-}
-
 /** The Director, a party nobody knows and one with no run yet have none. */
 export const cardPartySession = (r: CardRelationsRead | null | undefined, key: string | null): string | null =>
   key && key !== DIRECTOR ? r?.parties.find((p) => p.key === key)?.runs.at(-1)?.session ?? null : null;
