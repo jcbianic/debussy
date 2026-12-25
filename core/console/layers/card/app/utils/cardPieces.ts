@@ -1,6 +1,6 @@
 // Without Vue or Nuxt. Where a piece stands on a card, said once: the rail, the bars, `[` `]` and « À vous » read it (card 650).
 // Which pieces a card must or may be asked is the course's (module Cycle); where they are filed is the group of the card's type.
-import { type CardDetail, type CardShelf, cardArtifactPath, cardArtifactHasPage, cardTabPath, cardTryPrototype, CARD_DIFF_TAB } from "./cards.ts";
+import { type CardDetail, type CardShelf, cardArtifactPath, cardArtifactHasPage, cardTabPath, cardToAnswer, CARD_DIFF_TAB } from "./cards.ts";
 
 export type CardPieceState = "decided" | "deposited" | "expected" | "optional";
 export type CardPieceLine = {
@@ -14,7 +14,7 @@ export type CardPieceOffer = { type: string; label: string; form: string };
 export type CardPieceGroup = { label: string; lines: CardPieceLine[]; offers: CardPieceOffer[] };
 export type CardPieces = { groups: CardPieceGroup[]; at: number | null; count: number; prev: string | null; next: string | null };
 
-export type CardPiecesOf = Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "type" | "artifacts_first" | "demands" | "ask_steps" | "held" | "card" | "codes">>;
+export type CardPiecesOf = Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "type" | "artifacts_first" | "demands" | "ask_steps" | "held" | "card" | "codes" | "outcome" | "decisions">>;
 
 /** A piece is there if it is deposited or if the course places it: a shelf with neither is a piece the card is spared. Placed with a shelf, a line; without, an offer, unless the card is archived. */
 export function cardPieces(d: CardPiecesOf, tab: string): CardPieces {
@@ -29,11 +29,11 @@ export function cardPieces(d: CardPiecesOf, tab: string): CardPieces {
     for (const p of [...stage.decisions.flatMap((x) => x.pieces), ...stage.pieces]) placed.set(p.type, [...(placed.get(p.type) ?? []), p.role]);
   }
   const open = !d.card?.archived_at;
-  const prototype = cardTryPrototype(d)?.type;
+  const toAnswer = new Set(cardToAnswer(d).map((s) => s.type));
   const line = (s: CardShelf): CardPieceLine => {
     const roles = placed.get(s.type) ?? [];
     const version = s.versions.at(-1)?.n ?? 0;
-    const awaits = s.open > 0 || s.type === prototype ? "answer" : s.awaited && s.count > 0 ? "decision" : "";
+    const awaits = toAnswer.has(s.type) ? "answer" : s.awaited && s.count > 0 ? "decision" : "";
     // A version nobody judged says nothing of the decision taken on the one before.
     const verdict = s.versions.at(-1)?.decision ? decided.get(s.type) ?? null : null;
     const state: CardPieceState = !s.count ? (roles.some((r) => r === "judged" || r === "entry") ? "expected" : "optional") : verdict ? "decided" : "deposited";

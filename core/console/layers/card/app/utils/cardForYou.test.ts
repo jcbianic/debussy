@@ -73,3 +73,58 @@ test("532:H6 a card loaded directly opens on the tab the server drew, an unread 
   assert.deepEqual(cardOpeningNews(false, seen), { talk: true, pieces: ["framing"] });
   assert.equal(cardOpening(d, cardOpeningNews(false, seen)), CARD_TALK_TAB, "from the console: the message not read");
 });
+
+// Card 675: the course places the prototype under the framing verdict, in the role `answer`.
+const courseWith = (status: string, green = false) => COURSE.map((g) => ({ ...g, decisions: g.decisions.map((x) => (x.decision === "framing" ? { ...x, status, green, pieces: [...x.pieces, { type: "prototype", role: "answer" }, { type: "mockup", role: "answer" }] } : x)) })) as unknown as CardDetail["course"];
+const awaitedCourse = courseWith("awaited");
+const framingAt = (id: number, more: Partial<typeof FRAMING> = {}) => shelfOf("framing", id, more);
+const protoAt = (id: number, type = "prototype") => shelfOf(type, id, { form: "prototype" });
+const open = (id: number) => shelfOf("questions", id, { form: "questionnaire", open: 1 });
+const verdictOnFraming = [{ ...AWAITED, id: "framing", deposits: FRAMING.versions[1]!.deposits }];
+const taken = (id: number, green: boolean) => [{ id, decision: "framing", option: green ? "go" : "revise", text: "", green, note: "", at: "", actor: "director", actor_name: "director" }];
+const read = (types: unknown[], more: Record<string, unknown> = {}) => detailOf({ course: awaitedCourse, groups: [{ label: "", types }] as never, outcome: "", decisions: [], card: { archived_at: null } as never, ...more });
+const tabs = (d: Parameters<typeof cardForYou>[0]) => cardForYou(d).map((i) => i.tab);
+const opens = (d: Parameters<typeof cardOpening>[0]) => cardOpening(d, none);
+
+test("675:C1 a prototype comes first while the framing verdict is not taken, before the questionnaire deposited after it", () => {
+  const d = read([framingAt(10), protoAt(11), open(12)]);
+  assert.deepEqual(tabs(d), ["prototype", "questions"]);
+  assert.equal(opens(d), "prototype");
+});
+
+test("675:C2 the framing deposited again after the answers, its verdict awaited: the prototype, then the verdict", () => {
+  const d = read([framingAt(20, { awaited: true }), protoAt(11)], { awaited: verdictOnFraming });
+  assert.deepEqual(tabs(d), ["prototype", "framing"]);
+  assert.equal(opens(d), "prototype");
+});
+
+test("675:C3 a prototype deposited alone comes first, the decision still ahead or held", () => {
+  for (const status of ["upcoming", "held"]) {
+    const d = read([protoAt(11)], { course: courseWith(status) });
+    assert.deepEqual(tabs(d), ["prototype"], status);
+    assert.equal(opens(d), "prototype", status);
+  }
+});
+
+test("675:C5 after « Réviser » the old prototype has been judged; one deposited since comes first again", () => {
+  const revised = { decisions: taken(15, false), course: courseWith("taken") };
+  const alone = read([framingAt(20, { awaited: true }), protoAt(11)], { ...revised, awaited: verdictOnFraming });
+  assert.deepEqual(tabs(alone), ["framing"]);
+  assert.equal(opens(alone), "framing");
+  assert.deepEqual(tabs(read([framingAt(30, { awaited: true }), protoAt(25)], { ...revised, awaited: verdictOnFraming })), ["prototype", "framing"]);
+});
+
+test("675:C6 after « Go », on a card closed or archived, or with no verdict on the course: as before", () => {
+  const pieces = [open(12), protoAt(40)];
+  const before: [string, Record<string, unknown>][] = [
+    ["Go", { course: courseWith("taken", true), decisions: taken(15, true) }],
+    ["closed", { outcome: "success" }],
+    ["archived", { card: { archived_at: "2026-12-01T00:00:00Z" } }],
+    ["under no decision", { course: COURSE }],
+  ];
+  for (const [name, more] of before) assert.deepEqual(tabs(read(pieces, more)), ["questions", "prototype"], name);
+});
+
+test("675:C9 two types of prototype both come first, the one deposited last first", () => {
+  assert.deepEqual(tabs(read([open(30), protoAt(11), protoAt(21, "mockup")])), ["mockup", "prototype", "questions"]);
+});
