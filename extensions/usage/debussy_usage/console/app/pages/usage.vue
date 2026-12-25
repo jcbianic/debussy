@@ -7,11 +7,13 @@ const api = useUsageApi();
 const why = (e: unknown) => String((e as { data?: { detail?: string } })?.data?.detail ?? (e as Error)?.message ?? e);
 const digestOf = (days: number) => api.digest(days).catch(() => api.digest(1));   // fewer than 7 days kept: the window falls back to one
 // The first comes with the page: read by hand in the setup, the browser asked again for what the server had read, and drew another when a visit had been recorded in between.
-const first = usePolledRead("usage-digest", () => digestOf(7), { outside: true, fresh: true, when: () => false });
+// Asked again while it fails, and by the console in a page the browser takes from its own copy (Back): the answer is drawn, unless another window is.
+const first = usePolledRead("usage-digest", () => digestOf(7), { outside: true, fresh: true, when: (d) => !d });
 await first.ready;
 const digest = ref(first.data.value ?? null);
 const days = ref(String(digest.value?.days ?? 7));
 const failure = ref(first.error.value ? why(first.error.value) : "");
+watch(first.data, (d) => { if (d && (digest.value?.days ?? d.days) === d.days) { digest.value = d; days.value = String(d.days); failure.value = ""; } });
 const busy = ref(false);
 const confirmingClear = ref(false);
 const previewing = ref<string | null>(null);

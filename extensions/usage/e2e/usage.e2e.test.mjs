@@ -235,6 +235,23 @@ test("« Analyser » previews the digest, creates nothing before the confirmatio
   assert.ok(!body.includes(WITNESS), "the witness is not in the digest");
 });
 
+test("Back to the copy of the page the browser kept draws the digest of now, and « Analyser » would post that one", EACH, async () => {
+  await page.goto(`${BASE}/boards/${BOARD}`);
+  await hydrated();
+  await page.waitForTimeout(1500);
+  await leave("boards-id");
+  await digestDrawn();
+  const visits = "[data-test=usage-pages] .usage-sec__fig", were = await page.locator(visits).innerText();
+  await leave("usage");   // a visit that copy does not say
+  const answered = page.waitForResponse((r) => r.url().includes("/api/usage/digest"));
+  await page.goBack();
+  const { markdown } = await (await answered).json();
+  await page.waitForFunction(([visits, were]) => document.querySelector(visits).innerText !== were, [visits, were]);
+  await page.locator("[data-test=usage-analyse]").click();
+  assert.equal(await page.locator("[data-test=usage-preview]").textContent(), markdown);
+  await page.locator("[data-test=usage-cancel]").click();
+});
+
 test("without a board, « Analyser » is disabled and the page says why before the click", EACH, async () => {
   await page.route("**/api/usage/digest*", async (route) => {
     const real = await (await route.fetch()).json();
@@ -246,6 +263,18 @@ test("without a board, « Analyser » is disabled and the page says why before t
   await page.locator("[data-test=usage-digest]").waitFor();
   assert.equal(await page.locator("[data-test=usage-analyse]").isDisabled(), true);
   assert.match(await page.locator("[data-test=usage-why]").innerText(), /aucun board configuré/);
+  await page.unrouteAll({ behavior: "wait" });
+});
+
+test("a digest that fails is asked again, and drawn once it comes", EACH, async () => {
+  let ill = true;
+  await page.route("**/api/usage/digest*", (route) => (ill ? route.fulfill({ status: 500, json: { detail: "le fichier du jour ne se lit pas" } }) : route.continue()));
+  await page.goto(`${BASE}/`);   // reached in the browser, as above
+  await page.evaluate(() => window.useNuxtApp().$router.push("/usage"));
+  assert.match(await page.locator("[data-test=usage-failure]").innerText(), /le fichier du jour ne se lit pas/);
+  ill = false;
+  await page.locator("[data-test=usage-digest]").waitFor();
+  assert.equal(await page.locator("[data-test=usage-failure]").count(), 0);
   await page.unrouteAll({ behavior: "wait" });
 });
 

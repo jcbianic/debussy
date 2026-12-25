@@ -590,6 +590,22 @@ test("of what a page loaded at rest is drawn on, the browser asks again only wha
   }
 });
 
+test("a page the browser takes from its own copy of it, as Back does, reads again all it draws: what it reads once is of now too", { timeout: 120_000 }, async () => {
+  const path = `/boards/${BOARD}/stats`;   // its figures are read once, never polled: nothing else would tell them
+  const { page, close } = await tabAt(path);
+  const figures = page.locator("[data-test=stays-totals]"), were = await figures.innerText();
+  await page.goto("about:blank");
+  await create("Une carte née pendant l'absence");
+  const from = counted.asked.length;
+  await page.goBack();
+  assert.equal(await page.evaluate(() => performance.getEntriesByType("navigation")[0].transferSize), 0, "the page came from the server, not from the browser's copy: this proves nothing");
+  await page.waitForFunction((former) => document.querySelector("[data-test=stays-totals]").innerText !== former, were);
+  await page.waitForTimeout(1500);   // a late second read counts too
+  const figuresOf = `/cards/board/${BOARD}/`;
+  assert.deepEqual(counted.asked.slice(from).filter((r) => r.startsWith(figuresOf)).toSorted(), [`${figuresOf}stats`, `${figuresOf}stays`], "each is read again, once");
+  await close();
+});
+
 test("a page loaded while the ledger moves is drawn on what was answered a moment ago, and reads that again as soon as it lives; who acted is not shown the past", { timeout: 120_000 }, async () => {
   const board = `/boards/${BOARD}`;
   const html = async () => (await fetch(`${counted.url}${board}`, { headers: { cookie, connection: "close" } })).text();

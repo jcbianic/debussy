@@ -68,7 +68,8 @@ commands (`extensionCommands`, ids `<name>.<verb>`), and a plugin gives them the
 A console layer takes of the console only what `core/console/app/interface.json` offers (ADR 0104 D1): the frame (`AppPage`, `BaseFold`), in
 which every page draws itself (the server's header waits for the page's: a page in no frame costs a second), reading and acting (`usePolledRead`,
 through which a page reads all it draws, `when: () => false` for what it reads once: read by hand, it is asked by the server, then again by the
-browser; `useGateway`, `useAct`, `BaseComposer`), time and words (`useFormat`, `useNow`, `tk`), the keyboard and
+browser; draw its `data`, or follow it, never a copy made at setup, for a page the browser takes from its own copy, as Back does, reads it again;
+`useGateway`, `useAct`, `BaseComposer`), time and words (`useFormat`, `useNow`, `tk`), the keyboard and
 the hooks above (`useCommands`, `provideExtensionActs`, `provideOverlay`, `useActiveField`, `writeField`, `onConsoleEvent`), and the
 `app.config` keys it fills (`extensionCommands`, `extensionNav`), each with the types it has today: they change only by an amendment of the
 ADR and a release note, so that the `debussy>=X,<Y` bound of a published extension holds. Nuxt UI and Vue are free; nothing else of the
