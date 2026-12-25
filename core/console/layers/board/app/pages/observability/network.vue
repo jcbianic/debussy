@@ -9,18 +9,23 @@ const route = useRoute();
 const router = useRouter();
 const now = useNow();
 const today = computed(() => journalUtcDay(now.value));
-const day = computed(() => {
-  const asked = String(route.query.day);
-  return /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(Date.parse(asked)) ? asked : today.value;
-});
-// Today is not written in the address: the page then passes to the new day at midnight.
-const show = (to: string) => router.replace({ query: { ...route.query, day: to === today.value ? undefined : to } });
+const asked = () => {
+  const of = String(route.query.day);
+  return /^\d{4}-\d{2}-\d{2}$/.test(of) && !Number.isNaN(Date.parse(of)) ? of : "";
+};
+// `live` is the replay's, below: it is asked at midnight only, once it is there.
+const { day, take } = useBoardDayShown(asked, () => today.value, () => live.value);
+// Today is not written in the address: the page then passes to the new day at midnight, if it follows the live end.
+function show(to: string) {
+  if (to === today.value) take(to);
+  void router.replace({ query: { ...route.query, day: to === today.value ? undefined : to } });
+}
 
 const { boards } = useBoardList();
 const { director } = useDirectorSpeaker();
 const { lines, failure, latest } = useBoardDay(() => day.value);
 const net = computed(() => (lines.value ? dayNetwork(day.value, lines.value, boards.value) : null));
-const { i, max, playing, speed, sought, toggle, seek } = useBoardReplay(() => net.value);
+const { i, max, live, playing, speed, sought, toggle, seek } = useBoardReplay(() => net.value);
 /** Space plays and pauses while the focus is on the network, but where Space already means something (ADR 0031: no key bound on the page). */
 function space(e: KeyboardEvent) {
   if (e.repeat || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;

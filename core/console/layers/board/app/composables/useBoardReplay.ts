@@ -47,5 +47,5 @@ export function useBoardReplay(net: () => DayNet | null) {
   onMounted(() => document.addEventListener("visibilitychange", hidden));
   onBeforeUnmount(() => { pause(); document.removeEventListener("visibilitychange", hidden); });
 
-  return { i, max, playing: readonly(playing), speed, sought: readonly(sought), toggle, seek };
+  return { i, max, live: computed(() => at.value === null), playing: readonly(playing), speed, sought: readonly(sought), toggle, seek };
 }
