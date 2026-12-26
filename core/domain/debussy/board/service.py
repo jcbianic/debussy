@@ -1993,7 +1993,7 @@ class Boards:
             return BoardVersions(absent="no_repository" if revisions is None else "never_committed")
         signed = [signers(r.message, path) for r in revisions]
         everyone = {c for who in signed for c in who}
-        players = self._agents.players(c.ref for c in everyone if c.kind == "session")
+        players = self._agents.players((c.ref for c in everyone if c.kind == "session"), placed=True)
         names = self._agents.names(party_key(c) for c in everyone)
         return BoardVersions(
             versions=[
@@ -2518,6 +2518,8 @@ class _Reader:
         with b._lock:
             named = {e.owner: x.name for e in entries if (x := b._store.board(e.owner.partition(":")[2]))}
         names = b._actors(builtins.list(entries))
+        played = b._agents.players(e.actor.ref for e in entries if e.actor.kind == "session")
+        players = {id: p.persona for id, p in played.items()}
         return [
             Line(
                 id=e.id or 0,
@@ -2531,6 +2533,10 @@ class _Reader:
                 note=e.data.get("cause", "") if e.kind == "incident" else e.data.get("act", "") if e.kind == "lot" else "",
                 about=f"card:{e.data['card']}" if e.kind == "incident" and e.data.get("card") else "",
                 role=_ROLES.get(e.kind, "says"),
+                player=p.id if p else "",
+                player_name=p.name if p else "",
+                has_face=p.has_face if p else False,
             )
             for e in entries
+            for p in [players.get(e.actor.ref) if e.actor.kind == "session" else None]
         ]

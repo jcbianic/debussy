@@ -1,4 +1,5 @@
 import type { Schemas } from "~/utils/gateway.gen";
+import type { JournalPage } from "~/utils/journal";
 import type { BoardQuality } from "../utils/boardQuality";
 import type { BoardStewards } from "../utils/boardStewards";
 import type { BoardConversation, BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardAgentWork } from "../utils/boardTeam";
@@ -15,6 +16,10 @@ const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
 export const useBoardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   list: (q = "") => gateway<BoardListing>("/api/boards", { query: { q, limit: 200 } }),
+  /** Lines of the whole journal, as the Network page asks them (useBoardDay). */
+  journal: (query: Record<string, string | number>) => gateway<JournalPage>("/api/journal", { query }),
+  /** What the runs of a UTC day called, each under its agent. */
+  calls: (day: string) => gateway<Schemas["AgentCalls"][]>("/api/assignments/calls", { query: { day } }),
   /** The boards the sources offer: their files are read in the copies, so once, never polled. */
   offers: () => gateway<BoardOffer[]>("/api/library/boards"),
   detail: (id: string) => gateway<BoardDetail>(at(id)),

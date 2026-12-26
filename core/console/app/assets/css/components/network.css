@@ -1,0 +1,134 @@
+/* The day's network (card 671): the counts, then the scene. Its height is reserved while the day is read. */
+.day-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.1rem; margin: 0 0 .6rem; }
+.day-pick { display: inline-flex; align-items: center; overflow: hidden; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.day-pick button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; background: none; cursor: pointer; }
+.day-pick :focus-visible { outline-offset: -2px; }   /* the group clips what goes past its edge */
+.day-pick button:disabled { opacity: .35; cursor: default; }
+.day-pick input { height: 36px; padding: 0 .5rem; border: 0; border-inline: 1px solid var(--sk-line); background: none; color: inherit; font: inherit; font-weight: 600; }
+.day-facts { display: flex; flex-wrap: wrap; gap: .25rem 1rem; min-height: 1.25rem; margin: 0; color: var(--sk-ink2); font-size: .82rem; }
+.day-facts__one { display: inline-flex; align-items: center; gap: .3rem; }
+.day-facts__one b { color: var(--sk-ink); font-weight: 600; }
+@media (width < 560px) { .day-facts { min-height: 2.75rem; align-content: start; } .day-facts:empty { flex-basis: 100%; } }   /* two lines there, under the day: it is read after the page is drawn */
+
+.day-net { position: relative; height: 640px; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.day-net__empty { padding: 3.5rem 1.25rem; text-align: center; color: var(--sk-ink2); }
+.day-net__go { min-height: 36px; padding: 0 .9rem; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: none; color: var(--sk-ink); font-weight: 600; cursor: pointer; }
+.day-net__world { display: block; position: relative; width: 100%; height: 100%; touch-action: pan-y; --sk-day-halo: var(--sk-docked); }
+.day-net__node, .day-side__face { --sk-day-hue: var(--sk-ink3); }
+.day-net__node { cursor: pointer; outline: none; }
+:is(.day-net__node, .day-side__face)[data-hue="teal"] { --sk-day-hue: var(--sk-tint-teal); }
+:is(.day-net__node, .day-side__face)[data-hue="violet"] { --sk-day-hue: var(--sk-tint-violet); }
+:is(.day-net__node, .day-side__face)[data-hue="orange"] { --sk-day-hue: var(--sk-tint-orange); }
+:is(.day-net__node, .day-side__face)[data-hue="green"] { --sk-day-hue: var(--sk-tint-green); }
+:is(.day-net__node, .day-side__face)[data-hue="red"] { --sk-day-hue: var(--sk-tint-red); }
+:is(.day-net__node, .day-side__face)[data-hue="blue"] { --sk-day-hue: var(--sk-tint-blue); }
+:is(.day-net__node, .day-side__face)[data-hue="yellow"] { --sk-day-hue: var(--sk-tint-yellow); }
+:is(.day-net__node, .day-side__face)[data-hue="ink3"] { --sk-day-hue: var(--sk-ink3); }
+:is(.day-net__node, .day-side__face)[data-hue="ink"] { --sk-day-hue: var(--sk-ink); }
+:is(.day-net__node, .day-side__face)[data-hue="human"] { --sk-day-hue: var(--sk-human); }
+.day-net__label, .day-net__group, .day-net__initial { fill: var(--sk-ink); text-anchor: middle; paint-order: stroke; stroke: var(--sk-day-halo); stroke-width: 3px; stroke-linejoin: round; }
+.day-net__label { font-size: 11px; }
+.day-net__node[data-type="a"] .day-net__label { font-size: 11.5px; font-weight: 600; }
+.day-net__world[data-narrow] .day-net__node[data-type="a"] .day-net__label { font-size: 11px; }
+.day-net__node[data-lit] .day-net__label { font-weight: 700; }
+.day-net__group { font-size: 12.5px; font-weight: 600; stroke-width: 4px; }
+.day-net__group tspan + tspan { font-weight: 400; fill: var(--sk-ink2); }
+.day-net__group[data-off] { opacity: 0; }
+.day-net__dot { fill: var(--sk-day-hue); stroke: var(--sk-day-halo); stroke-width: 1; }
+.day-net__node[data-lit] .day-net__dot { stroke: var(--sk-ink); stroke-width: 2; }
+.day-net__tick { fill: none; stroke: var(--sk-day-halo); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.day-net__ring { fill: var(--sk-day-halo); stroke: var(--sk-line2); stroke-width: 1.5; }
+.day-net__node[data-lit] .day-net__ring { stroke: var(--sk-accent); stroke-width: 3.5; }
+.day-net__node[data-director] .day-net__ring { stroke: var(--sk-human); stroke-width: 2.5; }
+.day-net__face { clip-path: circle(50%); }
+.day-net__initial { font-size: 12px; font-weight: 700; stroke: none; }
+.day-net__disc { fill: var(--sk-float); stroke: var(--sk-line2); }
+.day-net__core[data-lit] .day-net__disc { stroke: var(--sk-accent); stroke-width: 3; }
+.day-net__moon { fill: var(--sk-tint-orange); }
+.day-net__moon .day-net__rule { fill: var(--sk-ink); }
+
+/* The exchanges: the canvas lies under the nodes. Beside it, the panel; narrow, one under the other. */
+.day-view { container-type: inline-size; }
+.day-grid { display: grid; grid-template: "net side" "player player" / minmax(0, 1fr) 290px; gap: 12px; }
+.day-grid > .day-net { grid-area: net; }
+.day-grid > .day-side { grid-area: side; }
+
+.day-player { grid-area: player; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .4rem .9rem; align-items: center; padding: .6rem .85rem; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-docked); }
+.day-player__now { display: none; }
+.day-player__play { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--sk-accent); color: var(--sk-on-accent); cursor: pointer; }
+.day-player__track { position: relative; height: 58px; min-width: 0; }
+.day-player__track svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.day-player__track input { position: absolute; top: 0; left: -7px; width: calc(100% + 14px);   /* half a thumb each side: a click falls on the bar it aims at */ height: 42px; margin: 0; opacity: 0; cursor: pointer; }
+.day-player__track:has(input:focus-visible) { outline: 2px solid var(--sk-accent); outline-offset: 4px; border-radius: 6px; }
+.day-player__track text { fill: var(--sk-ink2); font-size: 11px; }
+.day-player__bars { fill: var(--sk-ink3); opacity: .38; }
+.day-player__past { fill: var(--sk-accent); }
+.day-player__past[data-of] { fill: var(--sk-ink); }
+.day-player__director { fill: var(--sk-human); }
+.day-player__pr { fill: var(--sk-ink); }
+.day-player__head { stroke: var(--sk-ink); stroke-width: 2; }
+.day-player__controls { display: flex; align-items: center; gap: .5rem; }
+.day-player__end { display: inline-flex; align-items: center; gap: .4rem; height: 34px; padding: 0 .7rem; border: 1px solid var(--sk-line2); border-radius: 99px; background: none; font-size: .8rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.day-player__end::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-ink3); }
+.day-player__end[data-on] { border-color: var(--sk-ok); color: var(--sk-ok); }
+.day-player__end[data-on]::before { background: var(--sk-ok); }
+.day-net__sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.day-net__node > * { transition: opacity .2s; }
+.day-net__world[data-iso] .day-net__node:not([data-near]) { opacity: .14; }
+.day-net__node[data-on] :is(.day-net__dot, .day-net__ring) { stroke: var(--sk-ink); stroke-width: 3; }
+.day-net__node:focus-visible :is(.day-net__dot, .day-net__ring) { stroke: var(--sk-accent); stroke-width: 4; }
+.day-net__node .day-net__head { transition: transform .2s cubic-bezier(.16, 1, .3, 1); }   /* settled within .2 s (ADR 0126) */
+.day-net__node[data-act] .day-net__head { transform: scale(1.42); }
+.day-net__ring2 { fill: none; stroke: none; }
+.day-net__node[data-act] .day-net__ring2 { stroke: var(--sk-human); stroke-width: 1.5; }
+.day-net__say { pointer-events: none; }
+.day-net__say rect { fill: var(--sk-human); }
+.day-net__verb { display: block; width: 11px; height: 11px; color: var(--sk-human-on); }
+.day-net__say text { fill: var(--sk-human-on); text-anchor: middle; font-size: 11.5px; font-weight: 600; }
+.day-net__tip { position: absolute; z-index: 2; max-width: 240px; padding: 7px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); box-shadow: 0 14px 36px -18px var(--sk-shadow); font-size: .78rem; line-height: 1.35; pointer-events: none; }
+.day-net__tip b { display: block; }
+.day-net__tip span { color: var(--sk-ink2); }
+
+.day-side { display: flex; flex-direction: column; height: 640px; min-width: 0; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.day-side__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .6rem; align-items: start; padding: .7rem .85rem; border-bottom: 1px solid var(--sk-line); }
+.day-side__time { display: flex; align-items: baseline; gap: .6rem; color: var(--sk-ink2); font-size: .8rem; }
+.day-side__time b { color: var(--sk-ink); font-size: 1.35rem; font-weight: 600; }
+.day-side__pick { display: flex; gap: .6rem; min-width: 0; }
+.day-side__pick h2 { margin: 0; font-size: .9rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.day-side__pick p { margin: 2px 0 0; color: var(--sk-ink2); font-size: .78rem; }
+.day-side__face { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; font-size: .75rem; font-weight: 700; }
+.day-side__who { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: .25rem; }
+span.day-side__face { background: var(--sk-day-hue); color: var(--sk-docked); }
+.day-side__chip { min-height: 24px; padding: 0 .5rem; border: 1px solid var(--sk-line2); border-radius: 99px; background: none; font-size: .75rem; cursor: pointer; }
+.day-side__close { width: 32px; height: 32px; border: 0; background: none; cursor: pointer; }
+.day-side__open { grid-column: 1 / -1; display: flex; justify-content: center; padding: .4rem; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); font-weight: 600; }
+.day-side__rows { flex: 1; margin: 0; padding: 0 .85rem .75rem; overflow-y: auto; list-style: none; }
+.day-side__row { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--sk-line); font-size: .8rem; overflow-wrap: anywhere; }
+.day-side__icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); }
+.day-side__row[data-director] .day-side__icon { background: var(--sk-human-bg); color: var(--sk-human); }
+.day-side__row small { margin-right: .35rem; color: var(--sk-ink2); }
+.day-side__card { padding: 0; border: 0; background: none; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+@container (max-width: 860px) {
+  .day-grid { grid-template: "net" "player" "side" / minmax(0, 1fr); }
+  .day-side { height: auto; max-height: 340px; }
+  .day-side:empty { height: 340px; }   /* its place, kept while the day is read */
+  .day-player:empty { height: 150px; }
+}
+@container (max-width: 560px) {
+  .day-grid { gap: 8px; }
+  .day-net { height: clamp(410px, calc(100svh - 368px), 540px); }
+  .day-player { grid-template-columns: auto minmax(0, 1fr); gap: .25rem .6rem; padding: .4rem .6rem .5rem; }
+  .day-player__now { display: flex; grid-area: 1 / 1 / 2 / -1; gap: .5rem; min-width: 0; height: 22px; margin: 0; color: var(--sk-ink2); font-size: .8rem; }
+  .day-player__now > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .day-player__now b { color: var(--sk-ink); font-weight: 600; }
+  .day-player__now[data-director] > span, .day-player__now[data-director] > span b { color: var(--sk-human); }
+  .day-player__track { grid-area: 2 / 1 / 3 / -1; }
+  .day-player__play { grid-area: 3 / 1; }
+  .day-player__controls { grid-area: 3 / 2; justify-content: flex-end; }
+  .day-player__controls .segmented button { min-width: 44px; height: 44px; }
+  .day-player__end { height: 44px; }
+  .day-pick button, .day-pick input { height: 44px; }
+  .day-pick button { width: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .day-net__node .day-net__head, .day-net__node > * { transition: none; } }

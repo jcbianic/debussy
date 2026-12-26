@@ -247,7 +247,7 @@ def test_the_players_of_sessions_are_the_agents_that_play_them_and_where_they_wo
     world.sessions.tell(Tell(name="demo", text="bonjour", start=Start(cwd=".")), DIRECTOR)
     demo = world.sessions.get("demo").session
     world.sessions.archive(top.id, DIRECTOR)
-    found = world.assignments.players([top.id, sub.id, demo.id, "no-such-session"])
+    found = world.assignments.players([top.id, sub.id, demo.id, "no-such-session"], placed=True)
     assert {id: (p.persona.name, p.place, p.place_name) for id, p in found.items()} == {
         top.id: ("Verdi", f"card:{n}", "Panier"),
         sub.id: ("Rameau", f"card:{n}", "Panier"),

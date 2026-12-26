@@ -348,6 +348,11 @@ SCHEMA_V30 = """
     CREATE INDEX sessions_owner ON sessions(owner_kind, owner_ref, archived_at, cost_usd);
 """
 
+# `run_skills.served`: a stopped run is never settled, so what it said of the MCP servers is kept by the pass, once; 1 says it was.
+SCHEMA_V31 = """
+    ALTER TABLE run_skills ADD COLUMN served INTEGER NOT NULL DEFAULT 0;
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -868,11 +873,35 @@ class SessionStore:
         runs = [_load(Run, r) for r in rows]
         return [r for r in runs if not r.live], [r for r in runs if r.live]
 
+    def runs_without_skills(self, before: str, limit: int) -> list[Run]:
+        """The latest runs ended before `before` whose skills were never kept, or stopped and whose servers never were."""
+        rows = self._db.execute(
+            "SELECT r.* FROM runs r LEFT JOIN run_skills k ON k.run_id=r.id WHERE (k.run_id IS NULL OR r.status='stopped' AND k.served=0)"
+            " AND r.status NOT IN " + _LIVE + " AND r.ended_at < ? ORDER BY r.started_at DESC, r.id DESC LIMIT ?",
+            (before, limit),
+        )
+        return [_load(Run, r) for r in rows]
+
+    def calls(self, day: str) -> list[tuple[str, str, dict[str, int], dict[str, int]]]:
+        """The runs started on `day` that called something: `(session, start, skills, servers)`, oldest first."""
+        rows = self._db.execute(
+            "SELECT r.session_id, r.started_at, COALESCE(k.skills, '{}') AS skills,"
+            " (SELECT json_group_object(x.server, x.ok + x.ko) FROM run_servers x WHERE x.run_id=r.id AND x.ok + x.ko > 0) AS servers"
+            " FROM runs r LEFT JOIN run_skills k ON k.run_id=r.id WHERE r.started_at >= ? AND r.started_at < ? ORDER BY r.started_at, r.id",
+            (day, day + "U"),  # every time of the day: `T…` sorts before `U`
+        )
+        found = [(r["session_id"], r["started_at"], json.loads(r["skills"]), json.loads(r["servers"])) for r in rows]
+        return [f for f in found if f[2] or f[3]]
+
     def keep_run_skills(self, kept: Iterable[tuple[str, dict[str, int]]]) -> None:
         """Keep what runs called, once: a run already kept stays as it was."""
         self._db.executemany(
             "INSERT OR IGNORE INTO run_skills(run_id, skills) VALUES (?, ?)", [(run, json.dumps(skills)) for run, skills in kept]
         )
+
+    def mark_served(self, runs: Iterable[str]) -> None:
+        """What these stopped runs said of each MCP server is kept: their streams are not read again."""
+        self._db.executemany("UPDATE run_skills SET served=1 WHERE run_id=?", [(run,) for run in runs])
 
     def kept_skills(self, role: str) -> list[tuple[str, int, str]]:
         """The skills kept for the runs of `role` (all when empty): `(name, calls, start of the run of the last call)`."""

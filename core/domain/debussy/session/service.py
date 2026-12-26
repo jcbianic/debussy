@@ -106,6 +106,7 @@ from debussy.session.views import (
     MessageView,
     RateLimits,
     RateWindowView,
+    RunCalls,
     RunEnded,
     RunModelView,
     RunView,
@@ -130,6 +131,9 @@ from debussy.session.views import (
     Tree,
     Verbatim,
 )
+
+CATCH_UP = 5  # runs whose stream one pass reads, of those whose skills nothing kept
+CATCH_UP_AFTER_S = 60  # an ended run is left this long: a run stopped may still be writing
 
 
 @dataclass(frozen=True)
@@ -208,6 +212,8 @@ class Sessions:
             clock,
             new_id,
         )
+        self._seen_live: set[str] = set()  # the runs this process saw live and has not settled
+        self._recheck: str | None = ""  # since when an ended run may be left to catch up; None: none
         self._lock = ledger.lock  # one connection per process, shared by its threads (the gateway's routes, its pass) and the other bricks
         self._history = threading.Lock()  # the streams of ended runs read for their skills, by one ask at a time (`skill_calls`)
         # the last answers of `servers_seen`, by what was asked, and the mark they were read at
@@ -329,9 +335,20 @@ class Sessions:
         for) orders those that wait: the lowest first, the oldest first among equals; none: the oldest first. The word of
         each one's owner (`terms`, given at the wiring) says when it gives way to a new one, its context read at the end of the run that
         just settled, and what its run must have (`LaunchTerms`)."""
+        seen = set(self._seen_live)
         with self._lock:
             live = self._store.live_runs()
-        settled = sum(self._settle(r) for r in live)
+        running = {r.id for r in live}
+        if gone := seen - running:  # ended elsewhere, stopped by this process or another: nothing kept what it called
+            self._recheck = self._clock()
+            self._seen_live -= gone
+        self._seen_live |= running
+        settled = 0
+        for run in live:
+            if self._settle(run):
+                settled += 1
+                self._seen_live.discard(run.id)
+        self._catch_up_skills()
         self._stop_overdue(live)  # once settled: a last run that ended while the engine was off keeps what it wrote
         delivered, paused = 0, self._paused()
         with self._lock:
@@ -594,6 +611,13 @@ class Sessions:
             kept = self._store.kept_skills(role)
         return [SkillCalls(name=n, calls=c, last=at) for n, c, at in d.skills_added(kept, [(r.started_at, read[r.id]) for r in live])]
 
+    def calls(self, day: str) -> builtins.list[RunCalls]:
+        """What the runs that started on the UTC day `day` called: their skills and the MCP servers really called, each with its
+        number, a run that called neither left out. The ledger alone: a run says it once ended."""
+        with self._lock:
+            rows = self._store.calls(day)
+        return [RunCalls(session=s, at=at, skills=skills, servers=servers) for s, at, skills, servers in rows]
+
     def servers_seen(self, roles: Iterable[str], days: int = 30) -> dict[str, builtins.list[ServerSeen]]:
         """What the runs of each of `roles` that ended in the last `days` days said of each MCP server, by role, then by server and by
         whether the run was given it (see `ServerSeen`); a role that said nothing has none. A read of the ledger alone, one whatever the
@@ -640,6 +664,36 @@ class Sessions:
                 else ServerTool(tool=tool, ok=got.ok + ok, ko=got.ko + ko, roles=[*got.roles, role], last=max(got.last, last))
             )
         return ServerUsage(days=series, tools=list(tools.values()), since=since, before=ServerCalls(ok=before[0], ko=before[1]))
+
+    def _catch_up_skills(self) -> None:
+        """The pass's part: what nothing kept of ended runs (those of before, those stopped), a few a pass, the latest first, their
+        streams read with the lock released. A run stopped is never settled: its servers are kept here, whoever read its skills first. Once none is left, the
+        ledger is not asked again until a run ends without the pass."""
+        if (since := self._recheck) is None:
+            return
+        before = shifted(self._clock(), seconds=-CATCH_UP_AFTER_S)
+        with self._lock:
+            found = self._store.runs_without_skills(before, CATCH_UP)
+            refs = [(r, self._ref(r, self._need(r.session))) for r in found]
+        read = [(r.id, Counter(self._runner.skills(ref))) for r, ref in refs]
+        traces = [(r, self._runner.observe(ref).trace) for r, ref in refs if r.status == "stopped"]
+        if read:
+            with self._lock, self._store.transaction():
+                self._store.keep_run_skills(read)
+                for r, t in traces:
+                    self._keep_servers(r, t)
+                self._store.mark_served(r.id for r, _ in traces)
+            if traces:  # written after their end, which the mark of `servers_seen` does not count
+                self._seen = (-1, ""), {}
+        if len(found) < CATCH_UP and since < before and self._recheck == since:
+            self._recheck = None
+
+    def _keep_servers(self, r: Run, t: tr.RunTrace) -> None:
+        """Inside a transaction: what an ended run said of each MCP server."""
+        saw = tr.seen_servers(t, json.loads(r.servers) if r.servers else None)
+        self._store.keep_run_servers(
+            r.id, [(x.server, x.status, x.ok, x.ko, x.given) for x in saw], [(x.server, n, o, k) for x in saw for n, o, k in x.tools]
+        )
 
     def list(
         self,
@@ -1209,6 +1263,7 @@ class Sessions:
                 self._refresh(x.run.session)
                 self._act("launch", x.run.requested_by, x.run.session, x.run.id, outcome="failed", detail=e.why)
             return False
+        self._seen_live.add(x.run.id)
         with self._lock, self._store.transaction():
             r = self._store.run(x.run.id)
             if r is not None and r.live:
@@ -1284,11 +1339,8 @@ class Sessions:
             if verdict:
                 ended = replace(ended, sleep_cut=True)
                 self._store.save_run(ended)
-            given = json.loads(ended.servers) if ended.servers else None
-            saw = tr.seen_servers(ev.trace, given)
-            self._store.keep_run_servers(
-                r.id, [(x.server, x.status, x.ok, x.ko, x.given) for x in saw], [(x.server, t, o, k) for x in saw for t, o, k in x.tools]
-            )
+            self._keep_servers(ended, ev.trace)
+            self._store.keep_run_skills([(r.id, tr.called_skills(ev.trace))])
             base = s.cost_base_usd if counted is None else counted.base  # it moves with the end of the run, never before
             if alone:
                 self._store.save_run_models(r.id, list(ev.summary.models))

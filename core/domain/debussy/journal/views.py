@@ -19,11 +19,14 @@ JOURNAL_MAX = 500
 
 
 class FileRef(View):
-    """The file a line is about: its name, its label (what its owner calls its type) and whether it is an image."""
+    """The file a line is about: its name, its label (what its owner calls its type), whether it is an image, the address it is at
+    (`url`, empty: not a link) and the `form` its type declares (`file`, `link`, `captures`, `prototype`…)."""
 
     name: str
     label: str = ""
     image: bool = False
+    url: str = ""
+    form: str = "file"
 
 
 class Line(View):
@@ -31,7 +34,8 @@ class Line(View):
     owner it belongs to (`owner`, `<kind>:<ref>`; `owner_name`) and the owner it falls under at the scope read (`parent`, opaque, empty:
     none; `parent_name`); its kind (opaque) and what it carries (`text`, `note`, the place of the line it answers, `to`; `label`, the owner's word for
     this kind); `about`, the owner the line speaks of when it is not its own (`<kind>:<ref>`, opaque, empty: its own); its closed vocabulary (`weight`, `role`, `tone`); the state its owner was at (`state`, `state_label`, its `state_rank` in
-    the owner's course, -1 for none, `state_ranks`, how many states there are, and `state_end`, the end it leads to); its `file`, and the `files` its text was written with."""
+    the owner's course, -1 for none, `state_ranks`, how many states there are, and `state_end`, the end it leads to); its `file`, and the `files` its text was written with; who plays the writer (`player`, opaque, empty: nobody;
+    `player_name`; `has_face`: it has one to show)."""
 
     id: int
     at: str
@@ -57,6 +61,9 @@ class Line(View):
     state_end: End = ""
     file: FileRef | None = None
     files: list[FileRef] = []
+    player: str = ""
+    player_name: str = ""
+    has_face: bool = False
 
 
 class Page(View):

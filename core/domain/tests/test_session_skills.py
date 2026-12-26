@@ -4,7 +4,7 @@ ended run is read once, a live one at each read. Through `Sessions`, on a FakeAg
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
-from debussy.session import Start, Tell
+from debussy.session import Sessions, Start, Tell
 
 
 def run_of(w, name, text="go", *, owner="ticket:1", role="lead"):
@@ -51,15 +51,6 @@ def test_the_skills_called_add_up_over_every_session_archived_ones_too(world):
     assert found["debussy:tdd"][1] == world.sessions.get("two").runs[0].started_at
 
 
-def test_an_ended_run_s_stream_is_read_once(world):
-    one = run_of(world, "one")
-    called(world, one, "tdd")
-    end(world, one)
-    asked = seen(world)
-    assert read(world) == read(world)
-    assert asked.count(one) == 1
-
-
 def test_a_live_run_counts_at_each_read_and_is_kept_once_ended(world):
     one = run_of(world, "one")
     called(world, one, "tdd")
@@ -82,10 +73,17 @@ def test_a_role_reads_and_counts_its_own_runs_alone(world):
     called(world, theirs, "verify")
     end(world, mine)
     end(world, theirs)
-    asked = seen(world)
     assert read(world, role="lead") == {"tdd": (1, world.sessions.get("mine").runs[0].started_at)}
-    assert asked == [mine]
     assert set(read(world)) == {"tdd", "verify"}
+
+
+def test_a_run_that_ends_keeps_its_skills_unasked(world):
+    one = run_of(world, "one")
+    called(world, one, "tdd")
+    end(world, one)
+    asked = seen(world)
+    assert read(world)["tdd"][0] == 1
+    assert asked == []
 
 
 def test_a_run_with_no_stream_is_kept_as_calling_nothing(world):
@@ -93,8 +91,77 @@ def test_a_run_with_no_stream_is_kept_as_calling_nothing(world):
     end(world, one)
     asked = seen(world)
     assert read(world) == {}
-    assert read(world) == {}
-    assert asked == [one]
+    assert asked == []
+
+
+def stopped(w, n):
+    """A run stopped is never settled: nothing keeps what it called."""
+    run = run_of(w, f"s{n}", owner=f"ticket:{n}")
+    called(w, run, "tdd")
+    w.sessions.stop(f"s{n}")
+    return run
+
+
+def test_the_pass_catches_up_the_runs_never_read_five_at_a_time_latest_first_then_stops(world):
+    runs = [stopped(world, n) for n in range(7)]
+    world.at = "2026-11-08T23:00:00Z"
+    asked = seen(world)
+    world.sessions.sweep()
+    assert asked == runs[:1:-1]  # the five latest
+    asked.clear()
+    world.sessions.sweep()
+    assert asked == runs[1::-1]
+    asked.clear()
+    world.sessions.sweep()
+    assert asked == [] and read(world)["tdd"][0] == 7
+
+
+def test_a_run_just_stopped_is_left_a_while_before_it_is_read_and_kept_for_good(world):
+    run = stopped(world, 1)
+    asked = seen(world)
+    world.sessions.sweep()
+    assert asked == []  # its process may still be writing
+    world.at = "2026-11-08T23:00:00Z"
+    world.sessions.sweep()
+    assert asked == [run]
+
+
+def test_a_stopped_run_s_servers_are_caught_up_with_its_skills(world):
+    run = run_of(world, "one")
+    world.agent.call(run, "mcp__github__search", "q")
+    world.sessions.stop("one")
+    started = world.sessions.get("one").runs[0].started_at
+    world.at = "2026-11-08T23:00:00Z"
+    world.sessions.sweep()
+    assert [c.servers for c in world.sessions.calls(started[:10])] == [{"github": 1}]
+
+
+def test_once_caught_up_a_run_stopped_by_another_process_is_still_read(world, tmp_path):
+    run = run_of(world, "one")
+    called(world, run, "tdd")
+    world.at = "2026-11-08T12:00:00Z"
+    world.sessions.sweep()  # nothing left to catch up, the run seen live
+    elsewhere = Sessions(world.ledger, world.agent, media=tmp_path, runners=world.runners)
+    elsewhere.stop("one")
+    asked = seen(world)
+    world.sessions.sweep()
+    world.at = "2999-01-01T00:00:00Z"
+    world.sessions.sweep()
+    assert asked == [run]
+
+
+def test_the_calls_of_a_day_are_the_skills_and_the_servers_really_called_read_from_the_ledger_alone(world):
+    one = run_of(world, "one")
+    called(world, one, "tdd", "tdd")
+    world.agent.init(one, servers=(("github", "connected"), ("idle", "connected")))
+    world.agent.call(one, "mcp__github__search", "q")
+    end(world, one)
+    end(world, run_of(world, "quiet", owner="ticket:2"))  # it called nothing: not there
+    started = world.sessions.get("one").runs[0].started_at
+    asked = seen(world)
+    [got] = world.sessions.calls(started[:10])
+    assert (got.session, got.at, got.skills, got.servers) == (world.sessions.get("one").session.id, started, {"tdd": 2}, {"github": 1})
+    assert world.sessions.calls("1999-01-01") == [] and asked == []
 
 
 class Queued:
@@ -115,7 +182,7 @@ class Queued:
 def test_who_asks_while_the_history_is_read_waits_for_it_and_reads_none_of_it_again(world):
     one = run_of(world, "one")
     called(world, one, "tdd")
-    end(world, one)
+    world.sessions.stop("one")  # ended, and nothing kept its skills
     asked, reading, history = seen(world), threading.Event(), Queued()
     world.sessions._history = history
     counting = world.agent.skills
@@ -135,9 +202,9 @@ def test_who_asks_while_the_history_is_read_waits_for_it_and_reads_none_of_it_ag
 
 def test_an_agent_s_own_are_read_beside_the_whole_history_and_wait_for_none_of_it(world):
     mine, other = run_of(world, "one", role="writer"), run_of(world, "two")
-    for run in (mine, other):
+    for name, run in (("one", mine), ("two", other)):
         called(world, run, "tdd")
-        end(world, run)
+        world.sessions.stop(name)
     counting, reading, answered = world.agent.skills, threading.Event(), threading.Event()
 
     def held(ref):
@@ -154,3 +221,19 @@ def test_an_agent_s_own_are_read_beside_the_whole_history_and_wait_for_none_of_i
         answered.set()
         assert [calls for calls, _ in history.result(5).values()] == [2]
     assert read(world)["tdd"][0] == 2, "a run two asks read is kept once"
+
+
+def test_a_stopped_run_whose_skills_were_read_first_still_gets_its_servers(world):
+    run = run_of(world, "one")
+    world.agent.call(run, "mcp__github__search", "q")
+    world.sessions.stop("one")
+    read(world)  # before the pass: its skills are kept, its servers are not yet
+    started = world.sessions.get("one").runs[0].started_at
+    world.at = "2026-11-08T23:00:00Z"
+    asked = seen(world)
+    world.sessions.sweep()
+    assert [c.servers for c in world.sessions.calls(started[:10])] == [{"github": 1}]
+    assert asked == [run]
+    asked.clear()
+    world.sessions.sweep()
+    assert asked == []  # its servers are kept: not read again

@@ -102,6 +102,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("POST", "/cards/{id}/agents/{agent}/conversations", {"text": "Alors ?"}, 201, {"outcome": "started"}),
     ("POST", "/cards/{id}/relaunch", None, 200, {"outcome": "queued", "name": "card-1"}),
     ("GET", "/assignments", None, 200, {"total": 1, "assignments": [{"key": "assignment:1"}]}),
+    ("GET", "/assignments/calls?day=1999-01-01", None, 200, []),
     ("GET", "/assignments/{key}", None, 200, {"assignment": {"current": {"name": "card-1"}}}),
     ("POST", "/assignments/{key}/close", {"outcome": "done"}, 409, {"code": "WORKING"}),
     ("GET", "/assignments/{key}/persona", None, 200, {"id": "card-handler"}),

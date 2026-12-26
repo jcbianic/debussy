@@ -148,6 +148,11 @@ def server_key(name: str) -> str:
     return NOT_A_KEY.sub("_", name)
 
 
+def called_skills(t: RunTrace) -> dict[str, int]:
+    """The skills a run called, each with its number of calls."""
+    return dict(Counter(c.skill for c in t.calls if c.skill))
+
+
 def seen_servers(t: RunTrace, given: Sequence[str] | None) -> list[SeenServer]:
     """The servers a run's `init` listed or its calls named, each under its key; `given` the servers its Kit gave (None: it said none)."""
     status = {server_key(n): s if s in STATUSES else "pending" for n, s in t.init.servers}

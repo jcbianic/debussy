@@ -1,5 +1,31 @@
 {
   "board": {
+    "network": {
+      "title": "Network",
+      "meta": "A day of the journal, as a network",
+      "label": "The day's network",
+      "noBoard": "No board",
+      "artifacts": "Artifacts",
+      "repositories": "Repositories",
+      "skills": "Skills",
+      "mcp": "MCP",
+      "empty": "No journal line on {day}.",
+      "day": { "label": "Day of the journal", "before": "Day before", "after": "Day after", "latest": "See {day}" },
+      "replay": { "label": "Replay", "play": "Play", "pause": "Pause", "cursor": "Time of the replay", "speed": "Speed", "live": "Live", "back": "Go live", "over": "End of the day", "end": "End", "hour": "{h}:00" },
+      "act": { "judges": "decides", "answers": "answers", "says": "writes", "opens": "opens a card", "moves": "moves", "asks": "asks", "edits": "edits", "acts": "acts" },
+      "kind": { "a": "Agent", "c": "Card", "f": "Artifact", "r": "Repository", "s": "Skill", "m": "MCP server" },
+      "side": { "label": "Lines of the moment", "rows": "Lines", "close": "Show everything", "openCard": "Open the card", "openAgent": "Open their page", "nothing": "Nothing yet at this time." },
+      "facts": {
+        "lines": "lines | line | lines",
+        "cards": "cards | card | cards",
+        "agents": "agents | agent | agents",
+        "artifacts": "artifacts | artifact | artifacts",
+        "prs": "PR | PR | PRs",
+        "skills": "skills | skill | skills",
+        "mcp": "MCP calls | MCP call | MCP calls",
+        "calls": "calls | call | calls"
+      }
+    },
     "one": "Board",
     "configTitle": "{name} · settings",
     "commands": {

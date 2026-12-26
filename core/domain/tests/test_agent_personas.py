@@ -3,9 +3,12 @@ persona of the day is read at each display and each launch; with no line in `cas
 
 import hashlib
 
+import pytest
+
 from conftest import write_persona
 from debussy.agent import AgentEdit, AssignmentTell, Birth, NewAgent
 from debussy.kernel.caller import DIRECTOR
+from debussy.session import Start, Tell
 
 FARRENC = 'name = "Farrenc"\nface = "avatars/farrenc.png"\npersonality = "Rigoureuse."\n'
 CLARA = 'name = "Clara"\npersonality = "Vive."\n'
@@ -154,3 +157,43 @@ def test_reading_writes_nothing(world):
     world.assignments.persona("assignment:1")
     world.assignments.miscast()
     assert digest() == before
+
+
+def test_players_gives_each_session_the_agent_that_plays_it(world):
+    id = agent(world)
+    persona(world, "farrenc", FARRENC)
+    cast(world, **{id: "farrenc"})
+    launch(world, id)
+    played = world.sessions.get("n-1").session.id
+    world.sessions.tell(Tell(name="bob", text="bonjour", start=Start(cwd=".")))
+    alone = world.sessions.get("bob").session.id
+    found = world.assignments.players([played, alone, "id-9999"])
+    assert {k: (p.persona.id, p.persona.name, p.persona.has_face) for k, p in found.items()} == {played: (id, "Farrenc", True)}
+
+
+def test_players_of_nobody_reads_nothing(world, monkeypatch):
+    monkeypatch.setattr(world.sessions, "states", lambda ids: pytest.fail("lu"))
+    assert world.assignments.players([]) == {}
+
+
+def test_the_calls_of_a_day_are_those_of_the_sessions_an_agent_plays_under_its_name(world):
+    id = agent(world)
+    persona(world, "farrenc", FARRENC)
+    cast(world, **{id: "farrenc"})
+    launch(world, id)
+    played = world.sessions.get("n-1")
+    world.sessions.tell(Tell(name="bob", text="bonjour", start=Start(cwd=".")))
+    alone = world.sessions.get("bob")
+    for s in (played, alone):
+        world.agent.call(s.runs[0].id, "Skill", "tdd", skill="tdd")
+        world.agent.finish(s.runs[0].id, result="ok")
+    world.sessions.sweep()
+    [got] = world.assignments.calls(played.runs[0].started_at[:10])
+    assert (got.player, got.player_name, got.has_face, got.at, got.skills, got.servers) == (
+        id,
+        "Farrenc",
+        True,
+        played.runs[0].started_at,
+        {"tdd": 1},
+        {},
+    )
