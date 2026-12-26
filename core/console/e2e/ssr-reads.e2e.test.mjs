@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { declared, launched, onKilled } from "./env.mjs";
-import { consoleOf, drawsHome, gatewayBehind, throwaway, LOGIN, PASSWORD } from "./instance.mjs";
+import { consoleOf, drawsHome, drawsWhole, gatewayBehind, throwaway, LOGIN, PASSWORD } from "./instance.mjs";
 
 const BOARD = "ssrread", CLONED = "ssrclon";   // ids of the emitted form, which a new ledger adopts (ADR 0076); the second board has a repository, cloned here
 const TOML = `[board]
@@ -242,12 +242,9 @@ test("a page's crumbs come with it, each by its name, and stay as the server dre
     [`/boards/${BOARD}`, "Les lectures"], [`/boards/${BOARD}/stats`, "Les lectures"], [`/instance/boards/${BOARD}`, "Instance Boards Les lectures"], [`/agents/${agent.id}`, `Agents ${agent.shown}`],
     [`/observability/sessions/${session}`, "Les lectures Une"], [`/plan/features/${feature}`, "Un chantier"], [`/cards/${first}?vue=metrics`, "Les lectures Une première carte Métriques"],
   ]) {
-    let drawn;
-    for (let i = 0; i < 5 && !drawn?.toLowerCase().includes(said.toLowerCase()); i++) {   // a page waits for a moment only, which a busy machine may pass
-      const html = await (await fetch(`${counted.url}${path}`, { headers: { cookie, connection: "close" } })).text();
-      drawn = read(html.match(/<nav[^>]*class="crumbs"[^]*?<\/nav>/)[0]);
-    }
-    assert.ok(drawn.toLowerCase().includes(said.toLowerCase()), `${path}: the server draws the crumbs « ${drawn} »`);
+    const crumbs = (html) => read(html.match(/<nav[^>]*class="crumbs"[^]*?<\/nav>/)[0]), named = (html) => crumbs(html).toLowerCase().includes(said.toLowerCase());
+    const html = await drawsWhole(`${counted.url}${path}`, cookie, named), drawn = crumbs(html);
+    assert.ok(named(html), `${path}: the server draws the crumbs « ${drawn} »`);
     await page.goto(`${counted.url}${path}`);
     await page.waitForTimeout(1000);
     assert.equal(read(await page.locator("nav.crumbs").innerHTML()), drawn, `${path}: the crumbs change once the page is there`);
@@ -661,27 +658,26 @@ test("a page loaded while the ledger moves is drawn on what was answered a momen
 });
 
 test("a card is drawn by the server with its place in its column, the document it opens on and the font it is read in; a long one comes once the page is there", { timeout: 120_000 }, async () => {
-  const folder = mkdtempSync(join(tmpdir(), "documents-"));
+  const folder = mkdtempSync(join(tmpdir(), "documents-")), path = `/cards/${second}?vue=framing`;
+  const placed = (html) => html.includes('data-test="card-column-place"'), opened = (html) => html.includes("Ce que veut ce cadrage"), fonts = (html) => html.split('<link rel="preload" as="font"').length;
+  /** What the server draws of the card on this document, once it is `whole`; the browser shows the document in any case. */
   const opens = async (name, text, whole) => {
     writeFileSync(join(folder, name), text);
     const given = instance.debussy("card", "artifact", "--id", String(second), "--type", "framing", "--file", join(folder, name));
     assert.equal(given.status, 0, given.stderr);
     await createMany(1, `Le Directeur agit : ${name}`);   // who acted is not shown the past
-    let image;
-    for (let i = 0; i < 5 && !(image?.placed && image.drawn === whole); i++) {   // a page waits for a moment only, which a busy machine may pass
-      const html = await (await fetch(`${counted.url}/cards/${second}?vue=framing`, { headers: { cookie, connection: "close" } })).text();
-      image = { drawn: html.includes("Ce que veut ce cadrage"), fonts: [...html.matchAll(/<link rel="preload" as="font"[^>]* href="([^"]+)">/g)].length, placed: html.includes('data-test="card-column-place"') };
-    }
-    const { page, close } = await tabAt(`/cards/${second}?vue=framing`);
+    const html = await drawsWhole(`${counted.url}${path}`, cookie, whole);
+    const { page, close } = await tabAt(path);
     await page.locator(".page__main").getByText("Ce que veut ce cadrage").first().waitFor();
     await close();
-    return image;
+    return html;
   };
-  const short = await opens("court.md", "# Cadrage\n\nCe que veut ce cadrage.\n", true);
-  const long = await opens("long.md", `# Cadrage\n\nCe que veut ce cadrage.\n\n${"Une ligne de plus, pour voir.\n\n".repeat(2000)}`, false);
+  const short = await opens("court.md", "# Cadrage\n\nCe que veut ce cadrage.\n", (html) => placed(html) && opened(html));
+  const long = [await opens("long.md", `# Cadrage\n\nCe que veut ce cadrage.\n\n${"Une ligne de plus, pour voir.\n\n".repeat(2000)}`, placed)];
+  while (long.length < 5) long.push(await drawsWhole(`${counted.url}${path}`, cookie, placed));   // one drawn without it may only have waited too long for it
   rmSync(folder, { recursive: true });
-  assert.deepEqual([short.drawn, long.drawn, short.fonts - long.fonts], [true, false, 1]);
-  assert.deepEqual([short.placed, long.placed], [true, true]);
+  assert.deepEqual([placed(short), opened(short)], [true, true], "the card without its place, or without its document");
+  assert.deepEqual(long.map((html) => [placed(html), opened(html), fonts(short) - fonts(html)]), Array(5).fill([true, false, 1]), "a long document drawn by the server, or its font asked for nothing");
 });
 
 test("what touches git, files or a session's stream holds a page for a moment only (app/utils/soon.ts): the browser reads it once the page is there", { timeout: 120_000 }, async () => {
@@ -742,13 +738,10 @@ test("a finished card is drawn by the server with its recap, and with its costs 
   rmSync(folder, { recursive: true });
   assert.equal(given.status, 0, given.stderr);
   await createMany(1, "Le Directeur agit");   // who acted is not shown the past
-  /** Whether the server draws the card's page so, leaving out what it hands the browser. A page waits for a moment only, which a busy machine may pass. */
+  /** Whether the server draws the card's page so, leaving out what it hands the browser. */
   const draws = async (query, so) => {
-    for (let i = 0; i < 4; i++) {
-      const html = await (await fetch(`${counted.url}/cards/${id}${query}`, { headers: { cookie, connection: "close" } })).text();
-      if (so(html.split('<script type="application/json"')[0])) return true;
-    }
-    return false;
+    const whole = (html) => so(html.split('<script type="application/json"')[0]);
+    return whole(await drawsWhole(`${counted.url}/cards/${id}${query}`, cookie, whole));
   };
   assert.ok(await draws("", (page) => page.includes("Ce que la carte a livré.")), "without its recap");
   assert.ok(await draws("?vue=timeline", (page) => page.includes('data-test="card-cost"')), "the Timeline without its costs");

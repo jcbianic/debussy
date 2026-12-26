@@ -123,12 +123,18 @@ export async function consoleOf(gatewayUrl, core = OWN_CORE) {
   return { url, said, stop: () => { child.kill("SIGKILL"); } };
 }
 
-/** The Home the console at `url` draws itself, once it does: it leaves it to the browser until it is warm, and each time the gateway takes a second to say it is there. */
-export async function drawsHome(url, cookie) {
-  for (let i = 0; i < 300; i++) {
+/** The page the console draws itself at `url`, once it is `whole`: it waits for some of its reads a moment only (`app/utils/soon.ts`), which a machine that stalls passes. After half a minute at least, the last it drew. */
+export async function drawsWhole(url, cookie, whole) {
+  for (let i = 0; ; i++) {
     const html = await (await fetch(url, { headers: { cookie, connection: "close" } })).text();
-    if (html.includes('data-test="home-band"')) return html;
+    if (whole(html) || i === 300) return html;
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error(`the console at ${url} never drew the Home`);
+}
+
+/** The Home the console at `url` draws itself, once it does: it leaves it to the browser until it is warm, and each time the gateway takes a second to say it is there. */
+export async function drawsHome(url, cookie) {
+  const isHome = (html) => html.includes('data-test="home-band"'), html = await drawsWhole(url, cookie, isHome);
+  if (!isHome(html)) throw new Error(`the console at ${url} never drew the Home`);
+  return html;
 }
