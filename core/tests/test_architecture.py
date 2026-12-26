@@ -907,7 +907,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_cli_gateway.py": 222,  # the folder of the files a run sent is thrown away once its command is over
     "gateway/tests/test_cli_launcher.py": 372,
     "gateway/tests/test_contract_gateway.py": 408,  # card 671: + the case of GET /assignments/calls; card 677: + the case of GET /boards/{id}/versions; ADR 0126: + the two cases of what the sidebar counts, GET /plan/counts and GET /instance/conversations/counts; + the case of GET /cards?paused=true, the filter « Gelées » of the cards' page, which the console no longer computes; card 663: + the case of POST /boards/{id}/lots/{lot}/rename; card 652 (T2): + the case of POST /instance/align, the route the repository pill takes; card 641: + the case of POST /cards/{id}/block, the route the cross of a card's page takes; + the case of GET /cards/of-boards, the home's one read
-    "gateway/tests/test_director_gateway.py": 469,  # the door reads the key and the logins once a request
+    "gateway/tests/test_director_gateway.py": 492,  # the door reads the key and the logins once a request; the Director's image is kept at its version's address alone, never a former one's nor another Director's
     "gateway/tests/test_extension_gateway.py": 94,
     "gateway/tests/test_gateway.py": 733,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log
     "gateway/tests/test_host_gateway.py": 20,

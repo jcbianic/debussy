@@ -140,12 +140,12 @@ test("a session that cannot be read says so and draws no chat", async () => {
 });
 
 test("the Director is drawn with their name and image in the chat", async () => {
-  const director = { name: "jc", has_avatar: true };
+  const director = { name: "jc", avatar: "jc-1" };
   gateway.on("GET /api/director/persona", director);
   gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")], "assignment:1"));
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
   const { result, unmount } = await open();
   assert.deepEqual(result.chat.value?.who?.director, director);
-  assert.equal(directorVoice(result.chat.value?.who?.director, tongueOf("fr")).face, "/api/director/avatar");
+  assert.equal(directorVoice(result.chat.value?.who?.director, tongueOf("fr")).face, "/api/director/avatar?v=jc-1");
   await unmount();
 });

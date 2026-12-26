@@ -70,6 +70,12 @@ elle est vieille comme cette copie. Elle se dessine aussitôt, puis relit tout c
 chiffres d'un board, un skill) restait sinon, pour toute la visite, celui de la copie. Le serveur seul répond à ces lectures : tant que la page n'a pas
 fini de charger (une image qui tarde), le navigateur redonnerait la réponse qu'il garde de la même adresse, d'aussi loin qu'elle date (`useGateway`).
 
+L'image du Directeur n'est plus demandée à chaque page : son adresse dit sa version, donc son login, et le navigateur la garde pour de bon
+(`/director/avatar?v=`). L'en-tête, les cartes, les conversations et la page Instance la tiennent d'une seule lecture, qu'une image posée ou retirée fait
+relire : tous changent ensemble, sans rechargement. Deux Directeurs d'un même navigateur n'ont aucune adresse en commun, et celle d'une image passée donne
+celle du moment, que rien ne garde alors. Une écriture part à l'adresse de l'image qu'elle remplace, dont le navigateur lâche la copie : une page qu'il
+reprend de la sienne dessine la nouvelle.
+
 Une page quittée ne relit plus rien, sauf ce qu'une autre dessine. Un geste dont la réponse arrivait après son départ faisait sinon lire pour personne, et la
 visite suivante dessinait cette lecture-là sans rien demander, d'aussi loin qu'elle date (`useRead`).
 

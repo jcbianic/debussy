@@ -36,7 +36,6 @@ export type InstanceExtension = Schemas["Extension"];
 
 export type InstanceLogins = Schemas["Logins"];
 export type InstanceInvited = Schemas["Invited"];
-export type DirectorPersona = Schemas["Persona"];
 
 export interface Fact { label: string; value: string; mono?: boolean; changed?: boolean }
 

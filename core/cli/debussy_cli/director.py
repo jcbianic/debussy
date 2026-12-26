@@ -72,7 +72,7 @@ def list_() -> None:
     rows = wiring.settings().directors.logins()
     width = max((len(x.login) for x in rows), default=0)
     for x in rows:
-        typer.echo(f"{x.login:<{width}}  {x.state:<8}  {x.name}" + ("  (image)" if x.has_avatar else ""))
+        typer.echo(f"{x.login:<{width}}  {x.state:<8}  {x.name}" + ("  (image)" if x.avatar else ""))
     if not rows:
         typer.echo("no login yet")
 
