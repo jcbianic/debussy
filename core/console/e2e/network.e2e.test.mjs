@@ -27,6 +27,7 @@ before(async () => {
   writeFileSync(join(instance.instance, "boards", `${BOARD}.toml`),
     '[board]\nname = "La forge"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "done"\nlabel = "Fini"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
   assert.equal(instance.adopt("board", BOARD).status, 0);
+  for (let i = 0; i < 100 && instance.debussy("board", "show", "--id", BOARD).status; i++) await new Promise((done) => setTimeout(done, 200));   // the engine's next pass reads its file
   for (const n of [1, 2, 3, 4]) run("card", "create", "--board", BOARD, "--type", "carte", "--title", `Ouvrage ${n}`);
   for (const [n, id] of [1, 2, 1, 3, 4, 2, 3, 1].entries()) run("card", "progress", "--id", String(id), `point ${n}`);
   // The lines are written now: they are spread over six minutes of a past day.
