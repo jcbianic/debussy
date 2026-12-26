@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, nuxt, settle, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, ledOnceGone, mountComposable, nuxt, settle, tick, startEach } from "../../../../test/composable.ts";
 import { useSession } from "./useSession.ts";
 
 startEach(import.meta.url);
@@ -105,6 +105,14 @@ test("archiving takes the Director back to the sessions", async () => {
   await result.archive();
   await settle();
   assert.deepEqual(nuxt.navigations, ["/observability/sessions"]);
+  await unmount();
+});
+
+test("who left while the session was being archived stays where they went", async () => {
+  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
+  gateway.on("GET /api/sessions/s1/trace", { runs: [] });
+  const { result, unmount } = await open();
+  assert.deepEqual(await ledOnceGone("POST /api/sessions/s1/archive", { ok: true }, result.archive), []);
   await unmount();
 });
 

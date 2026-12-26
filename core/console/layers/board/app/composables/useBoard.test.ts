@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref, watch } from "vue";
-import { gateway, mountComposable, nuxt, settle, startEach, tick } from "../../../../test/composable.ts";
+import { gateway, ledOnceGone, mountComposable, nuxt, settle, startEach, tick } from "../../../../test/composable.ts";
 import { useBoard } from "./useBoard.ts";
 import { useBoardStats } from "./useBoardStats.ts";
 
@@ -480,6 +480,15 @@ test("657:C4 `sought` keeps its value until the answer asked under the new filte
   answer(cards(0));
   await settle();
   assert.equal(result.sought.value, true);
+  await unmount();
+});
+
+test("a type asked of the steward leads to their session who stayed on the board, not who left it meanwhile", async () => {
+  gateway.on("POST /api/boards/b1/types", { session: "s 4" });
+  const { result, unmount } = await open();
+  assert.equal(await result.askType(), true);
+  assert.deepEqual(nuxt.navigations.splice(0), ["/observability/sessions/s%204"]);
+  assert.deepEqual(await ledOnceGone("POST /api/boards/b1/types", { session: "s 4" }, result.askType), []);
   await unmount();
 });
 

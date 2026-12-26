@@ -3,7 +3,7 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, settle, startEach, tick } from "../../../../../test/composable.ts";
+import { gateway, ledOnceGone, settle, startEach, tick } from "../../../../../test/composable.ts";
 import { nuxt } from "../../../../../test/nuxt.ts";
 import LotRegion from "./LotRegion.vue";
 
@@ -402,6 +402,14 @@ test("663:C1 Enter sends {to} with blanks folded; done, the new name shows, the 
   assert.equal(text(m.find("[data-test=lot-name]")), "Lot neuf");
   assert.equal(nameField(m), null);
   assert.equal(active(), "lot-rename-edit");
+});
+
+test("who left while the lot was being renamed stays where they went: the address of their page is not replaced", async () => {
+  serveRename([lot("1.9.0")]);
+  const m = await region();
+  const input = await renaming(m);
+  await type(input, "Lot neuf");
+  assert.deepEqual(await ledOnceGone("POST /api/boards/flux/lots/1.9.0/rename", { board: "flux", lots }, () => press(input, "Enter")), []);
 });
 
 test("663:C5 a name taken meanwhile is refused once, under the field, the text kept", async () => {

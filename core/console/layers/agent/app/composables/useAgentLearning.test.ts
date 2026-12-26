@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, nuxt, startEach } from "../../../../test/composable.ts";
+import { gateway, ledOnceGone, mountComposable, nuxt, startEach } from "../../../../test/composable.ts";
 import { useAgentLearning } from "./useAgentLearning.ts";
 
 startEach(import.meta.url);
@@ -19,6 +19,12 @@ test("344:C3 a learning requested sends the Director's choice, closes the dialog
   result.form.value = { among: "all", last: 3 };
   await result.submit();
   assert.deepEqual(gateway.to("POST /api/agents/lead/learn")[1]?.body, { among: "all" });
+  await unmount();
+});
+
+test("who left while the learning was asked stays where they went", async () => {
+  const { result, unmount } = await mountComposable(() => useAgentLearning(ref("lead")));
+  assert.deepEqual(await ledOnceGone("POST /api/agents/lead/learn", { id: 12, learns: "lead", learns_name: "Ravel" }, result.submit), []);
   await unmount();
 });
 

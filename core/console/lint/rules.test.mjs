@@ -1,10 +1,11 @@
 // The files are given in memory under a path that says where they would live: the rules' scope depends on it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import stylelint from "stylelint";
-import { NARROW, ROOT, WHY, WIDE, plugin } from "./debussy.mjs";
+import { DOOR, NARROW, ROOT, WHY, WIDE, plugin } from "./debussy.mjs";
 import { declaredInterface, owners } from "./nuxt-maps.mjs";
 
 // An instance computes the configuration of a folder once: the tests share them.
@@ -376,6 +377,41 @@ test("a Nuxt UI component named by composition is refused, in the console and in
   assert.deepEqual((await eslintRules("layers/card/app/components/card/Good.vue", vue("const c = resolveComponent('UButton');\nconst n = 2;", "<component :is=\"c\" :title=\"`Un ${n}`\" />"))).filter((r) => r === U), []);
   const [r] = await installed.lintText(vue("const kind = 'Badge';", "<component :is=\"`U${kind}`\" />"), { filePath: resolve(EXTENSIONS, "some/debussy_some/console/app/components/Bad.vue") });
   assert.ok(r.messages.some((m) => m.ruleId === U));
+});
+
+/** How many times `lead-who-stayed` refuses `code` at `path`, linted by `engine`. */
+const taken = async (code, path, engine = eslint) => (await engine.lintText(code, { filePath: resolve(ROOT, path) }))[0].messages.filter((m) => m.ruleId === "debussy/lead-who-stayed").length;
+
+test("once a gesture was awaited, whatever the way, a bare navigateTo is refused, and so is the page noted then", async () => {
+  const gesture = (body) => taken(`export function useAny(api: (x: string) => Promise<string>) {\n  const lead = useLead();\n  return async (to: string, all: string[]) => { ${body} };\n}\n`, "app/composables/useAny.ts");
+  for (const body of [
+    "await api(to); await navigateTo(to);", "if (await api(to)) void navigateTo(to);", "await navigateTo(await api(to));", "for (const x of all) await api(x); return navigateTo(to);",
+    "try { await api(to); } catch { await navigateTo(to); }", "try { await api(to); } finally { void navigateTo(to); }", "void api(to).then(() => navigateTo(to));", "await api(to); const go = lead(); await go(to);",
+  ]) assert.equal(await gesture(body), 1, body);
+  for (const body of [
+    "const go = lead(); await api(to); await go(to);", "await navigateTo(to); await api(to);", "if (all.length) await api(to); else await navigateTo(to);",
+    "if (all.length) { await api(to); return; } await navigateTo(to);", "await api(to); return () => navigateTo(to);",
+  ]) assert.equal(await gesture(body), 0, `${body}: nothing was awaited on the way there`);
+  const written = (handler) => taken(vue("const api = () => Promise.resolve();", `<button @click="${handler}" />`), "app/pages/any.vue");
+  for (const handler of ["async () => { await api(); navigateTo('/'); }", "await api(); navigateTo('/')", "api().then(() => navigateTo('/'))"]) assert.equal(await written(handler), 1, handler);
+  assert.equal(await written("() => navigateTo('/')"), 0);
+  assert.equal(await taken(vue("const open = async () => { await $fetch('/api/some'); await navigateTo('/cards/1'); };"), "../../extensions/some/debussy_some/console/app/pages/some.vue", installed), 1, "an installed extension's");
+});
+
+test("each page whose gesture leads somewhere once answered notes where it is sent from: by a bare navigateTo it would be refused", async () => {
+  for (const path of ["board/app/pages/instance/boards/index.vue", "session/app/pages/observability/sessions/index.vue", "agent/app/pages/library/skills/index.vue", "agent/app/pages/library/skills/[name].vue"].map((p) => `layers/${p}`)) {
+    const page = readFileSync(resolve(ROOT, path), "utf8");
+    assert.match(page, /const lead = useLead\(\);[^]*const go = lead\(\)[^]*await go\(/, path);
+    assert.deepEqual([await taken(page, path), await taken(page.replace("await go(", "await navigateTo("), path)], [0, 1], path);
+  }
+});
+
+test("the door alone leads whoever comes, and no file is excepted that has no need of it", async () => {
+  for (const path of DOOR) {
+    const door = readFileSync(resolve(ROOT, path), "utf8");
+    assert.equal(await taken(door, path), 0, path);
+    assert.ok(await taken(door, path.replace(/[^/]+$/, "any.$&")), `${path} waits before it leads`);
+  }
 });
 
 test("an unescaped @ in a catalogue is refused, an escaped one passes", async () => {

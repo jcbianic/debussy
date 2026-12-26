@@ -1,5 +1,5 @@
 // The console's shell, seen as a person sees it (audit UX): the colour and the size of its words, the names of the folded sidebar, the new-card button
-// that covers nothing of a rail, a phone, an address no page has, and a board read in English.
+// that covers nothing of a rail, a phone, an address no page has, a board read in English, and an answer that comes once its reader has gone.
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -133,13 +133,19 @@ test("every link of the folded sidebar has an accessible name (UX 100)", EACH, a
   await page.close();
 });
 
+/** What a page asks of `address` is held until the call of what this gives. */
+async function hold(page, address) {
+  let go;
+  const held = new Promise((done) => { go = done; });
+  await page.route(address, async (route) => { await held; await route.continue(); });
+  return go;
+}
+
 /** A page as the server drew it: it has run no script before `run()`. */
 async function drawn(path) {
   const page = await context.newPage();
   await page.setViewportSize({ width: 1440, height: 900 });
-  let run;
-  const held = new Promise((done) => { run = done; });
-  await page.route("**/_nuxt/*.js", async (route) => { await held; await route.continue(); });
+  const run = await hold(page, "**/_nuxt/*.js");
   await page.goto(`${instance.url}${path}`, { waitUntil: "commit" });
   return { page, run };
 }
@@ -307,6 +313,32 @@ test("a page loaded anew is found where it was read, opened by its address or re
     const back = await page.evaluate(() => window.scrollY);
     assert.ok(Math.abs(back - place) <= 40, `${by}: back at ${back}, left at ${place}`);
     assert.equal(await read(), row, by);
+    await page.close();
+  }
+});
+
+test("a gesture answered late leads the reader who stayed to its page, never one who clicked elsewhere meanwhile, be that page there or still to come", EACH, async () => {
+  for (const reader of ["stayed", "gone", "going"]) {
+    const { id } = JSON.parse(instance.debussy("card", "create", "--title", "Une carte à archiver", "--json").stdout);
+    const { page } = await visit(`/cards/${id}`);
+    const archiving = `**/api/cards/${id}/archive`, answer = await hold(page, archiving);
+    const settings = page.locator(".fold__head", { hasText: "Réglages" });
+    if ((await settings.getAttribute("aria-expanded")) === "false") await settings.click();
+    await page.click("[data-test=archive]");
+    await page.press("[data-test=archive-reason]", "Enter");
+    await page.evaluate(() => { window.asked = []; window.useNuxtApp().$router.beforeEach((to) => { window.asked.push(to.path); }); });
+    const arrive = reader === "going" ? await hold(page, "**/_nuxt/*.js") : () => {};
+    if (reader !== "stayed") await page.click("[data-test=nav-organisation]");
+    if (reader === "gone") await page.waitForURL("**/agents");
+    const answered = page.waitForResponse(archiving);
+    answer();
+    await (await answered).finished();
+    await page.evaluate(() => fetch("/api/director").then((r) => r.text()));   // a whole round trip later, the gesture has led where it had to
+    if (reader === "going") assert.equal(new URL(page.url()).pathname, `/cards/${id}`, "the page clicked is still to come");
+    const to = reader === "stayed" ? "/observability/cards" : "/agents";
+    assert.deepEqual(await page.evaluate(() => window.asked), [to], reader);
+    arrive();
+    await page.waitForURL(`**${to}`);
     await page.close();
   }
 });

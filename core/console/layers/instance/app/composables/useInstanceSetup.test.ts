@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, nuxt, startEach } from "../../../../test/composable.ts";
+import { gateway, ledOnceGone, mountComposable, nuxt, startEach } from "../../../../test/composable.ts";
 import { useInstanceSetup } from "./useInstanceSetup.ts";
 
 startEach(import.meta.url);
@@ -43,6 +43,13 @@ test("421:C4 sending asks the proposal, reads the setup again and opens the subj
   assert.equal(gateway.to("GET /api/instance/setup").length, 2);
   assert.deepEqual(nuxt.navigations, ["/observability/sessions/s%209"]);
   assert.deepEqual([result.composing.value, result.draft.value], [false, ""]);
+  await unmount();
+});
+
+test("who left while the proposal was asked stays where they went", async () => {
+  gateway.on("GET /api/instance/setup", setup);
+  const { result, unmount } = await mountComposable(() => useInstanceSetup());
+  assert.deepEqual(await ledOnceGone("POST /api/instance/setup/sessions", { session: "s 9" }, result.ask), []);
   await unmount();
 });
 

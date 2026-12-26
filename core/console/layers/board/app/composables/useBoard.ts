@@ -83,11 +83,13 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
     await detail.refresh();
   };
 
+  const lead = useLead();
   const askType = () => asking.run(async () => {
+    const go = lead();
     const told = await api.askType(id.value, toBoardTypeRequest(newType.value), newType.value.files);
     typing.value = false;
     newType.value = emptyNewBoardType();
-    await navigateTo(sessionPath({ id: told.session }));
+    await go(sessionPath({ id: told.session }));
   });
 
   /** To await in `<script setup>` so that the first read is done on the server. */

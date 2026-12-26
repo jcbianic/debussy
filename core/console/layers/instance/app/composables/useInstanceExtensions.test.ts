@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, nuxt, startEach } from "../../../../test/composable.ts";
+import { gateway, ledOnceGone, mountComposable, nuxt, startEach } from "../../../../test/composable.ts";
 import { useInstanceExtensions } from "./useInstanceExtensions.ts";
 
 startEach(import.meta.url);
@@ -32,6 +32,13 @@ test("a conversation on one extension is told its name and the text, then its se
   assert.deepEqual(gateway.to("POST /api/instance/extensions/sessions")[0]!.body, { text: "Active-la", extension: "demo-off" });
   assert.deepEqual([result.draft.value, result.talking.value], ["", undefined]);
   assert.deepEqual(nuxt.navigations, ["/observability/sessions/s%207"]);
+  await unmount();
+});
+
+test("who left while the conversation was being opened stays where they went", async () => {
+  gateway.on("GET /api/instance/extensions", declared);
+  const { result, unmount } = await mountComposable(() => useInstanceExtensions());
+  assert.deepEqual(await ledOnceGone("POST /api/instance/extensions/sessions", { session: "s 7" }, result.ask), []);
   await unmount();
 });
 

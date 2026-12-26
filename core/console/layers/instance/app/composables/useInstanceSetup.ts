@@ -15,12 +15,14 @@ export function useInstanceSetup() {
     composing.value = true;
   };
   const close = () => { composing.value = false; };
+  const lead = useLead();
   const ask = () => asking.run(async () => {
+    const go = lead();
     const told = await api.startSetup(draft.value, await Promise.all(files.value.map(toUpload)));
     draft.value = ""; files.value = [];
     composing.value = false;
     await refresh();
-    await navigateTo(sessionPath({ id: told.session }));
+    await go(sessionPath({ id: told.session }));
   });
 
   /** To await in `<script setup>` so that the first read is done on the server. */

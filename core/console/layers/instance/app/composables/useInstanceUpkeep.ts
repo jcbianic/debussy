@@ -26,7 +26,8 @@ export function useInstanceUpkeep() {
   const draft = ref("");
   const files = ref<File[]>([]);
   const opening = useAct();
-  const start = () => opening.run(async () => { const t = await api.start(draft.value, await Promise.all(files.value.map(toUpload))); draft.value = ""; files.value = []; await navigateTo(sessionPath({ id: t.session })); });
+  const lead = useLead();
+  const start = () => opening.run(async () => { const go = lead(), t = await api.start(draft.value, await Promise.all(files.value.map(toUpload))); draft.value = ""; files.value = []; await go(sessionPath({ id: t.session })); });
   const again = useAct();
   const restart = () => again.run(async () => {
     try { await api.restart(); } catch (e) {

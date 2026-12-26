@@ -8,9 +8,10 @@ const catalogue = computed(() => skills.catalogue.value ?? []);
 const sources = computed(() => skills.sources.value ?? []);
 const found = computed(() => catalogue.value.some((s) => skillMatch(s, bar.filter.value)));
 const writing = ref(false);
+const lead = useLead();
 const write = async (name: string, description: string) => {
-  const made = await skills.write(name, description);
-  if (made) { writing.value = false; await navigateTo(skillPath(made.skill.name)); }
+  const go = lead(), made = await skills.write(name, description);
+  if (made) { writing.value = false; await go(skillPath(made.skill.name)); }
 };
 useHead({ title: () => t("agent.libraryPage.title") });
 </script>

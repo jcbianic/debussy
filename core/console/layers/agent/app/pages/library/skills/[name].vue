@@ -8,7 +8,8 @@ const name = computed(() => String(route.params.name));
 const skill = useSkill(name);
 const s = computed(() => skill.detail.value?.skill);
 const dropping = ref(false);
-const drop = async () => { if (await skill.drop()) { dropping.value = false; await navigateTo("/library/skills"); } };
+const lead = useLead();
+const drop = async () => { const go = lead(); if (await skill.drop()) { dropping.value = false; await go("/library/skills"); } };
 useHead({ title: name });
 await skill.ready;
 </script>

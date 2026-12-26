@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, nuxt, settle, startEach } from "../../test/composable.ts";
+import { gateway, ledOnceGone, mountComposable, nuxt, settle, startEach } from "../../test/composable.ts";
 import { useState } from "../../test/nuxt.ts";
 import { useEvolutionDialog } from "./useEvolutionDialog.ts";
 
@@ -22,6 +22,20 @@ test("the request is asked from the place it is given, then the Director is led 
   assert.deepEqual(nuxt.navigations, ["/cards/214?vue=echange"]);
   assert.equal(result.open.value, false);
   assert.equal(result.message.value, "");
+  await unmount();
+});
+
+test("the page the dialog leads from is the one it is sent on, whichever it was opened on; who left before the answer stays where they went", async () => {
+  own();
+  const made = { card: { id: 214 }, session: "s-214" };
+  gateway.on("POST /api/cards/requests", made);
+  const { result, unmount } = await mountComposable(() => useEvolutionDialog(() => "instance"));
+  nuxt.route.path = "/boards/self";
+  result.message.value = "Limite à 3";
+  assert.equal(await result.submit(), true);
+  assert.deepEqual(nuxt.navigations.splice(0), ["/cards/214?vue=echange"]);
+  result.message.value = "Limite à 4";
+  assert.deepEqual(await ledOnceGone("POST /api/cards/requests", made, result.submit), []);
   await unmount();
 });
 

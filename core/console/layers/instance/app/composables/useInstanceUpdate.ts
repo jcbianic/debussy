@@ -12,8 +12,10 @@ export function useInstanceUpdate() {
   const asking = useAct();
   const tongue = useTongue();
   const transition = useInstanceTransition();
+  const lead = useLead();
   async function applyInstanceUpdate(version?: string) {
     return asking.run(async () => {
+      const go = lead();
       try { await api.apply(version); } catch (e) {
         const refusal = instanceRefusal(e, "update", tongue.value);
         if (!refusal) throw e;
@@ -22,7 +24,7 @@ export function useInstanceUpdate() {
       }
       transition.value = { kind: "update", phase: "asked" };
       await refreshNuxtData("instance-upkeep");
-      await navigateTo("/instance");
+      await go("/instance");
     });
   }
 

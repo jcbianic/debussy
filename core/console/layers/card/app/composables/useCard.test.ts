@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
+import { gateway, ledOnceGone, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
 import { useCard } from "./useCard.ts";
 import { useCardDecide } from "./useCardDecide.ts";
 
@@ -216,5 +216,12 @@ test("667:C2 667:C7 the reason goes with the archiving; after a refusal the next
   assert.deepEqual(gateway.to("POST /api/cards/1/archive").map((c) => c.body), [{ reason: "en double" }, { reason: "en double" }]);
   assert.deepEqual(nuxt.navigations, ["/observability/cards"]);
   await settle();
+  await unmount();
+});
+
+test("who left while the card was being archived stays where they went", async () => {
+  gateway.on("GET /api/cards/1", { card: { board: "" } });
+  const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  assert.deepEqual(await ledOnceGone("POST /api/cards/1/archive", {}, () => result.archive("en double")), []);
   await unmount();
 });

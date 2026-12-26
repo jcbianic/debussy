@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, nuxt, settle, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, ledOnceGone, mountComposable, nuxt, settle, tick, startEach } from "../../../../test/composable.ts";
 import { LEDGER } from "../../../../app/utils/polling.ts";
 import { useInstanceUpkeep } from "./useInstanceUpkeep.ts";
 
@@ -88,6 +88,13 @@ test("a session started opens its page, and the draft is cleared", async () => {
   assert.deepEqual(gateway.to("POST /api/instance/sessions")[0]!.body, { text: "regarde le dépôt" });
   assert.equal(result.draft.value, "");
   assert.deepEqual(nuxt.navigations, ["/observability/sessions/s%207"]);
+  await unmount();
+});
+
+test("who left while the session was being started stays where they went", async () => {
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  const { result, unmount } = await open();
+  assert.deepEqual(await ledOnceGone("POST /api/instance/sessions", { session: "s 7" }, result.start), []);
   await unmount();
 });
 

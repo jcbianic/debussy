@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, nuxt, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, ledOnceGone, nuxt, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
 import { useInstance } from "./useInstance.ts";
 
 startEach(import.meta.url);
@@ -35,5 +35,17 @@ test("567:C1 an update refused NO_TAKER says it in the console's words, does not
   assert.deepEqual(nuxt.refreshed, [["instance-upkeep"]]);
   assert.deepEqual(nuxt.navigations, []);
   assert.equal((nuxt.states.get("instance-transition") as { value: unknown } | undefined)?.value ?? null, null);
+  await unmount();
+});
+
+test("an update asked leads to the instance's page from the one it is asked on, whichever the menu was opened on; who left before the answer stays where they went", async () => {
+  gateway.on("GET /api/instance", about("0.2.0"));
+  gateway.on("GET /api/instance/update", check("0.2.0"));
+  gateway.on("POST /api/instance/update", {});
+  const { result, unmount } = await mountComposable(() => useInstance());
+  nuxt.route.path = "/boards/self";
+  assert.equal(await result.apply(), true);
+  assert.deepEqual(nuxt.navigations.splice(0), ["/instance"]);
+  assert.deepEqual(await ledOnceGone("POST /api/instance/update", {}, result.apply), []);
   await unmount();
 });

@@ -9,9 +9,10 @@ const { ready, data, boards, unloaded, pending, error } = useBoardList(query);
 await ready;
 
 const creation = useBoardCreation();
+const lead = useLead();
 async function create() {
-  const session = await creation.submit();
-  if (session !== null) await navigateTo(sessionPath({ id: session }));
+  const go = lead(), session = await creation.submit();
+  if (session !== null) await go(sessionPath({ id: session }));
 }
 const own = computed(() => boardsOwn(boards.value));
 const ofPosts = computed(() => boardsOfPosts(boards.value));
