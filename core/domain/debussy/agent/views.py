@@ -268,7 +268,7 @@ class Owned(View):
 
 @dataclass(frozen=True)
 class Reached:
-    """An assignment an owner reaches (`Assignments.reach`): at `depth` 0 its own, below it a delegation. `parent` is the key of the
+    """An assignment an owner reaches (`Chains.reach`): at `depth` 0 its own, below it a delegation. `parent` is the key of the
     assignment it was delegated by (empty at depth 0). Its sessions, archived ones too, from the newest to the oldest."""
 
     depth: int
@@ -342,7 +342,7 @@ class AgentPersona(AgentLink):
 
 @dataclass(frozen=True)
 class Player:
-    """Who plays a session (`Assignments.players`): its agent, and what it works for in the end (`kernel.caller.Called.place`, empty when
+    """Who plays a session (`Chains.players`): its agent, and what it works for in the end (`kernel.caller.Called.place`, empty when
     no brick names it)."""
 
     persona: AgentPersona
@@ -559,7 +559,7 @@ class AgentAssignment(AssignmentView):
 
 
 class AgentAssignments(View):
-    """A page of an agent's assignments (`Assignments.agent_assignments`), newest first, and `total`, how many there are in all."""
+    """A page of an agent's assignments (`AgentTrace.assignments`), newest first, and `total`, how many there are in all."""
 
     assignments: list[AgentAssignment]
     total: int
@@ -578,7 +578,7 @@ class DelegationPartner(View):
 
 
 class AgentDelegations(View):
-    """An agent's delegations by partner (`Assignments.delegations`), over the whole history, in one read: `given` and `received`, as
+    """An agent's delegations by partner (`AgentTrace.delegations`), over the whole history, in one read: `given` and `received`, as
     `AgentCounts` says them, and `partners`, one line each whichever way they went, the most delegations first."""
 
     given: int
@@ -797,7 +797,7 @@ class RunsToSolve(View):
 
 
 class AgentCosts(View):
-    """What an agent's sessions cost, as `Assignments.costs` answers it: the window it read (`since`, `until`: days; `since` empty when
+    """What an agent's sessions cost, as `AgentTrace.costs` answers it: the window it read (`since`, `until`: days; `since` empty when
     it began with the first session), the version it was filtered to (None: all), the distribution, the sessions one by one (`points`, the oldest first) and the series; then what the agent
     cost in all: its own sessions (`own_usd`) and its delegations (`delegated_usd`, by agent delegated to in `delegations`, each tree
     whole: what it delegated in its turn is in it); then how many runs its assignments take to be resolved (`runs`)."""
@@ -818,7 +818,7 @@ class AgentCosts(View):
 class AgentCounts(View):
     """What the tabs of an agent's page count that the page does not carry, exact counts of the ledger: `given` and `received`."""
 
-    missions: int = 0  # its assignments, archived ones too: `Assignments.agent_assignments(among="own")` pages them
+    missions: int = 0  # its assignments, archived ones too: `AgentTrace.assignments(among="own")` pages them
     versions: int = 0
     given: int = 0
     received: int = 0  # its assignments that are delegations (a part of its assignments): `among="received"`
@@ -1174,7 +1174,7 @@ class AgentEdited(View):
 
 class AgentDetail(View):
     """One agent: its identity as the instance declares it and its versions, newest first; its assignments are paged apart
-    (`Assignments.agent_assignments`), `counts` says how many each tab holds. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
+    (`AgentTrace.assignments`), `counts` says how many each tab holds. An agent nobody declares (`agent.declared_by` empty: its file is gone, or a brick above alone declares it) is read by its
     assignments."""
 
     agent: AgentView
@@ -1219,7 +1219,7 @@ class AgentCreated(View):
 
 
 class AgentMerge(View):
-    """An agent merged into another (`Assignments.merge`): `source` and `into`, each with its name; the ids of the `assignments`
+    """An agent merged into another (`Merges.merge`): `source` and `into`, each with its name; the ids of the `assignments`
     that took the role of `into`, how many `sessions` went with them; the open assignments of a brick above
     (those with no thread) that moved as they were (`open`); the threads put aside before (`retired`); whether the source's file was
     deleted; and whether it was `applied`."""

@@ -49,7 +49,7 @@ What a kind composes besides:
     .moved(line)                    the version the source holds when the line's path differs there, as shown; empty otherwise
     .changes(line)                  the files that differ between the line's version and the source's
 
-Each kind is declared by its owner: `Skills` (`library/skills.py`), `Templates` (Agent's), `Avatars` and `Personas` (`library/avatars.py`, `library/personas.py`: `Upstream.avatars`, `Upstream.personas`), `Boards` (`board/files.py`)
+Each kind is declared by its owner: `Skills` (`library/skills.py`), `Templates` (Agent's), `Avatars` and `Personas` (`library/avatars.py`, `library/personas.py`: `Upstream.avatars`, `Upstream.personas`), `BoardTemplates` (`board/templates.py`)
 and `Copied` (`instance/copied.py`). `build.py` builds the instance's `Upstream` with `wire(settings)` and hands it to Agent, Board and the instance module."""
 
 from __future__ import annotations

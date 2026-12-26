@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from contextlib import AbstractContextManager
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -29,15 +28,20 @@ from debussy.card import journal as j
 from debussy.card import lines as ln
 from debussy.card import model as d
 from debussy.card import proposals as pr
+from debussy.card import workplace as wp
+from debussy.card.board import Board as Boards
+from debussy.card.diffs import Diffs
+from debussy.card.homes import Homes
 from debussy.card.journal import Words, declared_type
 from debussy.card.model import CardEntry
 from debussy.card.reading import Reading
+from debussy.card.store import CardStore
 from debussy.card.views import Deposited, DepositedFile, Handoff, Produced, Pruned, RecipeRun
 from debussy.cycle import ArtifactTypeView, Cycles, Facts
-from debussy.journal import Entry
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.worksite import Changes, Worksites
+from debussy.kernel.errors import invalid, not_found, refused
+from debussy.worksite import Worksites
 
 RECIPES = "recipes"
 REVISION_LINES_MAX = 5_000  # a text longer than this, either version, is served without its revision: a line diff is quadratic at worst
@@ -50,34 +54,21 @@ class Deposits:
         lock: Any,
         artifacts: Artifacts,
         worksite: Worksites,
-        transaction: Callable[[], AbstractContextManager[Any]],
+        store: CardStore,
+        journals: Journal,
+        boards: Boards,
+        homes: Homes,
+        diffs: Diffs,
         *,
-        need: Callable[[str], CardEntry],
-        card: Callable[[int], CardEntry | None],
-        words: Callable[[CardEntry], Words],
-        own: Callable[[str, Caller], None],
-        live: Callable[[str], CardEntry],
         cycle_for: Callable[[str], Cycles],
-        where: Callable[[CardEntry, ArtifactTypeView, str], tuple[str, Path, Path]],
-        changes: Callable[[CardEntry, Sequence[Entry], Mapping[int, Artifact]], tuple[Changes, str]],
-        write: Callable[[Entry], Entry],
         clock: Callable[[], str],
     ):
-        """What `Cards` hands it. Read under the lock: `need`, the card of a key (not found: `UNKNOWN`); `live`, the same, refused when
-        archived; `card`, the card of a number, None when it is gone; `words`, what the card's board and type declare now (none on no
-        board, or one that no longer reads); `write`, a line of its journal, in the transaction `transaction` opens. With the lock released:
-        `own`, a session refused the card of another (ADR 0047); `where`, the home, the work folder and the `cwd` a type's command runs in;
-        `changes`, the diff of the card's branch as git says it now, and what stops it (empty: nothing)."""
-        self._reading, self._lock, self._artifacts, self._worksite, self._transaction = reading, lock, artifacts, worksite, transaction
-        self._need, self._card, self._words, self._own, self._live = need, card, words, own, live
-        self._cycle_for, self._where, self._changes, self._write, self._clock = cycle_for, where, changes, write, clock
-
-    def _cycles(self, c: CardEntry) -> Cycles | None:
-        """The card's board's cycles; None on no board, or while its definition no longer reads."""
-        try:
-            return self._cycle_for(c.board) if c.board else None
-        except DomainError:
-            return None
+        """The objects `Cards` holds: `reading`, `store`, `artifacts` and `journals`, read and written under the lock, in one transaction; with the
+        lock released, `homes`, a session refused the card of another (ADR 0047), `boards`, asked the repositories of the card's board, and `diffs`,
+        what the card's branch holds as git says it now."""
+        self._reading, self._lock, self._artifacts, self._worksite = reading, lock, artifacts, worksite
+        self._store, self._journals, self._boards, self._homes, self._diffs = store, journals, boards, homes, diffs
+        self._cycle_for, self._clock = cycle_for, clock
 
     def deposit(
         self,
@@ -99,9 +90,9 @@ class Deposits:
         replaces nothing; the last version of a type is the one the card shows. `interactive`: the deposit suspends the verdict until it
         is answered, which its type allows (`interactive` optional or always; an always type is interactive with no flag), or it is
         refused."""
-        self._own(key, caller)
+        self._homes.own(key, caller)
         with self._lock:
-            c = self._live(key)
+            c = self._reading.live(key)
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = j.free_type(type, link=bool(url.strip())) or self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
@@ -148,7 +139,7 @@ class Deposits:
         `DIFF_FILE` or `DIFF_LINE`). Returns the commit read and the deposits with their anchors printed."""
         with self._lock:
             journal, held = self._reading.journal(c.id)
-        changes, gap = self._changes(c, journal, held)
+        changes, gap = self._diffs._changes(c, journal, held)
         if changes.branch and not (changes.commit and (commit.startswith(changes.commit) or changes.commit.startswith(commit))):
             raise refused(
                 "COMMIT",
@@ -172,8 +163,8 @@ class Deposits:
         """What a deposit prepared (`ready`) writes, in one transaction: a line of the journal and a row of the table each, or none. The one
         write of a deposit, by hand (`deposit`) or by a recipe (`produce`, whose `made` the lines carry)."""
         added = []
-        with self._lock, self._transaction():
-            c = self._live(key)
+        with self._lock, self._store.transaction():
+            c = self._reading.live(key)
             if FORMS[
                 a.form
             ].boxes:  # `reopen` and `dropped` against the version current under the lock, not the one a send has just changed
@@ -181,7 +172,7 @@ class Deposits:
                 for name, what in ready:
                     boxes.rewrites(rows, j.box_given(lines, rows), Artifact(0, "", caller, name, what))
             for name, what in ready:
-                e = self._write(j.deposit(c.id, self._clock(), caller, name, a.id, c.state, made))
+                e = self._journals.write(j.deposit(c.id, self._clock(), caller, name, a.id, c.state, made))
                 assert e.id is not None
                 added.append(self._artifacts.add(f"card:{c.id}", e.id, e.at, e.actor, e.text, what))
         return j.artifacts([], {x.place: x for x in added}, Words(types=(a,)), self._reading.names([caller]))
@@ -191,7 +182,7 @@ class Deposits:
         run in the card's worksite, out of the repository's tree (it does not dirty it, and goes with the card), the folder it runs in. The
         queue is the CLI's to ask: the recipe takes minutes. Refused `RECIPE` on a type with no recipe or a server, which the Director
         launches; `NO_BOARD`; not found without a worksite or a folder (`RECIPE_CWD`)."""
-        self._own(key, caller)
+        self._homes.own(key, caller)
         c, a = self._recipe_of(key, type)
         home, _, folder = self._where(c, a, "RECIPE_CWD")
         parent = Path(home) / RECIPES
@@ -202,7 +193,7 @@ class Deposits:
     def _recipe_of(self, key: str, type: str) -> tuple[CardEntry, ArtifactTypeView]:
         """The live card and its artifact type `type`, which has a recipe and is captures or a file, read under the lock."""
         with self._lock:
-            c = self._live(key)
+            c = self._reading.live(key)
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de recette (son board en déclare les types)")
             a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
@@ -211,13 +202,27 @@ class Deposits:
             raise refused("RECIPE", f"« {a.label} » : {why}")
         return c, a
 
+    def _where(self, c: CardEntry, a: ArtifactTypeView, code: str) -> tuple[str, Path, Path]:
+        """Where the command of artifact type `a` runs on card `c`: the home of its worksite, the work folder of the type's repository (the
+        tree's root) and its `cwd` in it. Not found: `WORKSITE` with no worksite, `code` when the repository is gone from the board or the
+        folder is not there (a server's `SERVER_CWD`, a recipe's `RECIPE_CWD`). Called with the lock released."""
+        home, work = wp.folder(self._worksite, self._boards, c, a)
+        if not home:
+            raise not_found("WORKSITE", f"carte {c.id} : pas de dossier de travail, rien n'y tourne")
+        if work is None:
+            raise not_found(code, f"« {a.label} » tourne dans le dépôt {a.repository!r}, que le board ne déclare plus")
+        folder = work / a.cwd if a.cwd else work
+        if not folder.is_dir():
+            raise not_found(code, f"le dossier {folder} n'existe pas : le worktree de la carte est-il là ?")
+        return home, work, folder
+
     def produce(self, key: str, type: str, job: int, caller: Caller = DIRECTOR) -> Produced:
         """What the recipe of `type` wrote, deposited (ADR 0099): a version of the type at the commit Debussy reads of the tree now, with the
         recipe and the job on its line. Checks, in order, each refused with nothing written: the job is one of the sessions of the card and
         its delegations and has ended (`JOB`), with 0 (`FAILED`); its command is the recipe's as the board says it now, its `{out}` under the
         card's recipes and its folder the recipe's (`MOVED`); the tree is read (`TREE`) and clean (`DIRTY`); then the form's checks, which
         include the manifest's commit (`COMMIT`). Git and the media are read with the lock released."""
-        self._own(key, caller)
+        self._homes.own(key, caller)
         c, a = self._recipe_of(key, type)
         _, jobs = self._reading.work(self._reading.reach(c.id).sessions)
         ran = next((x for x in jobs if x.id == job), None)
@@ -253,24 +258,24 @@ class Deposits:
         `pruned` of the journal says which, by whom and when; pruning again drops nothing and writes nothing. The files go once the line
         is written, the lock released. A gesture free of the instance's `[archive] prune`, which only says whether the archivist is told
         to do it by itself (ADR 0056, D4)."""
-        self._own(key, caller)
-        with self._lock, self._transaction():
-            c = self._need(key)
+        self._homes.own(key, caller)
+        with self._lock, self._store.transaction():
+            c = self._reading.need(key)
             journal, held = self._reading.journal(c.id)
-            cycles = self._cycles(c)
+            cycles = self._reading.cycles(c)
             if c.archived_at is None and not (cycles and cycles.cards.outcome(c.state)):
                 raise refused("NOT_FINISHED", f"carte {c.id} en cours : on n'élague que les artefacts d'une carte finie, ou archivée")
             if recap.last(journal) is None:
                 raise refused(
                     "NO_RECAP", f"carte {c.id} sans récap : il se garde d'abord (`debussy card recap`), l'élagage ne se défait pas"
                 )
-            words = self._words(c)
+            words = self._reading.words_of(c)
             plan = prune.droppable([t for g in j.groups(journal, held, words, {}) for t in g.types])
             if plan.dropped:
                 text = f"{len(plan.dropped)} fichier{'s' * (len(plan.dropped) > 1)} retiré{'s' * (len(plan.dropped) > 1)}"
                 text += f", {len(plan.kept)} gardé{'s' * (len(plan.kept) > 1)} : commenté{'s' * (len(plan.kept) > 1)}" if plan.kept else ""
                 data = {"lines": ",".join(map(str, plan.dropped))}
-                said = self._write(Entry(d.owner(c.id), self._clock(), caller, "pruned", text, data=data, state=c.state))
+                said = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "pruned", text, data=data, state=c.state))
                 self._artifacts.prune(f"card:{c.id}", plan.dropped, said.id or 0)
         self._artifacts.drop(f"card:{c.id}", plan.dropped)
         return Pruned(card=c.id, dropped=plan.dropped, kept=plan.kept)
@@ -278,7 +283,7 @@ class Deposits:
     def artifact(self, key: str, n: str) -> ArtifactFile:
         """Where the file of the artifact at line `n` of the card's journal is kept, and the name it was deposited with."""
         with self._lock:
-            c = self._need(key)
+            c = self._reading.need(key)
             a = self._reading.held(c.id).get(int(n)) if n.isdigit() else None
         if a is None:
             raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n!r}")
@@ -305,10 +310,10 @@ class Deposits:
         """The lines of artifact `n`, its card, and the artifact of the version just before it with that version's number (`previous`).
         The journal's seals are read under the lock, as `deposited` does, the file with it released."""
         with self._lock:
-            c = self._need(key)
+            c = self._reading.need(key)
             journal, held = self._reading.journal(c.id)
             a = held.get(n)
-            words = self._words(c)
+            words = self._reading.words_of(c)
             back = None if a is None else pr.previous(a, held.values(), j.seals(journal, words))
         if a is None:
             raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n}")
@@ -337,9 +342,9 @@ class Deposits:
         no last version: each of its addresses is one, and all of them are given, a line each (`versions`). The rows are read under the lock, the files with it released. Nothing deposited, or a file gone (pruned, removed
         by hand), is not found."""
         with self._lock:
-            c = self._need(key)
+            c = self._reading.need(key)
             journal, held = self._reading.journal(c.id)
-            words = self._words(c)
+            words = self._reading.words_of(c)
         if version < 0:
             raise invalid("VERSION", f"la version se compte à partir de 1 (0 : la dernière), pas {version}")
         found = versions([a for a in held.values() if a.deposit.type == type], j.seals(journal, words)).get(type, [])
@@ -380,10 +385,10 @@ class Deposits:
         out: list[Handoff] = []
         with self._lock:
             for n in ids:
-                c = self._card(n)
+                c = self._store.card(n)
                 if c is None:
                     continue
-                words = self._words(c)
+                words = self._reading.words_of(c)
                 kind = next((t for t in words.types if t.handoff), None)
                 if kind is None:
                     continue

@@ -230,7 +230,7 @@ def test_a_paused_card_is_not_started_by_the_pass_and_takes_no_place(aside):
 
 
 def test_a_card_resumed_takes_its_turn_by_its_number_not_the_place_it_had(aside):
-    aside.boards.set_capacity("pause", SetCapacity(value=1))
+    aside.boards.pace.set_capacity("pause", SetCapacity(value=1))
     first, second, third = new(aside), new(aside), new(aside)
     aside.cards.set(str(first), Change.aside())  # it was working: it finishes, and holds no place meanwhile
     assert aside.cards.reads.on_board("pause").turns.active == []
@@ -241,7 +241,7 @@ def test_a_card_resumed_takes_its_turn_by_its_number_not_the_place_it_had(aside)
 
 
 def test_a_paused_card_does_not_hold_its_place_and_resumed_it_queues_by_number(aside):
-    aside.boards.set_capacity("pause", SetCapacity(value=1))
+    aside.boards.pace.set_capacity("pause", SetCapacity(value=1))
     first, second = new(aside), new(aside)
     assert aside.cards.reads.on_board("pause").turns.queue == [second]
     aside.cards.set(str(second), Change.aside())
@@ -256,13 +256,13 @@ def test_a_paused_card_does_not_hold_its_place_and_resumed_it_queues_by_number(a
 @pytest.mark.parametrize("level", ["board", "state"])
 def test_a_card_resumed_under_a_board_or_a_state_still_paused_stays_in_line_for_that_reason(aside, level):
     if level == "state":  # a card that enters a paused state queues there: put aside, it still does
-        aside.boards.set_pause("pause", SetPause(state="framing", paused=True))
+        aside.boards.pace.set_pause("pause", SetPause(state="framing", paused=True))
     aside.paused = True
     c = new(aside)
     aside.paused = False
     aside.cards.set(str(c), Change.aside())
     if level == "board":
-        aside.boards.set_pause("pause", SetPause(paused=True))
+        aside.boards.pace.set_pause("pause", SetPause(paused=True))
     aside.cards.set(str(c), Change.aside(on=False))
     [w] = aside.cards.reads.waiting("pause").cards
     assert (w.card, w.reason) == (c, "paused")
@@ -273,9 +273,9 @@ def test_a_card_resumed_under_a_board_or_a_state_still_paused_stays_in_line_for_
 
 def test_the_cost_of_a_card_is_the_ledger_s_whatever_the_pause(aside):
     c = new(aside)
-    before = aside.cards.cost(str(c))
+    before = aside.cards.trace.cost(str(c))
     aside.cards.set(str(c), Change.aside())
-    assert aside.cards.cost(str(c)) == before
+    assert aside.cards.trace.cost(str(c)) == before
 
 
 def test_the_cards_put_aside_are_listed_alone_those_done_or_archived_left_out(aside):
@@ -341,14 +341,14 @@ def test_the_director_still_converses_about_a_card_put_aside(aside):
 def test_the_time_a_card_is_put_aside_is_the_directors_wait_in_its_timeline(aside):
     c = new(aside)
     rest(aside, c)
-    assert aside.cards.timeline(str(c)).split.wait_s == 0
+    assert aside.cards.trace.timeline(str(c)).split.wait_s == 0
     aside.cards.set(str(c), Change.aside())
     for _ in range(60):
         aside.clock()
-    t = aside.cards.timeline(str(c))
+    t = aside.cards.trace.timeline(str(c))
     assert t.split.wait_s > 0 and t.waiting_s == 0  # an aside card awaits no verdict
     aside.cards.set(str(c), Change.aside(on=False))
-    assert aside.cards.timeline(str(c)).split.wait_s >= t.split.wait_s
+    assert aside.cards.trace.timeline(str(c)).split.wait_s >= t.split.wait_s
 
 
 def test_putting_a_card_aside_is_no_intervention_on_its_work():

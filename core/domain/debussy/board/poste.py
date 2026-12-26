@@ -87,7 +87,7 @@ def addressed(value: object) -> tuple[str, str] | None:
 
 @lru_cache(maxsize=64)
 def _board_table(text: str) -> Mapping[str, object]:
-    """The `[board]` table of a file, read once per text (as `service._parsed` reads a definition): the pass asks it of every file at each
+    """The `[board]` table of a file, read once per text (as `reading.parsed` reads a definition): the pass asks it of every file at each
     pass. Shared by its callers, so read-only."""
     try:
         head = tomllib.loads(text).get("board")

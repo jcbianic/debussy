@@ -194,8 +194,8 @@ def test_a_board_of_post_has_no_repository_to_designate_a_clone_of_or_to_read_is
     post = world.post_of()
     for verb in (
         lambda: world.boards.designate(post, "/tmp/x"),
-        lambda: world.boards.group(post, GroupIssues(id="a", label="A")),
-        lambda: world.boards.ungroup(post, "a"),
+        lambda: world.boards.issue_groups.set(post, GroupIssues(id="a", label="A")),
+        lambda: world.boards.issue_groups.remove(post, "a"),
     ):
         assert kind_of(verb) == (Kind.REFUSED, "MODEL")
     assert world.boards.designate("livraison", "/tmp/x").path == "/tmp/x"
@@ -206,7 +206,7 @@ def test_a_board_that_says_steward_false_after_its_conversations_began_has_them_
     world.boards.tell("livraison", "bonjour")
     world.define("livraison", TWO.replace('name = "Livraison"', 'name = "Livraison"\nsteward = false'))
     a = next(a for a in world.assignments.owned_by(["board:livraison"])["board:livraison"].assignments if a.name == "steward-livraison")
-    assert world.boards._birth_of(world.boards._store.board("livraison"), a) is None
+    assert world.boards._handover._birth_of(world.boards._store.board("livraison"), a) is None
 
 
 def test_the_relief_of_a_board_steward_is_found_by_its_thread_whatever_its_assignment_is_called(world):
@@ -215,7 +215,7 @@ def test_the_relief_of_a_board_steward_is_found_by_its_thread_whatever_its_assig
     world.ledger.db.execute("UPDATE assignments SET name = 'autre' WHERE name = 'steward-livraison'")
     a = next(a for a in world.assignments.owned_by(["board:livraison"])["board:livraison"].assignments if a.name == "autre")
     assert a.thread == "steward"
-    birth = world.boards._birth_of(world.boards._store.board("livraison"), a)
+    birth = world.boards._handover._birth_of(world.boards._store.board("livraison"), a)
     assert birth is not None and birth.thread == "steward"
     assert [c.name for c in world.boards.steward_conversations("livraison")] == ["autre"]
 

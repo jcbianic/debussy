@@ -1,4 +1,4 @@
-"""A board's column and the engine's line read what works for its cards through `Assignments.reach`: the reads of the ledger do not
+"""A board's column and the engine's line read what works for its cards through `Chains.reach`: the reads of the ledger do not
 grow with the delegations below the cards, at equal cards. Through the interface, on an in-memory ledger."""
 
 import pytest
@@ -68,10 +68,10 @@ def test_the_reads_of_the_board_and_of_the_line_do_not_depend_on_the_delegations
         delegate(world, card, depth=2, n=1)
     many = (len(queries(world, lambda: world.cards.reads.on_board("col"))), len(queries(world, lambda: line(world))))
     assert many == few
-    assert world.assignments.reach([f"card:{cards[0]}"], 8)[f"card:{cards[0]}"].below()
+    assert world.assignments.chains.reach([f"card:{cards[0]}"], 8)[f"card:{cards[0]}"].below()
 
 
-ACTS = (lambda w, c: w.cards._reading.reach(c), lambda w, c: w.cards.tree(str(c)))
+ACTS = (lambda w, c: w.cards._reading.reach(c), lambda w, c: w.cards.trace.tree(str(c)))
 
 
 def test_the_reads_of_a_card_s_reach_and_tree_do_not_depend_on_the_depth_of_its_delegations(world):
@@ -95,7 +95,7 @@ def test_the_reads_of_the_board_s_stats_depend_on_neither_the_missions_nor_the_s
 
 
 # Counted on `next` before the reads were batched (the same fixtures, `queries`): the board 43 whole, 38 by search, 53 by agent; a card's page 46 when it
-# waits, and one more since, the board's lots, that the rail offers. A reach is what one `Assignments.reach` costs, measured here.
+# waits, and one more since, the board's lots, that the rail offers. A reach is what one `Chains.reach` costs, measured here.
 BOARD_WHOLE, BOARD_BY_SEARCH, BOARD_BY_AGENT, PAGE_IN_LINE = 43, 38, 53, 47
 PAGE_AT_WORK = 66  # counted since its reach is read once, for what works and for who intervened, and the trees of its sessions together
 RE_READ = 3  # what the page reads of a card's own journal twice: the weighed lines, its deposits and where it says it is
@@ -103,7 +103,7 @@ LISTING = 1  # the board's line, listed once more under a filter
 
 
 def one_reach(world, card: int) -> int:
-    return len(queries(world, lambda: world.assignments.reach([f"card:{card}"], 8)))
+    return len(queries(world, lambda: world.assignments.chains.reach([f"card:{card}"], 8)))
 
 
 @pytest.mark.parametrize("n", [1, 10])
@@ -114,7 +114,7 @@ def test_the_reads_of_the_board_whole_are_a_constant_no_higher_than_before_card_
 
 
 def test_a_filtered_board_reads_the_whole_line_for_the_price_of_one_reach_even_with_a_split_drawn(world):
-    world.boards.set_capacity("col", SetCapacity(value=1))
+    world.boards.pace.set_capacity("col", SetCapacity(value=1))
     for i in range(4):
         world.cards.create(NewCard(title=f"Carte {i}", board="col"))
     reach = one_reach(world, 1)  # the work of one card, read from the line: a constant, whatever the cards
@@ -128,7 +128,7 @@ def test_a_filtered_board_reads_the_whole_line_for_the_price_of_one_reach_even_w
 
 
 def test_the_page_of_a_card_in_line_reads_one_reach_more_than_before_card_234(world):
-    world.boards.set_capacity("col", SetCapacity(value=1))
+    world.boards.pace.set_capacity("col", SetCapacity(value=1))
     working = world.cards.create(NewCard(title="Au travail", board="col")).id
     waiting = world.cards.create(NewCard(title="En file", board="col")).id
     assert len(queries(world, lambda: world.cards.get(str(waiting)))) <= PAGE_IN_LINE + one_reach(world, working) + RE_READ
@@ -149,24 +149,24 @@ def test_the_page_of_a_card_at_work_reads_its_reach_once_and_one_line_more_for_e
 
 
 def asked_labels(world, monkeypatch) -> list[str]:
-    """The owners whose sessions' labels `Assignments.labels` is asked from now on, in the order asked."""
+    """The owners whose sessions' labels `Chains.labels` is asked from now on, in the order asked."""
     asked: list[str] = []
-    labels = world.assignments.labels
+    labels = world.assignments.chains.labels
 
     def spy(owners):
         asked.extend(owners)
         return labels(owners)
 
-    monkeypatch.setattr(world.assignments, "labels", spy)
+    monkeypatch.setattr(world.assignments.chains, "labels", spy)
     return asked
 
 
 def test_the_line_reads_who_works_without_the_labels_of_their_sessions(world, monkeypatch):
-    world.boards.set_capacity("col", SetCapacity(value=1))
+    world.boards.pace.set_capacity("col", SetCapacity(value=1))
     working = world.cards.create(NewCard(title="Au travail", board="col")).id
     waiting = world.cards.create(NewCard(title="En file", board="col")).id
     world.cards.sweep()
-    handler = world.assignments.reach([f"card:{working}"], 8)[f"card:{working}"].assignment().key
+    handler = world.assignments.chains.reach([f"card:{working}"], 8)[f"card:{working}"].assignment().key
     asked = asked_labels(world, monkeypatch)
     world.cards.create(NewCard(title="En file aussi", board="col"))  # the ledger moved: the pass runs
     assert world.cards.sweep().started == [] and asked == []  # who works and who waits: no label is shown

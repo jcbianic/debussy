@@ -310,11 +310,11 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/board/{board}/clone", response_model=CloneTree)
     def board_clone(board: str, repository: str = "") -> CloneTree:
-        return bricks().cards.clone(board, repository)
+        return bricks().cards.clones.tree(board, repository)
 
     @r.post("/board/{board}/clone/tidy", response_model=CloneTidied)
     def board_clone_tidy(board: str, body: Tidy, who: Who, repository: str = "") -> CloneTidied:
-        return bricks().cards.tidy(board, body.branches, repository, who)
+        return bricks().cards.clones.tidy(board, body.branches, repository, who)
 
     @r.get("/board/{board}/stays", response_model=BoardStays)
     def board_stays(board: str) -> BoardStays:
@@ -330,15 +330,15 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/board/{board}/issues", response_model=ArmableIssues)
     def armable_issues(board: str, group: str = "", fresh: bool = Query(False)) -> ArmableIssues:
-        return bricks().cards.armable(board, group, fresh)
+        return bricks().cards.arming.issues(board, group, fresh)
 
     @r.get("/board/{board}/pulls", response_model=ArmablePulls)
     def armable_pulls(board: str, group: str = "", fresh: bool = Query(False)) -> ArmablePulls:
-        return bricks().cards.pullables(board, group, fresh)
+        return bricks().cards.arming.pulls(board, group, fresh)
 
     @r.get("/board/{board}/pull", response_model=ArmablePull)
     def armable_pull(board: str, address: str) -> ArmablePull:
-        return bricks().cards.pullable(board, address)
+        return bricks().cards.arming.pull(board, address)
 
     @r.get("/home", response_model=SessionHome)
     def session_home(session: str) -> SessionHome:
@@ -350,11 +350,11 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/{id}/diff", response_model=CardDiff)
     def diff(id: str, pull: int = 0) -> CardDiff:
-        return bricks().cards.diff(id, pull)
+        return bricks().cards.diffs.diff(id, pull)
 
     @r.get("/{id}/timeline", response_model=Timeline)
     def card_timeline(id: str) -> Timeline:
-        return bricks().cards.timeline(id)
+        return bricks().cards.trace.timeline(id)
 
     @r.get("/{id}/recap", response_model=RecapView | None)
     def card_recap(id: str) -> RecapView | None:
@@ -366,23 +366,23 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/{id}/cost", response_model=CardCost)
     def card_cost(id: str) -> CardCost:
-        return bricks().cards.cost(id)
+        return bricks().cards.trace.cost(id)
 
     @r.get("/{id}/delegations", response_model=CardDelegations)
     def card_delegations(id: str) -> CardDelegations:
-        return bricks().cards.delegations(id)
+        return bricks().cards.trace.delegations(id)
 
     @r.get("/{id}/relations", response_model=CardRelations)
     def card_relations(id: str) -> CardRelations:
-        return bricks().cards.relations(id)
+        return bricks().cards.trace.relations(id)
 
     @r.get("/{id}/instruments", response_model=CardInstruments)
     def card_instruments(id: str, party: str = "") -> CardInstruments:
-        return bricks().cards.instruments(id, party)
+        return bricks().cards.trace.instruments(id, party)
 
     @r.get("/{id}/tree", response_model=Tree)
     def card_tree(id: str) -> Tree:
-        return bricks().cards.tree(id)
+        return bricks().cards.trace.tree(id)
 
     @r.post("/{id}/title", response_model=CardView)
     def rename_card(id: str, body: Title, who: Who) -> CardView:
@@ -485,7 +485,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/{id}/links", response_model=CardLinks)
     def card_links(id: str, fresh: bool = Query(False)) -> CardLinks:
-        return bricks().cards.links(id, fresh)
+        return bricks().cards.diffs.links(id, fresh)
 
     @r.post("/{id}/journal", response_model=Written)
     def write_card_journal(id: str, body: Write, who: Who) -> Written:

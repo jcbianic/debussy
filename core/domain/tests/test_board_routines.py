@@ -177,7 +177,7 @@ OFF = BOARD + '[[routines]]\nid = "relance"\nevery = "1h"\ntitle = "Relance"\non
 
 
 def one_state(world):
-    (s,) = world.boards.routines("hyg").routines
+    (s,) = world.boards.routines.on_board("hyg").routines
     return s
 
 
@@ -187,7 +187,7 @@ def test_a_routine_declared_off_opens_nothing_until_it_is_switched_on(world):
     assert world.boards.sweep().opened == []
     s = one_state(world)
     assert (s.on, s.held, s.why, s.off_by, s.off_at) == (False, "off", "jamais allumée : son fichier la déclare coupée", "", "")
-    assert world.boards.switch_routine("hyg", "relance", True).on is True
+    assert world.boards.routines.switch("hyg", "relance", True).on is True
     world.at = "2026-11-10T12:00:00Z"  # the pass comes back to it by its age (ADR 0087, D7)
     assert len(world.boards.sweep().opened) == 1
 
@@ -195,20 +195,20 @@ def test_a_routine_declared_off_opens_nothing_until_it_is_switched_on(world):
 def test_a_switch_off_says_who_and_why_and_switching_on_erases_it(world):
     world.define("hyg", OFF.replace("on = false\n", ""))
     world.at = "2026-11-10T10:00:00Z"
-    s = world.boards.switch_routine("hyg", "relance", False, director("alice"), why="  plus rien à prendre  ")
+    s = world.boards.routines.switch("hyg", "relance", False, director("alice"), why="  plus rien à prendre  ")
     assert (s.off_by, s.off_by_name, s.off_why, s.off_at) == ("director:alice", "alice", "plus rien à prendre", world.at)
     assert s.why == "coupée par alice : plus rien à prendre"
-    assert world.boards.switch_routine("hyg", "relance", False).off_by == "director:alice"  # off again, no reason: the first stands
-    s = world.boards.switch_routine("hyg", "relance", True)
+    assert world.boards.routines.switch("hyg", "relance", False).off_by == "director:alice"  # off again, no reason: the first stands
+    s = world.boards.routines.switch("hyg", "relance", True)
     assert (s.on, s.off_by, s.off_by_name, s.off_why, s.off_at) == (True, "", "", "", "")
-    assert world.boards.switch_routine("hyg", "relance", False).why == "coupée par director"
+    assert world.boards.routines.switch("hyg", "relance", False).why == "coupée par director"
 
 
 @pytest.mark.parametrize("why", ["deux\nlignes", "x" * 4001])
 def test_a_reason_that_is_not_one_line_is_refused(world, why):
     world.define("hyg", OFF)
     with pytest.raises(DomainError) as e:
-        world.boards.switch_routine("hyg", "relance", False, why=why)
+        world.boards.routines.switch("hyg", "relance", False, why=why)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "WHY")
 
 
@@ -233,13 +233,13 @@ def test_a_routine_that_arms_is_born_off_whatever_its_file_says_until_the_direct
     s = one_state(world)
     assert (s.routine.on, s.on, s.held, s.why) == (False, False, "off", "jamais allumée : une routine qui arme naît coupée")
     assert world.boards.sweep().opened == []
-    s = world.boards.switch_routine("hyg", "relance", True, director("alice"))
+    s = world.boards.routines.switch("hyg", "relance", True, director("alice"))
     assert s.on is True
 
 
 def test_a_switch_a_session_posed_before_a_routine_armed_does_not_switch_it_on(world):
     world.define("hyg", OFF)
-    world.boards.switch_routine("hyg", "relance", True, Caller("session", "s-1"))
+    world.boards.routines.switch("hyg", "relance", True, Caller("session", "s-1"))
     world.define("hyg", ARMING)
     s = one_state(world)
     assert (s.on, s.held, s.why) == (False, "off", "jamais allumée : une routine qui arme naît coupée")
@@ -248,16 +248,16 @@ def test_a_switch_a_session_posed_before_a_routine_armed_does_not_switch_it_on(w
 def test_a_group_a_routine_arms_from_is_the_director_s_alone_to_change_or_remove(world):
     world.define("hyg", ARMING)
     session = Caller("session", "s-1")
-    world.boards.group("hyg", GroupIssues(id="framed", labels=["framed"], assignee=""))
+    world.boards.issue_groups.set("hyg", GroupIssues(id="framed", labels=["framed"], assignee=""))
     for gesture in (
-        lambda: world.boards.group("hyg", GroupIssues(id="framed", assignee=""), session),
-        lambda: world.boards.group("hyg", GroupIssues(id=" framed ", assignee=""), session),
-        lambda: world.boards.ungroup("hyg", "framed", session),
+        lambda: world.boards.issue_groups.set("hyg", GroupIssues(id="framed", assignee=""), session),
+        lambda: world.boards.issue_groups.set("hyg", GroupIssues(id=" framed ", assignee=""), session),
+        lambda: world.boards.issue_groups.remove("hyg", "framed", session),
     ):
         with pytest.raises(DomainError) as e:
             gesture()
         assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR")
     assert world.boards.get("hyg").board.issues[0].labels == ["framed"]
-    world.boards.group("hyg", GroupIssues(id="other", assignee=""), session)  # a group no routine arms from stays anyone's
-    world.boards.ungroup("hyg", "other", session)
-    world.boards.ungroup("hyg", "framed", director("alice"))
+    world.boards.issue_groups.set("hyg", GroupIssues(id="other", assignee=""), session)  # a group no routine arms from stays anyone's
+    world.boards.issue_groups.remove("hyg", "other", session)
+    world.boards.issue_groups.remove("hyg", "framed", director("alice"))

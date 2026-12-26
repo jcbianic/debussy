@@ -456,7 +456,7 @@ def test_waiting_lists_what_waits_for_the_director_first_and_says_when_it_is_lat
     assert out.rstrip().endswith("-- 2 card(s) wait on auto, 2 for the Director")
     waits = json.loads(cli("card", "waiting", "--board", "auto", "--json").output)
     assert [(w["card"], w["reason"], w["late"]) for w in waits["cards"]] == [(2, "asks", True), (1, "awaits", True)] and not waits["paused"]
-    world.boards.set_pause("auto", SetPause(paused=True))
+    world.boards.pace.set_pause("auto", SetPause(paused=True))
     paused = cli("card", "waiting", "--board", "auto").output
     assert paused.splitlines() == ["board paused: what waits for the Director is not listed", "-- 0 card(s) wait on auto"]
     assert json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["paused"] is True
@@ -558,7 +558,7 @@ def test_a_group_whose_repository_left_the_file_is_refused_when_read(world, cli)
 
 def test_issues_lists_a_groups_issues_and_arm_makes_a_card_of_one(world, cli):
     world.define("p", ISSUES)
-    world.boards.group("p", GroupIssues(id="backlog", label="À cadrer", assignee="", milestone="v5"))
+    world.boards.issue_groups.set("p", GroupIssues(id="backlog", label="À cadrer", assignee="", milestone="v5"))
     world.on_github["acme/produit"] = [Issue(12, "Le tableau", labels=("ui", "v5")), Issue(7, "Une autre")]
     out = cli("card", "issues", "--board", "p").output
     assert out.splitlines()[0] == "group backlog « À cadrer » of acme/produit: ouvertes · milestone « v5 »"
@@ -2023,7 +2023,7 @@ def test_card_show_says_the_pull_request_and_its_address(world, cli):
 
 def test_card_arm_with_a_pull_refuses_a_group_and_with_an_issue_keeps_its_brief(world, cli):
     world.define("p", ISSUES)
-    world.boards.group("p", GroupIssues(id="backlog", label="À cadrer", assignee=""))
+    world.boards.issue_groups.set("p", GroupIssues(id="backlog", label="À cadrer", assignee=""))
     world.on_github["acme/produit"] = [Issue(12, "Le tableau", body="Une page.")]
     r = cli("card", "arm", "--board", "p", "--pull", "42", "--group", "backlog")
     assert r.exit_code == 2 and "ARM" in r.output
@@ -2056,7 +2056,7 @@ def test_card_arm_pull_refusals_exit_with_their_kind(world, cli, typed, state, e
 @pytest.mark.proves("442:C8")
 def test_card_pulls_lists_a_pull_group_with_its_cards(world, cli):
     world.define("p", ISSUES)
-    world.boards.group("p", GroupIssues(id="remises", label="Remises", kind="pulls", labels=["remise"]))
+    world.boards.issue_groups.set("p", GroupIssues(id="remises", label="Remises", kind="pulls", labels=["remise"]))
     for n, cross in ((7, False), (8, True)):
         url = f"https://github.com/acme/produit/pull/{n}"
         world.on_pulls[url] = Pull("open", f"PR {n}", "equipe/x", "main", n, url, cross=cross)
@@ -2284,7 +2284,7 @@ def test_a_routines_card_arms_with_why_and_issues_and_show_say_what_was_taken(wo
         '[[routines]]\nid = "relance"\nlabel = "Relance"\nevery = "1h"\ntype = "pick"\ntitle = "Armer"\n'
         'arms = { group = "backlog", type = "fix" }\n',
     )
-    world.boards.group("p", GroupIssues(id="backlog", assignee=""))
+    world.boards.issue_groups.set("p", GroupIssues(id="backlog", assignee=""))
     world.on_github["acme/produit"] = [Issue(12, "Le tableau"), Issue(7, "Une autre")]
     chooser = world.cards.create(RoutineRun("p", "relance")).id
     session = Caller("session", world.cards.get(str(chooser)).handler.id)

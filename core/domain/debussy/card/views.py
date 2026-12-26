@@ -863,7 +863,7 @@ class RecapView(View):
 
 
 class LinkState(View):
-    """The link deposited at line `id` of a card's journal, read when asked (`Cards.links`): `kind` its source, read from its address alone and
+    """The link deposited at line `id` of a card's journal, read when asked (`Diffs.links`): `kind` its source, read from its address alone and
     kept in no ledger (`pull` a pull request of GitHub, `gh` or not; `notion`, `claude`; `link` anything else); for a pull request, what GitHub
     says of it, `state` open, merged or closed and `title` its title, both empty when it cannot be said (no `gh`) and for every other
     source."""
@@ -876,7 +876,7 @@ class LinkState(View):
 
 
 class CardLinks(View):
-    """The links deposited on a card, each with what GitHub says of it now (`Cards.links`)."""
+    """The links deposited on a card, each with what GitHub says of it now (`Diffs.links`)."""
 
     links: list[LinkState]
 
@@ -1543,7 +1543,7 @@ class OutdatedAnchor(View):
 
 
 class CardDiff(View):
-    """What a card's branch changed (`Cards.diff`): its files, read from the clones of the card's board (the default repository's, then each connected one's). `branch` is the branch read,
+    """What a card's branch changed (`Diffs.diff`): its files, read from the clones of the card's board (the default repository's, then each connected one's). `branch` is the branch read,
     empty when the card has none (or its board or clone cannot say): then there is nothing to review. Dearer than `get` (it asks
     `git`), so it is read apart."""
 
@@ -2000,7 +2000,7 @@ class DeliveredParent(View):
 
 
 class BoardDelivered(View):
-    """What a board has delivered (`Cards.delivered`): its delivered cards (`cards`, the latest delivery first, `total` of them), the
+    """What a board has delivered (`BoardReads.delivered`): its delivered cards (`cards`, the latest delivery first, `total` of them), the
     `themes` they fall in (the largest first, no theme last) and the mothers of those cards that are not delivered (`parents`)."""
 
     board: str
@@ -2012,7 +2012,7 @@ class BoardDelivered(View):
 
 
 class BoardReleases(View):
-    """The release of each delivered card of a board (`Cards.releases`, ADR 0111): the `tags` of its repository, oldest first, and for each
+    """The release of each delivered card of a board (`BoardReads.releases`, ADR 0111): the `tags` of its repository, oldest first, and for each
     delivered card (by number) the first tag that holds the merge commit of its pull request (the latest of its pull requests), `unreleased`
     when it is merged and no tag holds it yet, empty when it has no merged pull request in the board's default repository. Read outside the
     ledger, on demand: `answered` is False when GitHub or the clone did not say, and the cards are then all empty. `read_at`: when."""
@@ -2042,7 +2042,7 @@ class BoardLine(View):
 
 
 class BoardLines(View):
-    """A line for each working board, a post's board and the instance's own having none (`Cards.lines`): what the console's Home reads in one call."""
+    """A line for each working board, a post's board and the instance's own having none (`BoardReads.lines`): what the console's Home reads in one call."""
 
     boards: list[BoardLine] = []
 
@@ -2135,7 +2135,7 @@ class OpenedCard(View):
 
 
 class RoutineCards(View):
-    """What a board's routines read of its cards (`Cards.routined`): the places its cards hold or wait for, how many cards live on it
+    """What a board's routines read of its cards (`BoardReads.routined`): the places its cards hold or wait for, how many cards live on it
     (`live`: neither at an end state nor archived, those at rest or set aside and sub-cards included), how many of those each routine
     opened itself (`opened`, the cards its cards armed apart), and the newest card each routine opened."""
 
@@ -2147,7 +2147,7 @@ class RoutineCards(View):
 
 
 class SignalCard(View):
-    """A card alive as Board's stewards read it (`Cards.signals`): its number, its title, the state it is in and since when."""
+    """A card alive as Board's stewards read it (`BoardReads.signals`): its number, its title, the state it is in and since when."""
 
     id: int
     title: str
@@ -2182,7 +2182,7 @@ class SignalGap(View):
 
 
 class BoardSignals(View):
-    """What Board reads of a board's cards to run its stewards (`Cards.signals`, ADR 0065, D2): the cards not archived (those at an end state too), the
+    """What Board reads of a board's cards to run its stewards (`BoardReads.signals`, ADR 0065, D2): the cards not archived (those at an end state too), the
     ones put aside (`aside`: told nothing), and what was asked for besides: the states some of them went through, the last their own (`entered`,
     the cards asked for), the cards stalled or silent (`stops`, and which of the live ones ask the Director: `asking`) and the figures of the live cards read against their targets (`gaps`; the cards put
     aside are left out of both, and a board without targets reads none). It grows by fields."""
@@ -2569,7 +2569,7 @@ class DelegationStep(View):
 
 
 class CardDelegation(View):
-    """A delegation of the card that the block at the end of its conversation shows (`Cards.delegations`): who it is (`key`, `name`, `agent`,
+    """A delegation of the card that the block at the end of its conversation shows (`CardTrace.delegations`): who it is (`key`, `name`, `agent`,
     its `persona` and `title`), at which `depth` (1: given by the handler; 2…: by the delegation `by`, named `by_name`), its last `session`
     and `run` (its number), its `state` (`running`, `done`, `failed`), when the run began (`since`) and ended (`ended_at`, none while it goes),
     what it cost, what it was asked (`ask`) and its last sentence (`said`), or why it failed (`failure`), and whom it `waits` for."""
@@ -2668,7 +2668,7 @@ class CardConnector(View):
 
 
 class CardInstruments(View):
-    """The tools, skills and connectors one party used on the card, added up over its sessions (`Cards.instruments`), most used first.
+    """The tools, skills and connectors one party used on the card, added up over its sessions (`CardTrace.instruments`), most used first.
     `readable` is false when a trace of one of its sessions did not read: the rest is given all the same."""
 
     card: int
@@ -2734,7 +2734,7 @@ class CloneBranch(View):
 
 
 class CloneTree(View):
-    """The shape of the clone of a board's repository (`Cards.clone`), read from its refs and never fetched. `state`: `absent` (the board has
+    """The shape of the clone of a board's repository (`Clones.tree`), read from its refs and never fetched. `state`: `absent` (the board has
     no repository), `missing` (its clone is not there), `mute` (git did not answer), `read`. `trunk` is the default branch (`trunk_from`:
     `origin`, or `head`: the branch of the root, the clone has no `origin/HEAD`). `branches`: the ones drawn, in the order of the
     drawing (at most 15); `others`: the rest; `off`: the branches **off circuit** (a worktree, no card, a remote branch still there, work in advance),

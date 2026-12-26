@@ -214,7 +214,7 @@ def merge_agent(
     debussy = wiring.debussy()
     if not id or not into:
         raise invalid("MISSING", "indiquez l'agent à fusionner (--id) et celui qui le garde (--into)")
-    plan = debussy.assignments.merge(id, into, caller_of(debussy), apply=yes)
+    plan = debussy.assignments.merges.merge(id, into, caller_of(debussy), apply=yes)
     output(plan, as_json, merge_text)
     if not yes:
         raise invalid("YES", f"fusionner {id} dans {into} est sans retour : relancez avec --yes")
@@ -274,13 +274,13 @@ def edit_agent(
     )
     if persona or no_persona:
         req.persona = persona
-    if strict and not (connect or disconnect or account) and (plan := debussy.assignments.strict_plan(id, [])):
+    if strict and not (connect or disconnect or account) and (plan := debussy.assignments.connectors.strict_plan(id, [])):
         typer.echo(strict_text(id, plan, confirmed=True), err=True)  # None: the agent has a key, or its harness reads no connector
     try:
         done = debussy.assignments.edit(id, req, caller_of(debussy))
     except DomainError as e:
         if e.code == "STRICT":
-            typer.echo(strict_text(id, debussy.assignments.strict_plan(id, connect)), err=True)
+            typer.echo(strict_text(id, debussy.assignments.connectors.strict_plan(id, connect)), err=True)
         raise
     output(
         done,
@@ -393,9 +393,9 @@ def connectors(name: Annotated[str, typer.Option("--name", help="A server: the o
         return "\n".join(lines)
 
     if name.strip():
-        output(wiring.debussy().assignments.connector(name.strip()), as_json, page)
+        output(wiring.debussy().assignments.connectors.page(name.strip()), as_json, page)
     else:
-        output(wiring.debussy().assignments.connectors(), as_json, text)
+        output(wiring.debussy().assignments.connectors.catalogue(), as_json, text)
 
 
 @agents.command("show")
@@ -429,14 +429,14 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
             *[x for x in (a.personality.strip(), a.instructions) if x],
         ]
         lines += _connectors(d.connectors)
-        lines += [f"skill {skill.usage_line(u)}" for u in debussy.assignments.skill_usage(a.id) if u.installed or u.calls]
-        own = debussy.assignments.agent_assignments(a.id, "own", limit=SHOWN)
+        lines += [f"skill {skill.usage_line(u)}" for u in debussy.assignments.trace.skill_usage(a.id) if u.installed or u.calls]
+        own = debussy.assignments.trace.assignments(a.id, "own", limit=SHOWN)
         lines += [line(x, f"v{x.version}") for x in own.assignments]
         lines += _more(len(own.assignments), own.total, "assignment(s)", a.id, "own")
-        given = debussy.assignments.agent_assignments(a.id, "given", limit=SHOWN)
+        given = debussy.assignments.trace.assignments(a.id, "given", limit=SHOWN)
         lines += [f"delegated to {named(x.role, x.role_name)}  " + line(x) for x in given.assignments]
         lines += _more(len(given.assignments), given.total, "delegated to", a.id, "given")
-        received = debussy.assignments.agent_assignments(a.id, "received", limit=SHOWN)
+        received = debussy.assignments.trace.assignments(a.id, "received", limit=SHOWN)
         lines += [f"delegated by {x.owner_name}  " + line(x) for x in received.assignments]
         lines += _more(len(received.assignments), received.total, "delegated by", a.id, "received")
         lines += [
@@ -517,7 +517,7 @@ def assignments_agent(
         ]
         return "\n".join([*lines, f"{offset + len(p.assignments)} of {p.total}" if p.total else "none"])
 
-    output(wiring.debussy().assignments.agent_assignments(name.strip(), among, limit, offset), as_json, text)
+    output(wiring.debussy().assignments.trace.assignments(name.strip(), among, limit, offset), as_json, text)
 
 
 @agents.command()
@@ -583,7 +583,7 @@ def costs_agent(
         lines += [f"  ${b.low:.2f} to ${b.high:.2f}  {b.count}" for b in s.histogram]
         return "\n".join([*lines, *[f"{x.day}  {x.sessions} session(s)  ${x.cost_usd:.2f}" for x in c.series if x.sessions]])
 
-    asked = wiring.debussy().assignments.costs(name, "" if every else since or None, until or None, version)
+    asked = wiring.debussy().assignments.trace.costs(name, "" if every else since or None, until or None, version)
     output(asked, as_json, text)
 
 

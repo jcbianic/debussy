@@ -950,7 +950,7 @@ def test_the_pass_reads_no_activity_of_a_resting_card_already_told_what_it_owes(
     returns.cards.sweep()  # each handler at rest is told what its card owes, which wakes it
     for c in cards:
         rest(returns, f"card-{c}")
-    returns.boards.set_capacity("returns", SetCapacity(value=n + 1))  # the ledger moved: the next pass runs
+    returns.boards.pace.set_capacity("returns", SetCapacity(value=n + 1))  # the ledger moved: the next pass runs
     with returns.ledger.metered() as took:
         returns.cards.sweep()
     assert all(len([m for m in returns.sessions.get(f"card-{c}").messages if "est au repos" in m.body]) == 1 for c in cards)

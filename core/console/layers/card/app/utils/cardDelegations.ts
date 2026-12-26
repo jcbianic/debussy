@@ -1,4 +1,4 @@
-// Without Vue. The rules (which delegation is shown, in what order, whom it waits for) are the domain's (`Cards.delegations`).
+// Without Vue. The rules (which delegation is shown, in what order, whom it waits for) are the domain's (`CardTrace.delegations`).
 import type { Schemas } from "~/utils/gateway.gen";
 import { duration, type Tongue } from "../../../../app/utils/format.ts";
 import { tk } from "../../../../app/utils/i18n.ts";

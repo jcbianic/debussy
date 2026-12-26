@@ -30,6 +30,7 @@ from debussy import account, build, instance, runtime
 from debussy import library as fonds
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
+from debussy.agent.templates import Templates
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, confined, grammar, post_of
 from debussy.build import Debussy, card_history, card_jobs, marking, named_stages, waking
 from debussy.card import Cards, CardView, NewCard
@@ -888,7 +889,7 @@ class World:
             else self.agent,
             runners=self.runners,
             terms=lambda owner, role: self.terms_of(owner, role),
-            labels=lambda owners: self.assignments.labels(owners),
+            labels=lambda owners: self.assignments.chains.labels(owners),
             directors=lambda: {f"director:{x.login}": x.name for x in self.logins},
             media=state / "media" / "sessions",
             roots={"runtime": state},
@@ -1123,7 +1124,7 @@ class World:
             settings,
             self.sessions,
             clock=lambda: "2026-11-08T10:00:00Z" if quiet[0] else base(),
-            server=self.assignments.server,
+            server=self.assignments.connectors.server,
             env_local=self.folder.parent / ".env.local",
         )
         if added:
@@ -1136,22 +1137,25 @@ class World:
     def with_servers(self, root: Path) -> Worksites:
         """The cards given a worksite at `root` where servers are launched, in a PATH-only environment, a short grace: its calls watched
         like every adapter (never with the ledger's lock held). The servers still running are stopped when the World closes."""
-        sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, merges=self._merges, where=self.cards._runner_at)
+        sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, merges=self._merges, where=self.cards._workplace.at)
         for verb in ("open", "serve", "server", "stop", "servers", "sweep", "releases"):
             setattr(sites, verb, outside(self.ledger, f"a worksite's {verb}", getattr(sites, verb)))
-        self.cards._worksite = self.cards.servers._worksite = self.cards.reads._worksite = self.cards.merges._worksite = (
-            self.cards.deposits._worksite
-        ) = sites
+        self._work_in(sites, but=("_pass",))  # the pass starts a handler where the cards were wired to
         self._sites = (sites, root)
         return sites
 
     def with_benches(self, root: Path | None, benches: Path) -> Worksites:
         """The cards given a worksite at `root` (None: none) whose benches are at `benches`,         servers, the handler's start): to be called before a card is made, since its handler is born with it (card 296)."""
         sites = Worksites(root, benches=benches, merges=self._merges, pulls=self._pull)
-        self.cards._worksite = self.cards.servers._worksite = self.cards.reads._worksite = self.cards.merges._worksite = (
-            self.cards.deposits._worksite
-        ) = self.cards._pass._worksite = sites
+        self._work_in(sites)
         return sites
+
+    def _work_in(self, sites: Worksites, but: Container[str] = ()) -> None:
+        """`sites` in the place of the worksites the cards were wired with: in `Cards`, and in each object it holds that keeps them, but
+        those it holds under a name of `but`."""
+        for part in (self.cards, *(x for name, x in vars(self.cards).items() if name not in but)):
+            if "_worksite" in getattr(part, "__dict__", {}):
+                part._worksite = sites
 
     def close(self) -> None:
         """A login a test left under way stopped: its `claude auth login`, a process, would wait for its code until the worker ends."""
@@ -1256,6 +1260,15 @@ class World:
         if fetch is not None:
             self.library.fetch = fetch
         return self.library.skills
+
+    def play_templates(self, *where, upstream=None, **given):
+        """The templates of agents read from now on the folders and the sources a test plays (`Templates`), and the fonds from `upstream` when
+        it is given: by the service and by the files of the brick it handed them to."""
+        a = self.assignments
+        a._templates = a._declarations._templates = Templates(*where, upstream=upstream, **given)
+        if upstream is not None:
+            a._upstream = a._declarations._upstream = a._harnesses._upstream = upstream
+            a.trace._upstream = a._edits._upstream = a._pages._upstream = upstream
 
     def runtime_for(self, settings):
         """The runtime on the world's ledger, for `settings`, Debussy's repository the fake upstream (`published`)."""

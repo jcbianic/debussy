@@ -111,11 +111,11 @@ class Plan:
             known = {i.source for i in self._store.all()}
         found: dict[str, PlanIssue] = {}
         failures: list[str] = []
-        asked = {board: groups for board, groups in self._boards.issue_groups().items() if not boards or board in boards}
+        asked = {board: groups for board, groups in self._boards.issue_groups.on_every_board().items() if not boards or board in boards}
         named = self._boards.named(f"board:{board}" for board in asked)
         for board, group in ((board, group) for board, groups in asked.items() for group in groups):
             try:
-                read = self._cards.armable(board, group, fresh)
+                read = self._cards.arming.issues(board, group, fresh)
             except DomainError as e:
                 failures.append(e.why)
                 continue
@@ -133,7 +133,7 @@ class Plan:
         Taking one already taken gives the intake it made."""
         if self._cards is None:
             raise not_found("NOT_FOUND", "pas d'issue à prendre")
-        read = self._cards.armable(req.board, req.group)
+        read = self._cards.arming.issues(req.board, req.group)
         if (x := next((x for x in read.issues if x.issue.number == req.number), None)) is None:
             raise refused("NOT_IN_GROUP", f"l'issue #{req.number} de {read.repository} n'est pas dans le groupe « {read.group.label} »")
         source = f"issue:{x.issue.ref}"
@@ -197,7 +197,7 @@ class Plan:
             raise not_found("NOT_FOUND", f"pas de board {i.board!r}")
         if line.problem:
             raise refused("BOARD_PROBLEM", f"le board {line.board_name} ne se lit plus : {line.problem}")
-        capacity = self._boards.capacity(i.board)
+        capacity = self._boards.pace.capacity(i.board)
         who = next((x for x in self._logins() if x.login == i.addressee), None) if i.addressee else None
         runner = next((r for r in self._runners.list() if r.id == self._runners.of(i.addressee)), None) if who and self._runners else None
         return PlanArming(

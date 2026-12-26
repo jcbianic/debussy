@@ -168,7 +168,7 @@ def test_a_beginning_with_no_end_is_interrupted_past_the_delay_and_no_longer_blo
 
 
 def merge_of(world, c):
-    [source] = world.cards.diff(c).sources
+    [source] = world.cards.diffs.diff(c).sources
     return source
 
 
@@ -185,7 +185,7 @@ def test_the_diff_offers_the_merge_of_an_open_pull_request_whose_type_cites_a_re
 @pytest.mark.proves("471:C1")
 def test_the_links_of_the_card_carry_the_same_merge_as_the_diff(world, tmp_path):
     c, a = card_to_merge(world, tmp_path, "echo hi")
-    [link] = [x for x in world.cards.links(c).links if x.id == a]
+    [link] = [x for x in world.cards.diffs.links(c).links if x.id == a]
     assert link.merge == merge_of(world, c).merge and link.merge.number == 18
 
 
@@ -194,21 +194,21 @@ def test_an_address_deposited_twice_tells_the_same_merge_on_its_older_line(world
     c, old = card_to_merge(world, tmp_path, "echo conflict >&2; exit 3")
     new = merge_deposit(world, c, "pr", MERGE_URL)  # the same pull request, deposited again: the act writes under this last deposit
     world.cards.merges.merge(c, old, director("jc"))
-    by_id = {x.id: x.merge for x in world.cards.links(c).links}
+    by_id = {x.id: x.merge for x in world.cards.diffs.links(c).links}
     assert (by_id[old].state, by_id[old].code) == (by_id[new].state, by_id[new].code) == ("failed", 3)
 
 
 @pytest.mark.proves("471:C1")
 def test_a_link_has_no_merge_without_a_recipe(world, tmp_path):
     c, a = card_to_merge(world, tmp_path, type="plain")
-    assert [x.merge for x in world.cards.links(c).links if x.id == a] == [None]
+    assert [x.merge for x in world.cards.diffs.links(c).links if x.id == a] == [None]
 
 
 @pytest.mark.proves("471:C1")
 def test_a_link_has_no_merge_once_the_pull_request_is_closed(world, tmp_path):
     c, a = card_to_merge(world, tmp_path)
     world.on_pulls[MERGE_URL] = merge_pull(state="closed")
-    assert [x.merge for x in world.cards.links(c).links if x.id == a] == [None]
+    assert [x.merge for x in world.cards.diffs.links(c).links if x.id == a] == [None]
 
 
 @pytest.mark.proves("471:C1")

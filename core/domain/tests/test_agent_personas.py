@@ -167,13 +167,13 @@ def test_players_gives_each_session_the_agent_that_plays_it(world):
     played = world.sessions.get("n-1").session.id
     world.sessions.tell(Tell(name="bob", text="bonjour", start=Start(cwd=".")))
     alone = world.sessions.get("bob").session.id
-    found = world.assignments.players([played, alone, "id-9999"])
+    found = world.assignments.chains.players([played, alone, "id-9999"])
     assert {k: (p.persona.id, p.persona.name, p.persona.has_face) for k, p in found.items()} == {played: (id, "Farrenc", True)}
 
 
 def test_players_of_nobody_reads_nothing(world, monkeypatch):
     monkeypatch.setattr(world.sessions, "states", lambda ids: pytest.fail("lu"))
-    assert world.assignments.players([]) == {}
+    assert world.assignments.chains.players([]) == {}
 
 
 def test_the_calls_of_a_day_are_those_of_the_sessions_an_agent_plays_under_its_name(world):
@@ -188,7 +188,7 @@ def test_the_calls_of_a_day_are_those_of_the_sessions_an_agent_plays_under_its_n
         world.agent.call(s.runs[0].id, "Skill", "tdd", skill="tdd")
         world.agent.finish(s.runs[0].id, result="ok")
     world.sessions.sweep()
-    [got] = world.assignments.calls(played.runs[0].started_at[:10])
+    [got] = world.assignments.trace.calls(played.runs[0].started_at[:10])
     assert (got.player, got.player_name, got.has_face, got.at, got.skills, got.servers) == (
         id,
         "Farrenc",

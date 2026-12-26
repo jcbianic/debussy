@@ -1,5 +1,5 @@
 """A card's timeline: its journal told as time. The rule (`card.timeline`) on lines, runs and waits written out, to the second; then
-`Cards.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its handler played."""
+`Cards.trace.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its handler played."""
 
 import random
 
@@ -165,7 +165,7 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
     world.sessions.sweep()
     world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="framing", option="go"))
     world.cards.set(c, Change.to_state("build"), HANDLER)
-    t = world.cards.timeline(c)
+    t = world.cards.trace.timeline(c)
     assert (t.card, t.live, t.cost_usd) == (1, True, 0.5)
     assert t.total_s == t.split.work_s + t.split.wait_s + t.split.system_s > 0
     framing, build = t.phases
@@ -184,7 +184,7 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
 def test_a_card_on_no_board_has_no_wait_and_an_archived_one_ends_when_it_was_archived(world):
     c = str(world.cards.create(NewCard(title="Libre", state="todo")).id)
     world.cards.set(c, Change.archived(reason="fini"))
-    t = world.cards.timeline(c)
+    t = world.cards.trace.timeline(c)
     assert (t.live, t.end, t.split.wait_s, [p.label for p in t.phases]) == (False, world.cards.get(c).card.archived_at, 0, ["todo"])
     assert [r.kind for r in t.phases[0].rows] == ["created", "archived"]
 
@@ -193,7 +193,7 @@ def test_a_board_that_no_longer_reads_leaves_the_timeline_its_words_and_no_wait(
     world.define("auto", AUTO)
     c = str(world.cards.create(NewCard(title="Un tableau", board="auto")).id)
     world.outdate("auto", AUTO.replace('[[types]]\nid = "work"', '[[types]]\nid = "work"\nfuture = true', 1))
-    t = world.cards.timeline(c)
+    t = world.cards.trace.timeline(c)
     assert ([p.label for p in t.phases], t.split.wait_s) == (["framing"], 0)
 
 
@@ -396,7 +396,7 @@ def test_the_total_of_a_succeeded_card_stops_at_its_success_when_it_is_left_in_p
     world.at = "2026-11-20T10:40:00Z"
     world.cards.set(c, Change.to_state("done"))
     world.at = "2026-11-20T14:20:00Z"
-    t = world.cards.timeline(c)
+    t = world.cards.trace.timeline(c)
     state_at = world.cards.get(c).card.state_at
     assert t.lead is not None and t.lead.total_s == 2400 == (instant(state_at) - instant("2026-11-20T10:00:00Z")).seconds
     assert t.total_s == t.lead.total_s
@@ -409,12 +409,12 @@ def test_a_delivered_card_lasts_the_same_tomorrow(world):
     world.at = "2026-11-20T10:40:00Z"
     world.cards.set(c, Change.to_state("done"))
     world.at = "2026-11-20T12:00:00Z"
-    today = world.cards.timeline(c).total_s
+    today = world.cards.trace.timeline(c).total_s
     world.at = "2026-11-21T12:00:00Z"
-    assert world.cards.timeline(c).total_s == today == 2400
+    assert world.cards.trace.timeline(c).total_s == today == 2400
     world.at = "2026-11-22T12:00:00Z"
     world.cards.set(c, Change.archived(reason="fini"))
-    assert world.cards.timeline(c).total_s == today
+    assert world.cards.trace.timeline(c).total_s == today
 
 
 @pytest.mark.proves("513:C2")
@@ -423,7 +423,7 @@ def test_the_total_stops_at_the_entry_into_a_failure_end_too(world):
     world.at = "2026-11-20T10:20:00Z"
     world.cards.set(c, Change.to_state("dropped"))
     world.at = "2026-11-20T12:00:00Z"
-    t = world.cards.timeline(c)
+    t = world.cards.trace.timeline(c)
     assert (t.total_s, t.after_s) == (1200, 6000)
     d = _started(world, "2026-11-21T10:00:00Z")
     world.at = "2026-11-21T10:30:00Z"
@@ -431,7 +431,7 @@ def test_the_total_stops_at_the_entry_into_a_failure_end_too(world):
     world.at = "2026-11-21T11:00:00Z"
     world.cards.set(d, Change.to_state("published"))
     world.at = "2026-11-21T12:00:00Z"
-    t = world.cards.timeline(d)
+    t = world.cards.trace.timeline(d)
     assert (t.total_s, t.after_s) == (1800, 5400)  # stops at `done`, not at `published`
 
 
@@ -441,7 +441,7 @@ def test_the_time_after_the_end_is_after_s_and_its_phases_say_so(world):
     world.at = "2026-11-20T10:40:00Z"
     world.cards.set(c, Change.to_state("done"))
     world.at = "2026-11-20T11:00:00Z"
-    t = world.cards.timeline(c)
+    t = world.cards.trace.timeline(c)
     assert [p.after for p in t.phases] == [False, True]
     assert t.after_s == sum(p.total_s for p in t.phases if p.after) == 1200
     assert t.total_s + t.after_s == (instant(t.end) - instant(t.start)).seconds
@@ -451,7 +451,7 @@ def test_the_time_after_the_end_is_after_s_and_its_phases_say_so(world):
 def test_a_card_under_way_keeps_its_whole_time(world):
     c = _started(world)
     world.at = "2026-11-20T10:25:00Z"
-    t = world.cards.timeline(c)
+    t = world.cards.trace.timeline(c)
     assert (t.total_s, t.after_s) == (1500, 0)
     assert not any(p.after for p in t.phases)
 
@@ -459,7 +459,7 @@ def test_a_card_under_way_keeps_its_whole_time(world):
 def test_the_lead_of_a_card_under_way_is_its_whole_time_at_that_instant(world):
     c = _started(world)
     world.at = "2026-11-20T10:25:00Z"
-    t = world.cards.timeline(c)
+    t = world.cards.trace.timeline(c)
     assert t.lead is not None and t.lead.total_s == t.total_s == 1500
     assert (t.lead.work_s, t.lead.wait_s, t.lead.system_s) == (t.split.work_s, t.split.wait_s, t.split.system_s)
     assert t.lead.jobs_s == t.split.job_run_s + t.split.job_queued_s  # the jobs' part is the brick's: no screen adds it up
@@ -471,7 +471,7 @@ def test_a_card_that_failed_has_no_lead(world):
     world.at = "2026-11-20T10:20:00Z"
     world.cards.set(c, Change.to_state("dropped"))
     world.at = "2026-11-20T12:00:00Z"
-    t = world.cards.timeline(c)
+    t = world.cards.trace.timeline(c)
     assert t.lead is None and t.lead_why == "failed"  # the brick says why the delay is absent
 
 
@@ -480,7 +480,7 @@ def test_a_cards_lead_parts_add_up_to_its_lead(world):
     world.at = "2026-11-20T10:40:00Z"
     world.cards.set(c, Change.to_state("done"))
     world.at = "2026-11-20T11:00:00Z"
-    t = world.cards.timeline(c)
+    t = world.cards.trace.timeline(c)
     assert t.lead is not None
     assert sum(getattr(t.lead, k) for k in ("work_s", "job_run_s", "job_queued_s", "wait_s", "system_s")) == t.lead.total_s
 

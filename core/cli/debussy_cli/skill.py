@@ -79,7 +79,7 @@ def show(skill: Annotated[str, typer.Option("--skill", help="A skill's name.")],
 @guarded
 def usage(id: Id, as_json: Json = False) -> None:
     """What an agent did with its skills over all its sessions: calls, last use, or never used (reads their streams)."""
-    found = wiring.debussy().assignments.skill_usage(id)
+    found = wiring.debussy().assignments.trace.skill_usage(id)
     if as_json:
         typer.echo("[" + ",".join(u.model_dump_json() for u in found) + "]")
     else:

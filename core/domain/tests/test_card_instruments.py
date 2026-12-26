@@ -1,4 +1,4 @@
-"""What a party used on a card (`Cards.instruments`): its tools (`Bash` by command), skills and connectors, added up over its sessions
+"""What a party used on a card (`Cards.trace.instruments`): its tools (`Bash` by command), skills and connectors, added up over its sessions
 and read from their traces, on demand. Through the interface, on an in-memory ledger and the fake runner."""
 
 import pytest
@@ -99,11 +99,11 @@ def test_the_handler_by_default_and_a_delegation_by_name_or_key_read_their_sessi
     world.agent.call(told.run, "Skill", "", skill="tdd")
     mine = world.sessions.get(f"card-{card}").session
     world.agent.call(world.sessions.get(mine.id).runs[0].id, "Read", "/w/a")
-    one = world.cards.instruments(str(card))
+    one = world.cards.trace.instruments(str(card))
     assert (one.party_name, [t.name for t in one.tools], one.readable) == (f"card-{card}", ["Read"], True)
-    by_name = world.cards.instruments(str(card), party="dev-1")
+    by_name = world.cards.trace.instruments(str(card), party="dev-1")
     key = world.assignments.get("dev-1").assignment.key
-    assert world.cards.instruments(str(card), party=key) == by_name
+    assert world.cards.trace.instruments(str(card), party=key) == by_name
     assert (by_name.card, by_name.party, [(t.name, t.uses) for t in by_name.tools]) == (card, key, [("Bash", 1), ("Skill", 1)])
     assert [(t.commands[0].name if t.commands else "") for t in by_name.tools] == ["git", ""]
     assert [(s.name, s.uses) for s in by_name.skills] == [("tdd", 1)]
@@ -119,7 +119,7 @@ def test_two_sessions_of_one_assignment_add_up_and_a_call_is_dated_by_the_start_
     world.at = "2026-11-08T10:05:00Z"
     second = world.sessions.tell(Tell(name="dev-1-bis", text="Reprends.", start=Start(owner=key, role="developer", cwd="/w")), DIRECTOR)
     world.agent.call(second.run, "Bash", "git push")
-    got = world.cards.instruments(str(card), party="dev-1")
+    got = world.cards.trace.instruments(str(card), party="dev-1")
     [bash] = got.tools
     assert (bash.uses, [(c.at, c.session) for c in bash.calls]) == (
         2,
@@ -132,7 +132,7 @@ def test_the_agent_tool_is_a_tool_like_another(world, card):
     told = delegate(world, card, "dev-1")
     for _ in range(3):
         world.agent.call(told.run, "Agent", "")
-    [agent] = world.cards.instruments(str(card), party="dev-1").tools
+    [agent] = world.cards.trace.instruments(str(card), party="dev-1").tools
     assert (agent.name, agent.uses, agent.commands) == ("Agent", 3, [])
 
 
@@ -151,17 +151,17 @@ def test_a_trace_that_does_not_read_says_so_and_the_rest_is_given_all_the_same(w
         return observe(ref, steps)
 
     world.agent.observe = failing
-    got = world.cards.instruments(str(card), party="dev-1")
+    got = world.cards.trace.instruments(str(card), party="dev-1")
     assert (got.readable, [(t.name, t.uses) for t in got.tools]) == (False, [("Bash", 1)])
 
 
 def test_a_party_that_is_no_assignment_of_the_card_is_not_found(world, card):
     for party in ("director", "nobody", "engine:sweep"):
         with pytest.raises(DomainError) as e:
-            world.cards.instruments(str(card), party=party)
+            world.cards.trace.instruments(str(card), party=party)
         assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "PARTY")
     with pytest.raises(DomainError) as e:
-        world.cards.instruments("99")
+        world.cards.trace.instruments("99")
     assert e.value.kind == Kind.NOT_FOUND
 
 
@@ -169,7 +169,7 @@ def test_a_card_without_handler_has_no_party_to_default_to(world):
     world.define("plain", BOARDS["work"].replace('handler = "card-handler"\n', ""))
     n = world.cards.create(NewCard(title="x", board="plain")).id
     with pytest.raises(DomainError) as e:
-        world.cards.instruments(str(n))
+        world.cards.trace.instruments(str(n))
     assert e.value.code == "PARTY"
 
 
@@ -184,7 +184,7 @@ def test_an_mcp_call_leaves_the_tools_for_its_connector_and_the_tools_add_up_to_
     mcp(world, told.run, "github", "get_issue", at="2026-11-08T10:00:01Z")
     mcp(world, told.run, "github", "get_issue", at="2026-11-08T10:00:02Z")
     mcp(world, told.run, "github", "list_prs", at="2026-11-08T10:00:03Z", ok=False)
-    got = world.cards.instruments(str(card), party="dev-1")
+    got = world.cards.trace.instruments(str(card), party="dev-1")
     assert [(t.name, t.uses) for t in got.tools] == [("Read", 1)]
     [gh] = got.connectors
     assert (gh.name, gh.status, gh.calls, gh.failing) == ("github", "connected", 3, False)
@@ -199,7 +199,7 @@ def test_a_server_of_the_init_never_called_stays_last_with_no_call_and_one_only_
     mcp(world, told.run, "github", "get_me")
     mcp(world, told.run, "slack", "post")
     mcp(world, told.run, "slack", "post")
-    got = world.cards.instruments(str(card), party="dev-1")
+    got = world.cards.trace.instruments(str(card), party="dev-1")
     assert [(c.name, c.status, c.calls) for c in got.connectors] == [
         ("slack", "", 2),
         ("github", "connected", 1),
@@ -212,14 +212,14 @@ def test_a_server_of_the_init_never_called_stays_last_with_no_call_and_one_only_
 def test_a_server_failed_or_needing_auth_is_failing(world, card):
     told = delegate(world, card, "dev-1")
     world.agent.init(told.run, servers=(("a", "failed"), ("b", "needs-auth"), ("c", "connected"), ("d", "pending")))
-    got = world.cards.instruments(str(card), party="dev-1")
+    got = world.cards.trace.instruments(str(card), party="dev-1")
     assert {c.name: c.failing for c in got.connectors} == {"a": True, "b": True, "c": False, "d": False}
 
 
 def test_mcp_is_none_unused_used_or_unreadable(world, card):
     told = delegate(world, card, "dev-1")
     run = told.run
-    key = lambda: world.cards.instruments(str(card), party="dev-1")  # noqa: E731
+    key = lambda: world.cards.trace.instruments(str(card), party="dev-1")  # noqa: E731
     assert key().mcp == "unreadable"  # no init read: nothing says there is none
     world.agent.init(run, servers=())
     assert key().mcp == "none"
@@ -239,11 +239,11 @@ def test_mcp_is_none_unused_used_or_unreadable(world, card):
 
 def test_mcp_is_timed_unless_a_call_of_a_server_has_no_stamp_of_its_own(world, card):
     told = delegate(world, card, "dev-1")
-    assert world.cards.instruments(str(card), party="dev-1").mcp_timed is True
+    assert world.cards.trace.instruments(str(card), party="dev-1").mcp_timed is True
     mcp(world, told.run, "github", "get_me", at="2026-11-08T10:00:01Z")
-    assert world.cards.instruments(str(card), party="dev-1").mcp_timed is True
+    assert world.cards.trace.instruments(str(card), party="dev-1").mcp_timed is True
     mcp(world, told.run, "github", "get_me")
-    assert world.cards.instruments(str(card), party="dev-1").mcp_timed is False
+    assert world.cards.trace.instruments(str(card), party="dev-1").mcp_timed is False
 
 
 def test_the_mcp_calls_of_two_sessions_of_the_party_add_up_and_the_latest_status_wins(world, card):
@@ -258,7 +258,7 @@ def test_the_mcp_calls_of_two_sessions_of_the_party_add_up_and_the_latest_status
     second = world.sessions.tell(Tell(name="dev-1-bis", text="Reprends.", start=Start(owner=key, role="developer", cwd="/w")), DIRECTOR)
     world.agent.init(second.run, servers=(("github", "connected"),))
     mcp(world, second.run, "github", "get_me")
-    [gh] = world.cards.instruments(str(card), party="dev-1").connectors
+    [gh] = world.cards.trace.instruments(str(card), party="dev-1").connectors
     assert (gh.calls, gh.status, gh.failing, [t.uses for t in gh.tools]) == (2, "connected", False, [2])
 
 
@@ -271,10 +271,10 @@ def test_the_key_or_the_name_of_any_mission_of_a_party_reads_the_whole_party_und
     world.agent.call(two.run, "Bash", "git push")
     oldest = world.assignments.get("dev-1").assignment.key
     newer = world.assignments.get("dev-2").assignment.key
-    whole = world.cards.instruments(str(card), party=oldest)
+    whole = world.cards.trace.instruments(str(card), party=oldest)
     assert (whole.party, whole.party_name, [(t.name, t.uses) for t in whole.tools]) == (oldest, "dev-1", [("Bash", 2)])
-    assert world.cards.instruments(str(card), party=newer) == whole
-    assert world.cards.instruments(str(card), party="dev-2") == whole
+    assert world.cards.trace.instruments(str(card), party=newer) == whole
+    assert world.cards.trace.instruments(str(card), party="dev-2") == whole
 
 
 def test_the_handler_s_instruments_hold_its_own_sessions_and_none_of_its_sub_sessions(world, card):
@@ -284,5 +284,5 @@ def test_the_handler_s_instruments_hold_its_own_sessions_and_none_of_its_sub_ses
     )  # given by hand, as an older ledger holds it
     world.agent.call(told.run, "Bash", "git fetch")
     world.agent.call(world.sessions.get(me).runs[0].id, "Read", "/w/a")
-    got = world.cards.instruments(str(card))
+    got = world.cards.trace.instruments(str(card))
     assert (got.party_name, [t.name for t in got.tools]) == (f"card-{card}", ["Read"])

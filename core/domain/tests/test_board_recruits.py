@@ -36,7 +36,7 @@ def agents(world, **declared):
 def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_the_steward_is_the_head(world):
     agents(world, ravel=("", 'name = "Ravel"\n'), satie=("", 'name = "Satie"\n'))
     world.define("b", STAFFED)
-    recruits = world.boards.recruits("b")
+    recruits = world.boards.recruits.on_board("b")
     assert [r.agent for r in recruits] == ["ravel", "satie", "lucie", "faure"]
     assert [r.agent_name for r in recruits][:2] == ["Ravel", "Satie"]
     assert said(recruits[0]) == HEAD
@@ -51,7 +51,7 @@ def test_a_recruit_carries_the_role_and_description_its_file_writes_and_none_oth
         satie=("", 'name = "Satie"\n'),
     )
     world.define("b", STAFFED)
-    by = {r.agent: r for r in world.boards.recruits("b")}
+    by = {r.agent: r for r in world.boards.recruits.on_board("b")}
     assert (by["ravel"].title, by["ravel"].description) == ("Product Owner", "Tient le cap.")
     assert (by["satie"].title, by["satie"].description) == ("", "")
     assert (by["lucie"].title, by["lucie"].description) == ("", "")
@@ -59,34 +59,34 @@ def test_a_recruit_carries_the_role_and_description_its_file_writes_and_none_oth
 
 def test_a_board_naming_no_agent_has_the_core_steward_as_its_only_recruit(world):
     world.define("b", TWO)
-    assert [(r.agent, said(r)) for r in world.boards.recruits("b")] == [("board-steward", HEAD)]
+    assert [(r.agent, said(r)) for r in world.boards.recruits.on_board("b")] == [("board-steward", HEAD)]
 
 
 def test_a_board_without_steward_nor_agent_has_no_recruit(world):
     world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = false\n'))
-    assert world.boards.recruits("b") == []
+    assert world.boards.recruits.on_board("b") == []
 
 
 def test_the_steward_that_wrote_a_board_s_file_is_its_head_at_work_while_its_session_runs(world):
     id = world.boards.create(NewBoard(name="Deux", brief="x")).board
     world.written(id, TWO)
-    assert [(r.agent, said(r), r.working) for r in world.boards.recruits(id)] == [("board-steward", HEAD, True)]
+    assert [(r.agent, said(r), r.working) for r in world.boards.recruits.on_board(id)] == [("board-steward", HEAD, True)]
 
 
 def test_a_recruit_is_at_work_only_while_a_session_of_its_relief_runs(world):
     world.define("b", TWO)
-    assert [r.working for r in world.boards.recruits("b")] == [False]
+    assert [r.working for r in world.boards.recruits.on_board("b")] == [False]
     told = world.boards.tell("b", "Bonjour.")
-    assert [r.working for r in world.boards.recruits("b")] == [True]
+    assert [r.working for r in world.boards.recruits.on_board("b")] == [True]
     world.agent.finish(world.sessions.get(told.session).runs[-1].id)
     world.sessions.sweep()
-    assert [r.working for r in world.boards.recruits("b")] == [False]
+    assert [r.working for r in world.boards.recruits.on_board("b")] == [False]
 
 
 def test_the_missions_of_a_recruit_are_the_cards_the_port_says_it_serves_and_its_reliefs_are_apart(world):
     world.define("b", STAFFED)
     world.cards.reads.served = lambda id: {"lucie": ([3, 7], False), "ravel": ([4], True)}
-    by = lambda: {r.agent: r for r in world.boards.recruits("b")}  # noqa: E731
+    by = lambda: {r.agent: r for r in world.boards.recruits.on_board("b")}  # noqa: E731
     assert [(by()[a].cards, by()[a].reliefs, by()[a].working) for a in ("lucie", "ravel", "satie")] == [
         (2, 0, False),
         (1, 0, True),
@@ -99,23 +99,23 @@ def test_the_missions_of_a_recruit_are_the_cards_the_port_says_it_serves_and_its
 def test_a_card_at_work_makes_its_agent_at_work_without_any_relief(world):
     world.define("b", STAFFED)
     world.cards.reads.served = lambda id: {"lucie": ([3], True)}
-    by = {r.agent: r for r in world.boards.recruits("b")}
+    by = {r.agent: r for r in world.boards.recruits.on_board("b")}
     assert (by["lucie"].working, by["satie"].working) == (True, False)
 
 
 def test_a_recruit_says_whether_it_has_a_face(world):
     agents(world, ravel=("", 'name = "Ravel"\nface = "imagery/ravel.png"\n'))
     world.define("b", STAFFED)
-    by = {r.agent: r for r in world.boards.recruits("b")}
+    by = {r.agent: r for r in world.boards.recruits.on_board("b")}
     assert (by["ravel"].has_face, by["satie"].has_face) == (True, False)
 
 
 def test_a_board_that_does_not_read_has_no_recruits_and_an_unknown_one_is_not_found(world):
     world.define("b", TWO)
     world.outdate("b", "[board]\nname = 1\n")
-    assert world.boards.recruits("b") == []
+    assert world.boards.recruits.on_board("b") == []
     with pytest.raises(DomainError) as e:
-        world.boards.recruits("nope")
+        world.boards.recruits.on_board("nope")
     assert e.value.kind is Kind.NOT_FOUND
 
 
@@ -132,7 +132,7 @@ def test_the_team_is_the_holders_then_the_listed_recruits_in_the_list_s_order_ea
         cage=('department = "Tech"\n', 'name = "Cage"\n'),
     )
     world.define("b", with_recruits(STAFFED, ["cage", "satie", "chopin"]))
-    recruits = world.boards.recruits("b")
+    recruits = world.boards.recruits.on_board("b")
     assert [r.agent for r in recruits] == ["ravel", "satie", "lucie", "faure", "cage", "chopin"]
     by = {r.agent: r for r in recruits}
     assert (by["cage"].posts, by["cage"].department, by["chopin"].department) == ([], "Tech", "Design")
@@ -141,19 +141,19 @@ def test_the_team_is_the_holders_then_the_listed_recruits_in_the_list_s_order_ea
 
 def test_a_listed_recruit_with_no_file_still_reads_by_its_id_and_a_board_with_an_empty_list_has_only_its_holders(world):
     world.define("b", with_recruits(TWO, ["ghost"]).replace("ghost", "ghost"))
-    assert [(r.agent, r.agent_name, said(r)) for r in world.boards.recruits("b")] == [
+    assert [(r.agent, r.agent_name, said(r)) for r in world.boards.recruits.on_board("b")] == [
         ("board-steward", "board-steward", HEAD),
         ("ghost", "ghost", []),
     ]
     world.define("b", with_recruits(TWO, []))
-    assert [r.agent for r in world.boards.recruits("b")] == ["board-steward"]
+    assert [r.agent for r in world.boards.recruits.on_board("b")] == ["board-steward"]
 
 
 def test_a_recruit_listed_but_not_holding_counts_no_relief(world):
     roster(world, "cage")
     world.define("b", with_recruits(TWO, ["cage"]))
     world.boards.tell("b", "Bonjour.")
-    by = {r.agent: r for r in world.boards.recruits("b")}
+    by = {r.agent: r for r in world.boards.recruits.on_board("b")}
     assert (by["cage"].working, by["cage"].cards, by["cage"].reliefs) == (False, 0, 0) and by["board-steward"].working
 
 
@@ -193,10 +193,14 @@ def file_of(world, id="b"):
 def test_the_recruitable_are_the_declared_agents_that_are_not_of_the_team(world):
     roster(world, "debussy", "satie", "faure")
     world.define("b", TWO + '[watch]\nsteward = "gardien"\nstalled = "30m"\n')
-    got = {r.agent: r for r in world.boards.recruitable("b")}
+    got = {r.agent: r for r in world.boards.recruits.recruitable("b")}
     assert set(got) == {"debussy", "satie", "faure"} and got["debussy"].agent_name == "Debussy"
     world.define("b", with_recruits(TWO, ["satie"]))
-    assert {r.agent for r in world.boards.recruitable("b")} == {"debussy", "faure", "gardien"}  # a listed recruit is of the team already
+    assert {r.agent for r in world.boards.recruits.recruitable("b")} == {
+        "debussy",
+        "faure",
+        "gardien",
+    }  # a listed recruit is of the team already
 
 
 @pytest.mark.proves("393:C2", "393:C8")
@@ -207,7 +211,7 @@ def test_a_recruitable_carries_the_title_and_description_its_file_writes_and_non
         satie=("", 'name = "Satie"\n'),
     )
     world.define("b", TWO + '[watch]\nsteward = "gardien"\nstalled = "30m"\n')
-    got = {r.agent: r for r in world.boards.recruitable("b")}
+    got = {r.agent: r for r in world.boards.recruits.recruitable("b")}
     assert (got["ravel"].title, got["ravel"].description) == ("Product Owner", "Tient le cap.")
     assert (got["satie"].title, got["satie"].description) == ("", "")
 
@@ -215,11 +219,11 @@ def test_a_recruitable_carries_the_title_and_description_its_file_writes_and_non
 def test_a_held_agent_is_not_recruitable_and_an_unreadable_board_has_none(world):
     roster(world, "ravel", "satie")
     world.define("b", STAFFED)
-    assert [r.agent for r in world.boards.recruitable("b")] == []
+    assert [r.agent for r in world.boards.recruits.recruitable("b")] == []
     world.outdate("b", "[board]\nname = 1\n")
-    assert world.boards.recruitable("b") == []
+    assert world.boards.recruits.recruitable("b") == []
     with pytest.raises(DomainError) as e:
-        world.boards.recruitable("nope")
+        world.boards.recruits.recruitable("nope")
     assert e.value.kind is Kind.NOT_FOUND
 
 
@@ -228,12 +232,12 @@ def test_a_recruitment_lists_the_agent_in_the_team_and_only_that_line_changes(wo
     text = with_recruits(STAFFED, ["cage"])
     world.define("b", text)
     held = [(label, [p.agent]) for label, p in grammar.parse(text).posts()]
-    world.boards.recruit("b", NewRecruit(agent="chopin"))
+    world.boards.recruits.recruit("b", NewRecruit(agent="chopin"))
     assert file_of(world) == text.replace('recruits = ["cage"]', 'recruits = ["cage", "chopin"]')
     after = grammar.parse(file_of(world))
     assert [(label, [p.agent]) for label, p in after.posts()] == held
-    assert [r.agent for r in world.boards.recruits("b")][-2:] == ["cage", "chopin"]
-    assert "chopin" not in [r.agent for r in world.boards.recruitable("b")]
+    assert [r.agent for r in world.boards.recruits.on_board("b")][-2:] == ["cage", "chopin"]
+    assert "chopin" not in [r.agent for r in world.boards.recruits.recruitable("b")]
 
 
 def test_a_second_recruitment_of_the_same_agent_is_refused_and_so_is_a_holder(world):
@@ -242,7 +246,7 @@ def test_a_second_recruitment_of_the_same_agent_is_refused_and_so_is_a_holder(wo
     before = file_of(world)
     for agent in ("chopin", "ravel"):
         with pytest.raises(DomainError) as e:
-            world.boards.recruit("b", NewRecruit(agent=agent))
+            world.boards.recruits.recruit("b", NewRecruit(agent=agent))
         assert e.value.kind is Kind.REFUSED and e.value.code == "RECRUITED"
     assert file_of(world) == before
 
@@ -251,7 +255,7 @@ def test_the_first_recruitment_of_a_board_without_the_key_writes_it_and_the_boar
     roster(world, "chopin")
     world.define("b", TWO)
     assert not world.boards.get("b").board.bounded
-    view = world.boards.recruit("b", NewRecruit(agent="chopin"))
+    view = world.boards.recruits.recruit("b", NewRecruit(agent="chopin"))
     assert file_of(world) == TWO.replace('name = "Deux"\n', 'name = "Deux"\nrecruits = ["chopin"]\n')
     assert view.bounded and view.file == "boards/b.toml"  # the brick says where it wrote: the console never builds the path
 
@@ -260,9 +264,9 @@ def test_dismissing_removes_the_recruit_from_the_list_and_the_last_one_leaves_an
     roster(world, "chopin", "cage")
     text = with_recruits(TWO, ["chopin", "cage"])
     world.define("b", text)
-    world.boards.dismiss("b", "chopin")
+    world.boards.recruits.dismiss("b", "chopin")
     assert file_of(world) == text.replace('["chopin", "cage"]', '["cage"]')
-    world.boards.dismiss("b", "cage")
+    world.boards.recruits.dismiss("b", "cage")
     assert file_of(world) == text.replace('["chopin", "cage"]', "[]")
     assert grammar.parse(file_of(world)).recruits == ()  # not None: the team is still bounded, to its holders
 
@@ -272,7 +276,7 @@ def test_a_holder_cannot_be_dismissed_and_the_reason_names_its_post_and_where_to
     world.define("b", with_recruits(STAFFED, ["ravel", "chopin"]))
     before = file_of(world)
     with pytest.raises(DomainError) as e:
-        world.boards.dismiss("b", "ravel")
+        world.boards.recruits.dismiss("b", "ravel")
     assert e.value.kind is Kind.REFUSED and e.value.code == "HOLDER"
     assert "ravel" in e.value.why and "Board Steward" in e.value.why and "page Configurer" in e.value.why
     assert file_of(world) == before
@@ -283,10 +287,10 @@ def test_dismissing_one_who_is_not_a_recruit_is_not_found(world):
     world.define("b", TWO)
     for agent in ("chopin", "ghost"):
         with pytest.raises(DomainError) as e:
-            world.boards.dismiss("b", agent)
+            world.boards.recruits.dismiss("b", agent)
         assert e.value.kind is Kind.NOT_FOUND
     with pytest.raises(DomainError) as e:
-        world.boards.dismiss("nope", "chopin")
+        world.boards.recruits.dismiss("nope", "chopin")
     assert e.value.kind is Kind.NOT_FOUND
 
 
@@ -299,7 +303,7 @@ def test_a_refused_recruitment_changes_nothing(world):
         (NewRecruit(agent="ghost"), Kind.NOT_FOUND),
     ]:
         with pytest.raises(DomainError) as e:
-            world.boards.recruit("b", req)
+            world.boards.recruits.recruit("b", req)
         assert e.value.kind is kind
     assert file_of(world) == before
 
@@ -354,7 +358,7 @@ def test_board_and_agent_read_each_other_without_end_the_listing_of_agents_says_
     call the other's reading back, or `agents()` and `recruits()` would call each other without end."""
     agents(world, cage=("", 'name = "Cage"\n'))
     world.define("b", with_recruits(TWO, ["cage"]))
-    assert [r.agent for r in world.boards.recruits("b")] == ["board-steward", "cage"]  # Board reads Agent ...
+    assert [r.agent for r in world.boards.recruits.on_board("b")] == ["board-steward", "cage"]  # Board reads Agent ...
     [place] = world.assignments.agents().places  # ... and Agent reads Board, in the same wiring
     assert [(h.agent, h.recruit) for h in place.agents] == [("board-steward", False), ("cage", True)]
 
@@ -407,11 +411,11 @@ def test_dismissing_a_recruit_declared_on_a_state_is_refused_naming_the_state(wo
     world.define("b", on_state(with_recruits(STAFFED, ["chopin", "cage"]), "done", ["cage"]))
     before = file_of(world)
     with pytest.raises(DomainError) as e:
-        world.boards.dismiss("b", "cage")
+        world.boards.recruits.dismiss("b", "cage")
     assert e.value.kind is Kind.REFUSED and e.value.code == "PLACED"
     assert "cage" in e.value.why and "done" in e.value.why
     assert file_of(world) == before
-    world.boards.dismiss("b", "chopin")
+    world.boards.recruits.dismiss("b", "chopin")
 
 
 def test_dismissing_passes_once_the_declaration_is_withdrawn(world):
@@ -419,7 +423,7 @@ def test_dismissing_passes_once_the_declaration_is_withdrawn(world):
     text = on_state(with_recruits(STAFFED, ["cage"]), "done", ["cage"])
     world.define("b", text)
     world.define("b", text.replace('recruits = ["cage"]\n[[', "[[", 1).replace('id = "done"\nrecruits = ["cage"]\n', 'id = "done"\n'))
-    assert world.boards.dismiss("b", "cage") is not None
+    assert world.boards.recruits.dismiss("b", "cage") is not None
 
 
 def test_an_edit_that_drops_a_declared_recruit_from_the_team_is_refused_naming_the_state(world):
@@ -455,9 +459,9 @@ def test_recruits_reads_only_the_agents_it_names_and_never_all_of_them(world):
         cage=('department = "Tech"\n', 'name = "Cage"\n'),
     )
     world.define("b", with_recruits(STAFFED, ["cage"]))
-    before = [(r.agent, r.agent_name, r.has_face, r.title, r.description, r.department) for r in world.boards.recruits("b")]
+    before = [(r.agent, r.agent_name, r.has_face, r.title, r.description, r.department) for r in world.boards.recruits.on_board("b")]
     world.assignments.agents = lambda: pytest.fail("Boards.recruits loaded every agent: it costs the history of the instance")
-    after = [(r.agent, r.agent_name, r.has_face, r.title, r.description, r.department) for r in world.boards.recruits("b")]
+    after = [(r.agent, r.agent_name, r.has_face, r.title, r.description, r.department) for r in world.boards.recruits.on_board("b")]
     assert after == before
     assert ("cage", "Cage", False, "", "", "Tech") in after
     assert ("ravel", "Ravel", False, "Product Owner", "Tient le cap.", "") in after

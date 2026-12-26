@@ -277,7 +277,7 @@ class Doing:
 
 def count(activities: Sequence[tuple[str, bool]], paused: bool = False) -> Doing:
     """The cards of a board by what they are doing, from each one's activity word and whether it waits for the Director
-    (`model.waits_for_the_director`, which the caller applies): `awaiting` is those, none on a paused board, as `Cards.awaiting` reads
+    (`model.waits_for_the_director`, which the caller applies): `awaiting` is those, none on a paused board, as `BoardReads.awaiting` reads
     it; `running` is `running` and `handed`, `queued` is `queued` and `unstarted`, `failed` is a failure that is nobody's but the handler's."""
     words = Counter(w for w, _ in activities)
     mine = sum(1 for _, waits in activities if waits)

@@ -14,7 +14,7 @@ SHOWN = 10
 
 def brief(detail: AgentDetail, latest: Sequence[AgentAssignment] = ()) -> str:
     """The fiche of the agent `detail` shows, its file (`detail.file`, empty when the instance writes none) among it, and its `latest`
-    assignments, newest first (`Assignments.agent_assignments`: the page carries none), of the `detail.counts.missions` it has."""
+    assignments, newest first (`AgentTrace.assignments`: the page carries none), of the `detail.counts.missions` it has."""
     total = detail.counts.missions
     a, file = detail.agent, detail.file
     lines = [f"## L'agent « {a.name or a.id} » ({a.id})", "", f"Son fichier, `{AGENTS}/{a.id}.toml` :", ""]

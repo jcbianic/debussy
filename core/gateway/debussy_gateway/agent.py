@@ -203,7 +203,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/assignments/calls", response_model=list[AgentCalls])
     def assignment_calls(day: str) -> list[AgentCalls]:
-        return bricks().assignments.calls(day)
+        return bricks().assignments.trace.calls(day)
 
     @r.get("/assignments/{key}", response_model=AssignmentDetail)
     def get_assignment(key: str) -> AssignmentDetail:
@@ -227,7 +227,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/agents/{id}/strict", response_model=StrictPlan | None)
     def agent_strict_plan(id: str, keep: list[str] = Query([])) -> StrictPlan | None:
-        return bricks().assignments.strict_plan(id, keep)
+        return bricks().assignments.connectors.strict_plan(id, keep)
 
     @r.get("/agents/{id}/assignments", response_model=AgentAssignments)
     def agent_assignments(
@@ -238,27 +238,27 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         partner: str = "",
         version: int | None = Query(None, ge=1),
     ) -> AgentAssignments:
-        return bricks().assignments.agent_assignments(id, among, limit, offset, partner, version)
+        return bricks().assignments.trace.assignments(id, among, limit, offset, partner, version)
 
     @r.get("/agents/{id}/delegations", response_model=AgentDelegations)
     def agent_delegations(id: str) -> AgentDelegations:
-        return bricks().assignments.delegations(id)
+        return bricks().assignments.trace.delegations(id)
 
     @r.get("/agents/{id}/costs", response_model=AgentCosts)
     def agent_costs(id: str, since: str | None = None, until: str | None = None, version: int | None = Query(None, ge=1)) -> AgentCosts:
-        return bricks().assignments.costs(id, since, until, version)
+        return bricks().assignments.trace.costs(id, since, until, version)
 
     @r.get("/agents/{id}/skills/usage", response_model=list[SkillUsage])
     def agent_skill_usage(id: str) -> list[SkillUsage]:
-        return bricks().assignments.skill_usage(id)
+        return bricks().assignments.trace.skill_usage(id)
 
     @r.get("/connectors", response_model=ConnectorCatalogue)
     def connectors() -> ConnectorCatalogue:
-        return bricks().assignments.connectors()
+        return bricks().assignments.connectors.catalogue()
 
     @r.get("/connectors/{name}", response_model=ConnectorPage)
     def connector(name: str) -> ConnectorPage:
-        return bricks().assignments.connector(name)
+        return bricks().assignments.connectors.page(name)
 
     @r.get("/skills/sources", response_model=list[SkillSource])
     def skill_sources() -> list[SkillSource]:

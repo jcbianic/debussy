@@ -536,7 +536,7 @@ def test_the_digests_decision_waits_are_the_timelines_framing_included(asked, tm
     asked.cards.write(c, Decide(seen=seen_of(asked.cards, c), decision="framing", option="go"))
     at(asked, "11:00")
     said = waits(asked.journal.digest(f"card:{c}", days=1), f"card:{c}")
-    rows = [r for p in asked.cards.timeline(c).phases for r in p.rows if r.kind == "wait"]
+    rows = [r for p in asked.cards.trace.timeline(c).phases for r in p.rows if r.kind == "wait"]
     assert (
         said
         == [(r.at, shifted(r.at, r.seconds), r.open, [r.text]) for r in rows]

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
-from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any, Literal
 
@@ -23,11 +22,16 @@ from debussy.artifact import FORMS, Artifact
 from debussy.card import branches as bs
 from debussy.card import journal as j
 from debussy.card import model as d
+from debussy.card.board import Board as Boards
+from debussy.card.diffs import Diffs
 from debussy.card.model import CardEntry
+from debussy.card.pass_ import Pass
+from debussy.card.reading import Reading
+from debussy.card.store import CardStore
 from debussy.card.views import MergeRun, PublishRun
 from debussy.cycle import ArtifactTypeView, Cycles, Facts
-from debussy.git import FilePatch, Pull, is_pull, pulled, review_payload
-from debussy.journal import Entry
+from debussy.git import Pull, is_pull, pulled, review_payload
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller, key
 from debussy.kernel.clock import instant
 from debussy.kernel.errors import invalid, refused
@@ -37,32 +41,23 @@ from debussy.worksite import Ran, Worksites
 class Merges:
     def __init__(
         self,
+        store: CardStore,
         lock: Any,
-        transaction: Callable[[], AbstractContextManager[Any]],
+        journals: Journal,
+        reading: Reading,
+        boards: Boards,
         worksite: Worksites,
+        pass_: Pass,
+        diffs: Diffs,
         *,
         cycle_for: Callable[[str], Cycles],
-        card: Callable[[str], CardEntry],
-        held: Callable[[int], Mapping[int, Artifact]],
-        names: Callable[[CardEntry], Mapping[str, str]],
-        entries: Callable[[int], list[Entry]],
-        write: Callable[[Entry], object],
-        pull: Callable[[str], Pull | None],
-        at_work: Callable[[CardEntry], bool],
-        tell: Callable[[CardEntry, str, Caller], object],
         clock: Callable[[], str],
-        read: Callable[[CardEntry, int], tuple[tuple[FilePatch, ...], str, str, tuple[str, ...]]],
-        named: Callable[[CardEntry, Mapping[int, Artifact]], Callable[[int], int]],
     ):
-        """What `Cards` hands it, the first five read under the lock: `card`, a card of a key (refused when archived); `held`, its deposits by place;
-        `names`, the GitHub name of each repository of its board; `entries`, its journal; `write`, a line of it, in the transaction `transaction` opens. With the
-        lock released: `pull`, a pull request as the forge says it now; `at_work`, whether its handler or a delegation works; `tell`, the handler told;
-        `read`, the diff of a pull request's repository as the card's worksite reads it `(files, commit, prefix, the other repositories' prefixes)`; `named`, what
-        names the pull request a deposit holds (the last deposit of its address)."""
-        self._lock, self._transaction, self._worksite, self._cycle_for = lock, transaction, worksite, cycle_for
-        self._card, self._held, self._names, self._entries, self._write = card, held, names, entries, write
-        self._pull, self._at_work, self._tell, self._clock = pull, at_work, tell, clock
-        self._read, self._named = read, named
+        """The objects `Cards` holds: `reading`, `boards` and `journals`, read under the lock, a line written in the transaction `store` opens; with the
+        lock released, `worksite`, the recipe run and a pull request as the forge says it now, `pass_`, whether an agent works on the card and its handler told,
+        and `diffs`, the diff a publication is read against."""
+        self._store, self._lock, self._journals, self._reading, self._boards = store, lock, journals, reading, boards
+        self._worksite, self._pass, self._diffs, self._cycle_for, self._clock = worksite, pass_, diffs, cycle_for, clock
 
     def merge(self, key_: str, pull: int, caller: Caller) -> MergeRun:
         """The pull request `pull` of the card merged, by the Director alone. Refused, in this order: `DIRECTOR_ONLY`; a card that is archived; `PR` when `pull` is
@@ -72,11 +67,11 @@ class Merges:
         c, held, artifact, url, number, repository = self._pull_of(key_, pull)
         with self._lock:
             a = self._type(c, held[artifact].deposit.type)
-        if self._at_work(c):
+        if self._pass.at_work(c):
             raise refused("WORKING", f"carte {c.id} : un agent y travaille et peut encore pousser, arrêtez d'abord son run")
         if (found := self._pull(url)) is not None and found.state in ("merged", "closed"):
             raise refused(found.state.upper(), f"la PR #{number} est déjà {'fusionnée' if found.state == 'merged' else 'fermée'}")
-        with self._lock, self._transaction():
+        with self._lock, self._store.transaction():
             if d.merge_state(self._entries(c.id), artifact, instant(self._clock()).timestamp()) == "running":
                 raise refused("MERGING", f"la PR #{number} est en cours de fusion")
             self._line(c, caller, d.merge_begun(number), {"phase": "begin", "artifact": str(artifact), "number": str(number)})
@@ -94,10 +89,10 @@ class Merges:
             data = {"phase": "end", "artifact": str(artifact), "number": str(number), "outcome": outcome, "tail": tail}
             if code is not None:
                 data["code"] = str(code)
-            with self._lock, self._transaction():
+            with self._lock, self._store.transaction():
                 self._line(c, caller, d.merge_ended(number, outcome, code, key(caller)), data)
         if outcome == "merged":
-            self._tell(c, d.merged_told(c.id, number, key(caller), run.code), caller)
+            self._pass.tell_handler(c, d.merged_told(c.id, number, key(caller), run.code), caller)
         return MergeRun(
             card=c.id, artifact=artifact, number=number, url=url, outcome=outcome, code=run.code, state="merged" if outcome == "merged" else "failed",
             tail=run.tail, seconds=run.seconds, forge=forge,
@@ -115,7 +110,7 @@ class Merges:
             raise invalid("SETTLE", "settle : published ou unpublished")
         c, held, artifact, url, number, repository = self._pull_of(key_, pull)
         if settle:  # before the recipe: a beginning lost must still be settled when the board no longer cites one
-            with self._lock, self._transaction():
+            with self._lock, self._store.transaction():
                 begun = d.publish_open(self._entries(c.id), artifact)
                 if begun is None:
                     raise refused("SETTLE", f"la PR #{number} n'a aucune publication en cours")
@@ -128,14 +123,14 @@ class Merges:
         with self._lock:
             if d.publish_open(self._entries(c.id), artifact) is not None:
                 raise refused("PUBLISHING", f"la PR #{number} est en cours de publication : `--settle` dit ce qu'il en est")
-            named = self._named(c, held)
-        files, commit, prefix, others = self._read(c, artifact)
+            named = self._diffs._named(c, held)
+        files, commit, prefix, others = self._diffs._review_read(c, artifact)
         found = self._pull(url)
         if found is None or not commit or not found.sha.startswith(commit):
             raise refused(
                 "MOVED", f"la PR #{number} n'est pas à la tête lue ({commit or 'inconnue'}) : poussez ou relisez la diff, puis publiez"
             )
-        with self._lock, self._transaction():
+        with self._lock, self._store.transaction():
             entries = self._entries(c.id)
             if d.publish_open(entries, artifact) is not None:
                 raise refused("PUBLISHING", f"la PR #{number} est en cours de publication : `--settle` dit ce qu'il en est")
@@ -162,7 +157,7 @@ class Merges:
             outcome = "timeout" if run.timed_out else "published" if run.code == 0 else "failed"
         finally:
             code, tail = (run.code, run.tail) if run else (None, "")
-            with self._lock, self._transaction():
+            with self._lock, self._store.transaction():
                 data = self._ended(begin, outcome, len(placed), len(todo) - len(placed), code, tail)
                 self._line_of(
                     c, caller, "publish", d.publish_ended(number, outcome, len(placed), len(todo) - len(placed), code, key(caller)), data
@@ -175,8 +170,8 @@ class Merges:
     def _pull_of(self, key_: str, pull: int) -> tuple[CardEntry, Mapping[int, Artifact], int, str, int, str]:
         """The card and the pull request `pull` names (`PR` when it is none of a repository of the board): its deposit, address, number and repository."""
         with self._lock:
-            c = self._card(key_)
-            held = self._held(c.id)
+            c = self._reading.live(key_)
+            held = self._reading.held(c.id)
             names = self._names(c)
             deposits = [(n, a.deposit.url) for n, a in sorted(held.items()) if is_pull(a.deposit.url)]
             artifact = bs.pull_named(deposits, names, pull)
@@ -186,6 +181,18 @@ class Merges:
         number = (pulled(url) or ("", 0))[1]
         repository = next((v for v in names.values() if (pulled(url) or ("",))[0] == v.casefold()), "")
         return c, held, artifact, url, number, repository
+
+    def _names(self, c: CardEntry) -> dict[str, str]:
+        """The GitHub name of each repository of the card's board, by its id."""
+        return {r.id: r.repository for r in self._boards.repositories(c.board)} if c.board else {}
+
+    def _entries(self, card: int) -> list[Entry]:
+        """The card's journal; the lock held."""
+        return self._journals.of(d.owner(card))
+
+    def _pull(self, url: str) -> Pull | None:
+        """The pull request as the forge says it now, never a kept answer; the lock released."""
+        return self._worksite.pull(url, True)
 
     @staticmethod
     def _ended(begun: Mapping[str, str], outcome: str, lines: int, body: int, code: int | None, tail: str) -> dict[str, str]:
@@ -211,4 +218,4 @@ class Merges:
         self._line_of(c, caller, "merge", text, data)
 
     def _line_of(self, c: CardEntry, caller: Caller, kind: str, text: str, data: dict[str, str]) -> None:
-        self._write(Entry(d.owner(c.id), self._clock(), caller, kind, text, data=data, state=c.state))
+        self._journals.write(Entry(d.owner(c.id), self._clock(), caller, kind, text, data=data, state=c.state))

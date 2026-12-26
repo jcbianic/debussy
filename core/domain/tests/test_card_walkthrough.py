@@ -128,8 +128,8 @@ def test_a_commit_that_is_not_the_branchs_is_refused_and_a_missing_one_is_invali
 
 def test_a_commit_is_refused_when_git_does_not_say_the_branchs_head(walked, monkeypatch):
     w, _c = walked
-    branch = w.cards._branch
-    monkeypatch.setattr(w.cards, "_branch", lambda *a: (lambda r: (r[0], dataclasses.replace(r[1], commit="")))(branch(*a)))
+    branch = w.cards.diffs._branch
+    monkeypatch.setattr(w.cards.diffs, "_branch", lambda *a: (lambda r: (r[0], dataclasses.replace(r[1], commit="")))(branch(*a)))
     e = fails(lambda: w.put(tour("a.py:2"), commit="a" * 40))
     assert (e.kind, e.code) == (Kind.REFUSED, "COMMIT")
 
@@ -145,10 +145,10 @@ def test_a_refused_walkthrough_keeps_no_file_and_no_line(walked):
 def test_a_new_commit_that_moves_the_lines_of_an_anchor_marks_that_step_and_that_anchor_outdated(walked):
     w, c = walked
     w.put(tour("a.py:2", "b.py:1-2"))
-    assert w.cards.diff(c).outdated == []
+    assert w.cards.diffs.diff(c).outdated == []
     (w.repo / "a.py").write_text("one\nTROIS\nthree\n")
     git(w.repo, "commit", "-qam", "again")
-    [x] = w.cards.diff(c).outdated
+    [x] = w.cards.diffs.diff(c).outdated
     assert (x.step, x.anchor) == (1, 1)
     [shown] = [a for a in w.cards.get(c).artifacts if a.type == "walkthrough"]
     assert [s.why for s in shown.steps] == ["Parce que."] * 2
@@ -158,7 +158,7 @@ def test_a_file_that_leaves_the_diff_makes_its_anchor_outdated(walked):
     w, c = walked
     w.put(tour("b.py:1-2"))
     git(w.repo, "rm", "-q", "b.py"), git(w.repo, "commit", "-qm", "gone")
-    assert [(x.step, x.anchor) for x in w.cards.diff(c).outdated] == [(1, 1)]
+    assert [(x.step, x.anchor) for x in w.cards.diffs.diff(c).outdated] == [(1, 1)]
 
 
 def test_only_a_type_that_declares_a_walkthrough_takes_a_commit_with_its_file(world, tmp_path):
@@ -255,10 +255,10 @@ def test_a_walk_of_a_step_out_of_range_is_refused(walked, step):
 def test_a_walk_is_neither_an_intervention_nor_a_gate_nor_a_word_to_anyone(walked):
     w, c = walked
     [a] = w.put(tour("a.py:2"))
-    before, gate = w.cards.timeline(c).interventions, w.cards.get(c).gate
+    before, gate = w.cards.trace.timeline(c).interventions, w.cards.get(c).gate
     sessions = [m.body for s in w.sessions.list().sessions for m in w.sessions.get(s.id).messages]
     w.cards.write(c, Walk(artifact=a.id, step=1), DIRECTOR)
-    assert w.cards.timeline(c).interventions == before and w.cards.get(c).gate == gate
+    assert w.cards.trace.timeline(c).interventions == before and w.cards.get(c).gate == gate
     assert [m.body for s in w.sessions.list().sessions for m in w.sessions.get(s.id).messages] == sessions
 
 

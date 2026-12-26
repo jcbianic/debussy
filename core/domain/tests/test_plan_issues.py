@@ -1,4 +1,4 @@
-"""The issues of the boards' groups as the plan offers them to triage: read on GitHub through Card (`Cards.armable`), asked anew only on
+"""The issues of the boards' groups as the plan offers them to triage: read on GitHub through Card (`Cards.arming.issues`), asked anew only on
 demand, never again once taken into the plan (dropped included), told armed when a card of their board was armed from them, and
 GitHub's failure said without losing the ideas. GitHub is played by the world."""
 
@@ -18,8 +18,8 @@ BUG = Issue(3, "Un bogue", "https://github.com/acme/produit/issues/3")
 @pytest.fixture
 def world_with_issues(world):
     world.board("idea", "p")
-    world.boards.group("p", GroupIssues(id="backlog", label="À cadrer"))
-    world.boards.group("p", GroupIssues(id="bugs", label="Bogues", assignee=""))
+    world.boards.issue_groups.set("p", GroupIssues(id="backlog", label="À cadrer"))
+    world.boards.issue_groups.set("p", GroupIssues(id="bugs", label="Bogues", assignee=""))
     world.on_github["acme/produit"] = [TABLEAU, AUTRE]
     return world
 
@@ -88,7 +88,7 @@ def test_when_github_fails_it_says_so_and_the_ideas_are_still_served(world_with_
 
 
 def test_a_pull_group_brings_nothing_into_the_plan(world_with_issues):
-    world_with_issues.boards.group("p", GroupIssues(id="remises", kind="pulls", labels=["remise:backend"]))
+    world_with_issues.boards.issue_groups.set("p", GroupIssues(id="remises", kind="pulls", labels=["remise:backend"]))
     assert shown(world_with_issues)[0][:3] == ("acme/produit#12", "p", "backlog")
     world_with_issues.github_asked.clear()
     assert {i.group for i in world_with_issues.plans.issues().issues} == {"backlog"}
@@ -100,7 +100,7 @@ def test_a_pull_group_brings_nothing_into_the_plan(world_with_issues):
 
 def test_the_issues_offered_follow_the_boards_of_the_scope(world_with_issues):
     world_with_issues.board("idea", "q")
-    world_with_issues.boards.group("q", GroupIssues(id="backlog"))
+    world_with_issues.boards.issue_groups.set("q", GroupIssues(id="backlog"))
     world_with_issues.on_github["acme/produit"] = [TABLEAU]
     plans = world_with_issues.plans
     assert [i.board for i in plans.issues(boards=("q",)).issues] == ["q"]

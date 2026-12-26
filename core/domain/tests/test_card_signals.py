@@ -1,4 +1,4 @@
-"""What Board reads of a board's cards to run its stewards (card 410, T2): `Cards.signals`, one read of the ledger by the board's name. It grows by
+"""What Board reads of a board's cards to run its stewards (card 410, T2): `Cards.reads.signals`, one read of the ledger by the board's name. It grows by
 fields, never by verbs (D2). Through the interface, on an in-memory ledger."""
 
 from debussy.card import Change, NewCard

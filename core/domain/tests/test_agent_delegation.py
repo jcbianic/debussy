@@ -159,24 +159,24 @@ def test_an_agents_page_counts_its_delegations_and_agent_assignments_pages_them_
     page = line.assignments.agent("ravel")
     assert (page.counts.given, page.counts.received) == (2, 0)
     assert not hasattr(page, "given") and not hasattr(page, "received")
-    given = line.assignments.agent_assignments("ravel", "given")
+    given = line.assignments.trace.assignments("ravel", "given")
     assert given.total == 2
     assert [(g.name, g.role, g.owner_name, g.version) for g in given.assignments] == [
         ("relecture-2", "satie", "ravel-7", 0),
         ("relecture", "satie", "ravel-7", 0),
     ]
     assert given.assignments[1].current and given.assignments[1].current.id == told.session
-    assert line.assignments.agent_assignments("ravel", "received").total == 0
+    assert line.assignments.trace.assignments("ravel", "received").total == 0
     assert line.assignments.agent("satie").counts.received == 2
     playing(line, "satie", owner="ticket:8")
     assert line.assignments.agent("satie").counts.received == 2
-    received = line.assignments.agent_assignments("satie", "received")
+    received = line.assignments.trace.assignments("satie", "received")
     assert ([r.name for r in received.assignments], received.total, {r.version for r in received.assignments}) == (
         ["relecture-2", "relecture"],
         2,
         {1},
     )
-    assert line.assignments.agent_assignments("satie", "given").total == 0
+    assert line.assignments.trace.assignments("satie", "given").total == 0
 
 
 def test_agent_assignments_cuts_pages_and_numbers_versions_as_the_agent_does_whatever_the_page(line):
@@ -184,9 +184,9 @@ def test_agent_assignments_cuts_pages_and_numbers_versions_as_the_agent_does_wha
     for n, mark in enumerate(("un", "deux", "un"), 1):
         (folder / "ravel.toml").write_text(f'instructions = "{mark}"\n')
         playing_n(line, "ravel", n)
-    expected = {a.name: a.version for a in line.assignments.agent_assignments("ravel", "own", limit=0).assignments}
-    first = line.assignments.agent_assignments("ravel", "own", limit=2)
-    rest = line.assignments.agent_assignments("ravel", "own", limit=2, offset=2)
+    expected = {a.name: a.version for a in line.assignments.trace.assignments("ravel", "own", limit=0).assignments}
+    first = line.assignments.trace.assignments("ravel", "own", limit=2)
+    rest = line.assignments.trace.assignments("ravel", "own", limit=2, offset=2)
     assert (first.total, rest.total, [a.name for a in first.assignments], [a.name for a in rest.assignments]) == (
         3,
         3,
@@ -201,9 +201,9 @@ def playing_n(w, agent, n):
 
 
 def test_agent_assignments_refuses_a_bad_page_an_unknown_set_or_an_unknown_agent(line):
-    assert kind_of(lambda: line.assignments.agent_assignments("ravel", "own", limit=-1))[:2] == (Kind.INVALID, "PAGE")
-    assert kind_of(lambda: line.assignments.agent_assignments("ravel", "both"))[:2] == (Kind.INVALID, "AMONG")
-    assert kind_of(lambda: line.assignments.agent_assignments("ghost", "own"))[0] == Kind.NOT_FOUND
+    assert kind_of(lambda: line.assignments.trace.assignments("ravel", "own", limit=-1))[:2] == (Kind.INVALID, "PAGE")
+    assert kind_of(lambda: line.assignments.trace.assignments("ravel", "both"))[:2] == (Kind.INVALID, "AMONG")
+    assert kind_of(lambda: line.assignments.trace.assignments("ghost", "own"))[0] == Kind.NOT_FOUND
 
 
 def test_retiring_an_owner_archives_its_assignments_sessions_and_those_of_the_delegations_below_them(line):

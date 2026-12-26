@@ -55,7 +55,7 @@ def test_the_card_pass_at_rest_reads_the_ledger_s_mark_alone_for_one_board_as_fo
 
 def test_the_card_pass_acts_on_the_next_pass_after_a_commit_by_another_connection(file_world):
     file_world.define("b", WORK.format(name="B"))
-    file_world.boards.set_capacity("b", SetCapacity(value=1))
+    file_world.boards.pace.set_capacity("b", SetCapacity(value=1))
     first, second = (file_world.cards.create(NewCard(title="Une carte", board="b")).id for _ in range(2))
     settled(file_world)
     assert file_world.cards.sweep().started == []  # the board is full: the second waits
@@ -78,12 +78,12 @@ def refusing(monkeypatch, of, verb):
 
 def test_a_start_refused_with_nothing_written_is_tried_again_by_the_next_pass(world, monkeypatch):
     world.define("b", WORK.format(name="B"))
-    world.boards.set_capacity("b", SetCapacity(value=1))
+    world.boards.pace.set_capacity("b", SetCapacity(value=1))
     first, second = (world.cards.create(NewCard(title="Une carte", board="b")).id for _ in range(2))
     settled(world)
     with monkeypatch.context() as m:
         refusing(m, world.assignments, "tell")
-        world.boards.set_capacity("b", SetCapacity(value=2))  # a place for the second
+        world.boards.pace.set_capacity("b", SetCapacity(value=2))  # a place for the second
         mark = world.ledger.mark()
         assert world.cards.sweep().started == [] and world.ledger.mark() == mark  # refused, and nothing written
     assert world.cards.sweep().started == [second] and first != second  # the mark did not move: the refusal alone brings it back
@@ -107,7 +107,7 @@ id = "landing"
 
 def test_a_summons_to_the_handler_refused_with_nothing_written_is_told_by_the_next_pass(world, monkeypatch):
     world.define("land", LANDING)
-    world.boards.set_capacity("land", SetCapacity(value=1, state="landing"))
+    world.boards.pace.set_capacity("land", SetCapacity(value=1, state="landing"))
     a, b = (world.cards.create(NewCard(title="Une carte", board="land")).id for _ in range(2))
     world.cards.set(str(a), Change.to_state("landing"))
     settled(world)

@@ -505,7 +505,7 @@ def pulls(board: Board = "", group: Group = "", as_json: Json = False) -> None:
         head = f"group {x.group.id} « {x.group.label} » of {x.repository}: {x.group.criteria}"
         return "\n".join([head, *(row(a) for a in x.pulls), f"-- {len(x.pulls)} pull request(s)"])
 
-    output(wiring.debussy().cards.pullables(board, group), as_json, text)
+    output(wiring.debussy().cards.arming.pulls(board, group), as_json, text)
 
 
 @app.command()
@@ -524,7 +524,7 @@ def issues(board: Board = "", group: Group = "", as_json: Json = False) -> None:
         head = f"group {x.group.id} « {x.group.label} » of {x.repository}: {x.group.criteria}"
         return "\n".join([head, *(row(a) for a in x.issues), f"-- {len(x.issues)} issue(s), {x.left} never had a card"])
 
-    output(wiring.debussy().cards.armable(board, group), as_json, text)
+    output(wiring.debussy().cards.arming.issues(board, group), as_json, text)
 
 
 @app.command()
@@ -703,7 +703,7 @@ def timeline(id: Id = "", as_json: Json = False) -> None:
             lines += [f"  {row_text(r)}" for r in p.rows]
         return "\n".join(lines)
 
-    output(wiring.debussy().cards.timeline(_needed(id)), as_json, text)
+    output(wiring.debussy().cards.trace.timeline(_needed(id)), as_json, text)
 
 
 @app.command()
@@ -723,7 +723,7 @@ def cost(id: Id = "", as_json: Json = False) -> None:
         lines += [line(p.label or "(no state)", p.cost_usd) for p in c.phases]
         return "\n".join(lines)
 
-    output(wiring.debussy().cards.cost(_needed(id)), as_json, text)
+    output(wiring.debussy().cards.trace.cost(_needed(id)), as_json, text)
 
 
 @app.command()
@@ -768,7 +768,7 @@ def relations(id: Id = "", as_json: Json = False) -> None:
             )
         return "\n".join(lines)
 
-    output(wiring.debussy().cards.relations(_needed(id)), as_json, text)
+    output(wiring.debussy().cards.trace.relations(_needed(id)), as_json, text)
 
 
 Party = Annotated[
@@ -799,7 +799,7 @@ def instruments(id: Id = "", party: Party = "", as_json: Json = False) -> None:
             lines.append(f"(+ {i.board_runs} run(s) on the board)")  # a steward's runs shared with the board's other work: not counted
         return "\n".join(lines)
 
-    output(wiring.debussy().cards.instruments(_needed(id), party), as_json, text)
+    output(wiring.debussy().cards.trace.instruments(_needed(id), party), as_json, text)
 
 
 def split_text(x: TimeSplit) -> str:
@@ -986,7 +986,7 @@ def clone(
     """The shape of the clone of a board's repository: its trunk, and its branches at work (a worktree), those off circuit (a worktree no card owns, work in advance on a remote branch: all of them, each with its pull request or the gesture to get one) then at rest, at most 15 drawn and the others counted; read from the refs, never fetched, and from GitHub only for the branches off circuit."""
     if not board:
         raise invalid("BOARD", "give --board")
-    output(wiring.debussy().cards.clone(board, repository), as_json, lambda t: "\n".join(clone_lines(t)))
+    output(wiring.debussy().cards.clones.tree(board, repository), as_json, lambda t: "\n".join(clone_lines(t)))
 
 
 def tracked_lines(t: QualityTrend) -> list[str]:
@@ -1441,7 +1441,7 @@ def deposited_text(d: Deposited) -> str:
 def links(id: Id = "", as_json: Json = False) -> None:
     """What GitHub says now of the links deposited on a card."""
     output(
-        wiring.debussy().cards.links(_needed(id)),
+        wiring.debussy().cards.diffs.links(_needed(id)),
         as_json,
         lambda c: "\n".join(f"link {x.id}  {x.state or '-'}  {x.title}".rstrip() for x in c.links) or "no link",
     )

@@ -93,7 +93,7 @@ def test_installing_a_plugin_from_a_session_is_refused_and_leaves_the_agent_s_fi
 
 def test_installing_a_plugin_writes_its_name_in_skills_and_adds_the_skill_tool(world, library):
     agent_file(world, "chopin", 'instructions = "x"\nallowed_tools = ["Read"]\n')
-    assert world.assignments._skills.install("chopin", ["impeccable"], DIRECTOR, denied=()) == ["impeccable"]
+    assert world.assignments._skills.install("chopin", ["impeccable"], DIRECTOR) == ["impeccable"]
     text = (world.folder.parent / "agents" / "chopin.toml").read_text()
     assert tomllib.loads(text)["skills"] == ["impeccable"] and "Skill" in tomllib.loads(text)["allowed_tools"]
     assert "plugin" not in tomllib.loads((world.folder.parent / "library.toml").read_text()).get("skill", [])

@@ -213,7 +213,7 @@ def test_a_failed_command_leaves_the_comments_to_publish(forged, tmp_path):
 
 
 def view(w, c):
-    [source] = w.cards.diff(c).sources
+    [source] = w.cards.diffs.diff(c).sources
     return source.publish
 
 

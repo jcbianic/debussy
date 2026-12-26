@@ -44,8 +44,8 @@ AUTRE = Issue(7, "Une autre", "https://github.com/acme/produit/issues/7")
 @pytest.fixture
 def armed(world):
     world.define("p", PRODUIT)
-    world.boards.group("p", GroupIssues(id="backlog", label="À cadrer"))  # open issues assigned to @me
-    world.boards.group("p", GroupIssues(id="v5", assignee="", milestone="v5"))
+    world.boards.issue_groups.set("p", GroupIssues(id="backlog", label="À cadrer"))  # open issues assigned to @me
+    world.boards.issue_groups.set("p", GroupIssues(id="v5", assignee="", milestone="v5"))
     world.on_github["acme/produit"] = [TABLEAU, AUTRE]
     return world
 
@@ -57,7 +57,7 @@ def refusal(fn):
 
 
 def test_a_group_offers_its_issues_each_with_the_card_armed_from_it(armed):
-    found = armed.cards.armable("p")
+    found = armed.cards.arming.issues("p")
     assert (found.board, found.repository, found.group.id, found.group.criteria) == (
         "p",
         "acme/produit",
@@ -69,15 +69,15 @@ def test_a_group_offers_its_issues_each_with_the_card_armed_from_it(armed):
         ("acme/produit#7", "Une autre", None),
     ]
     armed.cards.create(Arm(board="p", issue=12))
-    assert [(x.issue.number, x.card) for x in armed.cards.armable("p").issues] == [(12, 1), (7, None)]
-    assert armed.cards.armable("p", "v5").group.milestone == "v5" and armed.github_asked[-1][3] == "v5"
+    assert [(x.issue.number, x.card) for x in armed.cards.arming.issues("p").issues] == [(12, 1), (7, None)]
+    assert armed.cards.arming.issues("p", "v5").group.milestone == "v5" and armed.github_asked[-1][3] == "v5"
     assert armed.lock_free()
 
 
 def test_the_issues_are_asked_anew_only_when_asked_and_when_arming(armed):
-    armed.cards.armable("p")
+    armed.cards.arming.issues("p")
     assert armed.fresh_asked == []
-    armed.cards.armable("p", fresh=True)
+    armed.cards.arming.issues("p", fresh=True)
     assert armed.fresh_asked == ["acme/produit"]
     armed.cards.create(Arm(board="p", issue=12))
     assert armed.fresh_asked == ["acme/produit"] * 2
@@ -85,8 +85,8 @@ def test_the_issues_are_asked_anew_only_when_asked_and_when_arming(armed):
 
 def test_an_issue_without_the_labels_of_a_group_is_refused_and_a_group_with_no_assignee_reads_every_labelled_one(armed):
     armed.on_github["acme/produit"] = [Issue(12, "Marquée", labels=("framed",)), Issue(7, "Sans label")]
-    armed.boards.group("p", GroupIssues(id="framed", assignee="", labels=["framed"]))
-    assert [x.issue.number for x in armed.cards.armable("p", "framed").issues] == [12]
+    armed.boards.issue_groups.set("p", GroupIssues(id="framed", assignee="", labels=["framed"]))
+    assert [x.issue.number for x in armed.cards.arming.issues("p", "framed").issues] == [12]
     assert armed.github_asked[-1][2] == ""
     assert refusal(lambda: armed.cards.create(Arm(board="p", group="framed", issue=7))).code == "NOT_IN_GROUP"
     assert armed.cards.create(Arm(board="p", group="framed", issue=12)).issue == "acme/produit#12"
@@ -109,8 +109,8 @@ def test_wire_keeps_what_gh_says_a_minute_and_arming_reads_it_anew(armed, tmp_pa
         confined=lambda thread: False,
     )
     calls = lambda: len(count.read_text().split())  # noqa: E731
-    cards.armable("p")
-    cards.armable("p")
+    cards.arming.issues("p")
+    cards.arming.issues("p")
     assert calls() == 1
     cards.create(Arm(board="p", issue=1))
     assert calls() == 2
@@ -143,7 +143,7 @@ def test_wire_reads_the_pull_requests_and_the_merges_with_the_gh_debussy_gh_name
     gh = tmp_path / "gh"
     gh.write_text(f'#!/bin/sh\necho "$@" >> {asked}\necho "[]"\n')
     gh.chmod(0o755)
-    armed.boards.group("p", GroupIssues(id="remises", kind="pulls", labels=["remise:backend"]))
+    armed.boards.issue_groups.set("p", GroupIssues(id="remises", kind="pulls", labels=["remise:backend"]))
     armed.define("livre", LIVRE)
     armed.remote("acme/app")
     armed.clone("livre")
@@ -158,7 +158,7 @@ def test_wire_reads_the_pull_requests_and_the_merges_with_the_gh_debussy_gh_name
         post_of=post_of,
         confined=lambda thread: False,
     )
-    cards.pullables("p", "remises")
+    cards.arming.pulls("p", "remises")
     cards.reads.releases("livre")
     calls = asked.read_text().splitlines()
     assert any("pr list" in c and "--label" in c for c in calls)
@@ -170,7 +170,7 @@ def test_an_issue_is_offered_as_github_told_it_with_the_statuses_of_its_projects
         Issue(12, "Le tableau", "u", "Une page.", "open", ("octocat",), "v5", ("ui",), "t", (IssueProject("Roadmap", "In progress"),)),
         Issue(7, "Une autre", projects=(IssueProject("Roadmap", "Todo"), IssueProject("Autre", "Todo"), IssueProject("Hors"))),
     ]
-    found = armed.cards.armable("p")
+    found = armed.cards.arming.issues("p")
     first, second = (x.issue for x in found.issues)
     assert found.statuses == ["In progress", "Todo"]
     assert [(p.project, p.status) for p in first.projects] == [("Roadmap", "In progress")]
@@ -200,7 +200,7 @@ def test_wire_reads_github_with_the_gh_debussy_gh_names(armed, tmp_path):
         post_of=post_of,
         confined=lambda thread: False,
     )
-    assert [x.issue.ref for x in cards.armable("p").issues] == ["acme/produit#1"]
+    assert [x.issue.ref for x in cards.arming.issues("p").issues] == ["acme/produit#1"]
 
 
 def test_an_issue_arms_a_card_on_its_board_with_its_title_and_text_and_the_card_keeps_it(armed):
@@ -220,7 +220,7 @@ def test_an_issue_armed_in_a_director_s_name_is_born_his_and_a_session_may_not_n
     assert armed.cards.get(str(c.id)).card.director == "boris"
     with pytest.raises(DomainError) as refused:
         armed.cards.create(Arm(board="p", issue=7, director="boris"), Caller("session", "id-0001"))
-    assert refused.value.code == "DIRECTOR" and armed.cards.armable("p").issues[1].card is None
+    assert refused.value.code == "DIRECTOR" and armed.cards.arming.issues("p").issues[1].card is None
 
 
 def test_a_card_not_armed_keeps_no_issue(armed):
@@ -238,30 +238,30 @@ ROUTE = Issue(3, "Une route", "https://github.com/acme/api/issues/3", "Elle sert
 
 def test_a_group_of_a_connected_repository_arms_a_card_of_that_repository(world):
     world.define("p", APP_API)
-    world.boards.group("p", GroupIssues(id="back", assignee="", repository="api"))
+    world.boards.issue_groups.set("p", GroupIssues(id="back", assignee="", repository="api"))
     world.on_github["acme/api"] = [ROUTE]
-    found = world.cards.armable("p", "back")
+    found = world.cards.arming.issues("p", "back")
     assert (found.repository, [i.issue.ref for i in found.issues]) == ("acme/api", ["acme/api#3"])
     assert world.github_asked[-1][0] == "acme/api"
     c = world.cards.create(Arm(board="p", group="back", issue=3))
     assert (c.issue, c.issue_url, c.title) == ("acme/api#3", "https://github.com/acme/api/issues/3", "Une route")
-    assert world.cards.armable("p", "back").issues[0].card == c.id
+    assert world.cards.arming.issues("p", "back").issues[0].card == c.id
 
 
 def test_a_group_without_a_repository_reads_the_default_one(world):
     world.define("p", APP_API)
-    world.boards.group("p", GroupIssues(id="front", assignee=""))
+    world.boards.issue_groups.set("p", GroupIssues(id="front", assignee=""))
     world.on_github["acme/app"] = [AUTRE]
-    assert world.cards.armable("p", "front").repository == "acme/app"
+    assert world.cards.arming.issues("p", "front").repository == "acme/app"
     assert world.cards.create(Arm(board="p", group="front", issue=7)).issue == "acme/app#7"
 
 
 def test_a_group_whose_repository_left_the_file_arms_nothing(world):
     world.define("p", APP_API)
-    world.boards.group("p", GroupIssues(id="back", assignee="", repository="api"))
+    world.boards.issue_groups.set("p", GroupIssues(id="back", assignee="", repository="api"))
     world.define("p", PRODUIT)  # no repository declared any more: the Product
     world.github_asked.clear()
-    assert (refusal(lambda: world.cards.armable("p", "back")).kind, world.github_asked) == (Kind.REFUSED, [])
+    assert (refusal(lambda: world.cards.arming.issues("p", "back")).kind, world.github_asked) == (Kind.REFUSED, [])
     assert refusal(lambda: world.cards.create(Arm(board="p", group="back", issue=3))).kind is Kind.REFUSED
     assert world.cards.list(board="p").total == 0
 
@@ -278,7 +278,7 @@ def test_an_issue_arms_one_card_not_archived_at_most(armed):
     e = refusal(lambda: armed.cards.create(Arm(board="p", group="v5", issue=12)))
     assert (e.kind, e.code, e.why) == (Kind.REFUSED, "ARMED", "l'issue acme/produit#12 a déjà sa carte : 1")
     armed.cards.set("1", Change.archived(reason="en double"), DIRECTOR)
-    assert armed.cards.armable("p").issues[0].card is None
+    assert armed.cards.arming.issues("p").issues[0].card is None
     assert armed.cards.create(Arm(board="p", issue=12)).id == 2
 
 
@@ -296,8 +296,8 @@ def test_arming_is_refused_on_a_board_without_that_group_unknown_or_when_github_
     armed.add_board("bare", "todo")
     assert refusal(lambda: armed.cards.create(Arm(board="bare", issue=12))).code == "GROUP"
     assert refusal(lambda: armed.cards.create(Arm(board="p", group="nope", issue=12))).code == "GROUP"
-    assert refusal(lambda: armed.cards.armable("p", "nope")).kind == Kind.INVALID
-    assert (refusal(lambda: armed.cards.create(Arm(board="zz", issue=12))).kind, refusal(lambda: armed.cards.armable("zz")).code) == (
+    assert refusal(lambda: armed.cards.arming.issues("p", "nope")).kind == Kind.INVALID
+    assert (refusal(lambda: armed.cards.create(Arm(board="zz", issue=12))).kind, refusal(lambda: armed.cards.arming.issues("zz")).code) == (
         Kind.NOT_FOUND,
         "UNKNOWN",
     )
@@ -371,8 +371,8 @@ SECONDE = Issue(8, "Seconde", labels=("framed",))
 @pytest.fixture
 def picking(world):
     world.define("r", ROUTINE)
-    world.boards.group("r", GroupIssues(id="framed", assignee="", labels=["framed"]))
-    world.boards.group("r", GroupIssues(id="backlog", assignee=""))
+    world.boards.issue_groups.set("r", GroupIssues(id="framed", assignee="", labels=["framed"]))
+    world.boards.issue_groups.set("r", GroupIssues(id="backlog", assignee=""))
     world.on_github["acme/produit"] = [MARQUEE, SECONDE, AUTRE]
     world.at = "2026-11-10T10:00:00Z"
     return world
@@ -467,7 +467,7 @@ def test_an_ordinary_card_s_session_and_a_card_a_routine_armed_arm_freely(pickin
 def test_the_issues_of_a_group_say_the_past_card_of_each_and_how_many_a_routine_may_still_take(picking):
     old = picking.cards.create(Arm(board="r", group="framed", issue=12)).id
     picking.cards.set(str(old), Change.archived())
-    found = picking.cards.armable("r", "framed")
+    found = picking.cards.arming.issues("r", "framed")
     assert [(x.issue.number, x.card, x.past) for x in found.issues] == [(12, None, old), (8, None, None)]
     assert found.left == 1
 

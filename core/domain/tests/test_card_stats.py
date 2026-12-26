@@ -1,4 +1,4 @@
-"""What a board has cost and delivered (`Cards.stats`): the cost of its cards' runs over 24 h, 7 d and for ever, the mean cost of a
+"""What a board has cost and delivered (`Cards.reads.stats`): the cost of its cards' runs over 24 h, 7 d and for ever, the mean cost of a
 finished card, the median time to deliver and the failure rate over 30 d, and the count of cards delivered, failed and under way.
 Through the interface, on an in-memory ledger, the clock held still by the test."""
 
@@ -229,7 +229,7 @@ def test_a_board_with_no_card_has_a_line_of_zeros_and_each_card_is_counted_by_wh
     tool = make(world)  # stopped for a tool it lacks: it waits for the Director, so it is not counted failed
     world.agent.init(world.sessions.get(f"card-{tool}").runs[-1].id, mode="bypassPermissions", model="opus", tools=("Read",))
     world.sessions.sweep()
-    world.boards.set_capacity("lines", SetCapacity(value=1))
+    world.boards.pace.set_capacity("lines", SetCapacity(value=1))
     queued = make(world)
     ended = make(world)
     world.cards.set(str(ended), Change.to_state("done"))
@@ -254,7 +254,7 @@ def test_a_card_is_delivered_for_seven_days_after_it_reached_a_success_state_arc
 def test_a_paused_board_says_so(world):
     world.define("lines", LINES)
     make(world)
-    world.boards.set_pause("lines", SetPause(paused=True))
+    world.boards.pace.set_pause("lines", SetPause(paused=True))
     assert lines(world)["lines"].paused is True
 
 

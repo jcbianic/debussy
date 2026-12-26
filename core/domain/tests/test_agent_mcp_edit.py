@@ -168,6 +168,6 @@ def test_the_refusal_names_what_is_lost_and_never_what_is_attached(world):
     with pytest.raises(DomainError) as e:
         edit(a, connect=["github"])
     assert "Elle perd : " in e.value.why and "github (" not in e.value.why
-    plan = a.strict_plan("lead", ["github"])
+    plan = a.connectors.strict_plan("lead", ["github"])
     assert [(k.server, k.kept) for k in plan.keeps] == [("github", True), ("linear", False)]
     assert all(x.server != "github" for x in plan.loses)

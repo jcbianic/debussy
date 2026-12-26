@@ -479,7 +479,7 @@ def documents(world, monkeypatch, *args, env=None):
 
 def test_documents_without_a_name_print_the_team_s_keepers_by_name_strict_marked_and_the_delegate_line_last(world, monkeypatch):
     team_of(world, monkeypatch)
-    world.assignments._places = lambda owners: {"ticket:7": "Debussy"}
+    world.assignments._pages._places = lambda owners: {"ticket:7": "Debussy"}
     r = documents(world, monkeypatch, "--owner", "ticket:7")
     assert r.exit_code == 0
     assert r.output.splitlines() == [

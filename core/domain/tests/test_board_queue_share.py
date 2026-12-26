@@ -13,24 +13,27 @@ from debussy.kernel.errors import DomainError, Kind
 
 def test_a_board_has_no_share_until_the_director_sets_one(world):
     world.add_board("alpha", "todo", "shipped")
-    assert world.boards.queue_share("alpha") == 0
-    view = world.boards.set_queue_share("alpha", SetQueueShare(value=2), DIRECTOR)
+    assert world.boards.pace.queue_share("alpha") == 0
+    view = world.boards.pace.set_queue_share("alpha", SetQueueShare(value=2), DIRECTOR)
     assert (view.board, view.share) == ("alpha", 2)
-    assert world.boards.queue_share("alpha") == 2
-    assert world.boards.queue_share("alpha") == 2
-    assert world.boards.set_queue_share("alpha", SetQueueShare(value=0), DIRECTOR).share == 0
-    assert world.boards.queue_share("alpha") == 0
+    assert world.boards.pace.queue_share("alpha") == 2
+    assert world.boards.pace.queue_share("alpha") == 2
+    assert world.boards.pace.set_queue_share("alpha", SetQueueShare(value=0), DIRECTOR).share == 0
+    assert world.boards.pace.queue_share("alpha") == 0
 
 
 def test_a_share_is_a_boards_own(world):
     world.add_board("alpha", "todo", "shipped")
     world.add_board("beta", "todo", "shipped")
-    world.boards.set_queue_share("alpha", SetQueueShare(value=3), DIRECTOR)
-    assert (world.boards.queue_share("alpha"), world.boards.queue_share("beta")) == (3, 0)
+    world.boards.pace.set_queue_share("alpha", SetQueueShare(value=3), DIRECTOR)
+    assert (world.boards.pace.queue_share("alpha"), world.boards.pace.queue_share("beta")) == (3, 0)
 
 
 def test_a_board_that_does_not_exist_has_no_share_to_read_or_set(world):
-    for call in (lambda: world.boards.queue_share("nope"), lambda: world.boards.set_queue_share("nope", SetQueueShare(value=1), DIRECTOR)):
+    for call in (
+        lambda: world.boards.pace.queue_share("nope"),
+        lambda: world.boards.pace.set_queue_share("nope", SetQueueShare(value=1), DIRECTOR),
+    ):
         with pytest.raises(DomainError) as e:
             call()
         assert e.value.kind == Kind.NOT_FOUND
@@ -39,10 +42,10 @@ def test_a_board_that_does_not_exist_has_no_share_to_read_or_set(world):
 def test_only_the_director_sets_a_share_and_a_session_may_read_it(world):
     world.add_board("alpha", "todo", "shipped")
     with pytest.raises(DomainError) as e:
-        world.boards.set_queue_share("alpha", SetQueueShare(value=1), Caller("session", "ab12"))
+        world.boards.pace.set_queue_share("alpha", SetQueueShare(value=1), Caller("session", "ab12"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY")
-    assert world.boards.queue_share("alpha") == 0
-    assert world.boards.set_queue_share("alpha", SetQueueShare(value=1), engine("sweep")).share == 1  # the engine is not a session
+    assert world.boards.pace.queue_share("alpha") == 0
+    assert world.boards.pace.set_queue_share("alpha", SetQueueShare(value=1), engine("sweep")).share == 1  # the engine is not a session
 
 
 def test_a_share_is_bounded_like_a_capacity():

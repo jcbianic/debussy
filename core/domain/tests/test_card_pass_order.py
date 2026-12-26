@@ -33,7 +33,7 @@ def test_the_pass_goes_card_then_board_in_the_same_steps_and_the_archivist_budge
 
     for step in ("announce", "wakes", "reunions", "owings"):
         monkeypatch.setattr(type(world.cards._pass), step, spy("card", step))
-    monkeypatch.setattr(type(world.boards._stewards), "stage", spy("board", "stage", 2))
+    monkeypatch.setattr(type(world.boards._stages), "stage", spy("board", "stage", 2))
     for step in ("watch", "targets"):
         monkeypatch.setattr(type(world.boards._tasks), step, spy("board", step))
 

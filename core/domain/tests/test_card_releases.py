@@ -1,4 +1,4 @@
-"""`Cards.releases` (card 280, T4): the release of each delivered card of a board: the first tag of the board's repository that holds the
+"""`Cards.reads.releases` (card 280, T4): the release of each delivered card of a board: the first tag of the board's repository that holds the
 merge commit of its pull request. Through the interface, on a real clone, GitHub faked by `world.on_merges`."""
 
 import os

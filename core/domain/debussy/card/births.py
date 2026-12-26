@@ -7,14 +7,14 @@
     RoutineRun("self", "hygiene")                    a routine's card opened now, whatever holds the routine back (ADR 0041)
 
 A `NewCard` or an `Arm` may carry the login of the Director it is born in the name of (`director`; a session may not: `permitted`); the
-entry keeps it and `Cards._add` hands it to `d.born_director`, which holds the rule once (card 424).
+entry keeps it and `Creation._add` hands it to `d.born_director`, which holds the rule once (card 424).
 
-The five share a tail and not a head: each has its own rule, held here, and all end as a `Newborn`, the entry `Cards.create` writes
+The five share a tail and not a head: each has its own rule, held here, and all end as a `Newborn`, the entry `Creation` writes
 in one transaction before it starts its handler. `permitted(birth, caller)` says who may ask one (a learning is the Director's
-alone); then each birth's rule makes its entry from what the service read first, the lock released: `plain` (nothing read),
+alone); then each birth's rule makes its entry from what `Creation` read first, the lock released: `plain` (nothing read),
 `armed` (its group's issues on GitHub now), `learning` (the instance's own board, the brief Agent composes, the agent's name),
 `origin` then `requested` (the place a request is asked from, its form; the own board), `of_routine` (the routine its board
-declares). The reads and the write are the service's. A sub-card is no birth of its own: it is a `plain` one whose `NewCard` names its `parent`."""
+declares). The reads and the write are `Creation`'s. A sub-card is no birth of its own: it is a `plain` one whose `NewCard` names its `parent`."""
 
 from __future__ import annotations
 

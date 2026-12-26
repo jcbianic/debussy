@@ -1,5 +1,5 @@
-"""identity: a declared agent (ADR 0032, 0042, 0067), its grammar and the kit it hands a session (pure: the service reads the
-instance's files).
+"""identity: a declared agent (ADR 0032, 0042, 0067), its grammar and the kit it hands a session (pure: `Declarations`
+reads the instance's files).
 
 An agent is an identity, and the instance's file alone (`agents/<id>.toml`, in its repository) is its definition: the core declares none
 (ADR 0017 A12), nothing above completes it, and it knows no template and no post (ADR 0067). Every key is known; another is a mistake,
@@ -173,7 +173,7 @@ class Agent:
         """The agent as a session is given it (ADR 0090): its instructions, the tools it has, those it never has, its skills, its model
         and effort, in the words of no harness. `denied`: the tools every agent of the instance never has, which the bricks above give (a
         permission, no instruction), added to those it never has; not the agent's, they make no version of it. Whether it is isolated, the
-        folders of its skills and the text of its context are the service's to add: they are read on the disk.
+        folders of its skills and the text of its context are `Launches`'s to add: they are read on the disk.
 
         `reads`: given, the agent is read-only for this launch (a birth marked so, ADR 0079): it loses `WRITERS`, and Bash, where it has it,
         is read as these patterns. Declared, not proven: under Claude Code's `bypassPermissions` a Bash pattern leaves Bash whole
@@ -335,7 +335,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         raise bad(".effort", why)
     harness = table.get("harness")
     if harness is not None and not (isinstance(harness, str) and harness.strip()):
-        raise bad(".harness", f"le nom d'un harnais est attendu, pas {harness!r}")  # which ones exist is Session's to say (`Assignments`)
+        raise bad(".harness", f"le nom d'un harnais est attendu, pas {harness!r}")  # which exist is Session's to say (`Declarations.read`)
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")

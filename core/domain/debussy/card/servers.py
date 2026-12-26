@@ -11,19 +11,21 @@ ledger's lock released: it reads the disk and the ports.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import asdict
-from pathlib import Path
 from typing import Any
 
 from debussy.artifact import FORMS, Artifact
 from debussy.card import model as d
+from debussy.card.board import Board as Boards
 from debussy.card.model import CardEntry
+from debussy.card.reading import Reading
 from debussy.card.views import DriftView, LiveServer, ServersView, ServerView
+from debussy.card.workplace import Workplace, folder
 from debussy.cycle import ArtifactTypeView, Cycles, Facts
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.errors import DomainError, invalid, refused
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.worksite import Server, Worksites
 
 
@@ -32,20 +34,16 @@ class Servers:
         self,
         lock: Any,
         worksite: Worksites,
+        reading: Reading,
+        boards: Boards,
+        workplace: Workplace,
         *,
         cycle_for: Callable[[str], Cycles],
-        card: Callable[[str, bool], CardEntry],
-        held: Callable[[int], Mapping[int, Artifact]],
-        work: Callable[[CardEntry, ArtifactTypeView], tuple[str, Path | None]],
-        at: Callable[[CardEntry, ArtifactTypeView], str],
-        runner: Callable[[str], str] = lambda key: "",
     ):
-        """What `Cards` hands it of a card, the first two read under the lock, the last two with it released: `card`, the card of a key
-        (refused when archived, if asked live); `held`, its deposits by place; `work`, the work folder of an artifact type's repository
-        (None: none); `at`, where a server's command runs, relative to the card's folder (not found when the worksite or the repository is gone);
-        `runner`, the name of the runner a card's key works at (empty: the Hub), where a server is not launched yet (`AT_RUNNER`)."""
-        self._lock, self._worksite, self._cycle_for = lock, worksite, cycle_for
-        self._card, self._held, self._work, self._at, self._runner = card, held, work, at, runner
+        """The objects `Cards` holds: `reading`, a card and its deposits, asked under the lock; `boards`, `workplace` and `worksite`, the
+        repositories of its board, the runner it works at and its folder, asked with the lock released."""
+        self._lock, self._worksite, self._reading, self._boards = lock, worksite, reading, boards
+        self._workplace, self._cycle_for = workplace, cycle_for
 
     def read(self, key: str, type: str) -> ServerView:
         """The server of the artifact `type` as it is now (a free read): its process and its port are looked at, and a transition
@@ -62,7 +60,7 @@ class Servers:
         grace): `off`, `manual`; a server that is not running stays as it is. Either way refused on a card on no board or whose `type`
         is no server of its type; and `AT_RUNNER` for a card that works at a runner (the server comes there with card 226's T6c)."""
         d.director_only(caller, "lancer un serveur" if on else "arrêter un serveur")
-        if on and (at := self._runner(key)):
+        if on and (at := self._workplace.named(key)):
             raise refused(
                 "AT_RUNNER", f"la carte {key} travaille à l'atelier {at} : le serveur de carte n'y est pas encore (carte 226, T6c)"
             )
@@ -89,6 +87,10 @@ class Servers:
         keys = dict.fromkeys(k for k, _ in live)
         return self._named([(k, s) for k in keys for s in self._worksite.stop(k, why="stop") if (k, s.name) in live])
 
+    def _card(self, key: str, live: bool) -> CardEntry:
+        """The card of a key, refused when archived if asked `live`. The lock held."""
+        return self._reading.live(key) if live else self._reading.need(key)
+
     def _declared(self, key: str, type: str, live: bool) -> tuple[CardEntry, ArtifactTypeView, Artifact | None]:
         """The card, its artifact type `type` (of the form `server`), and the last deposit of it (None: none), read under the lock."""
         with self._lock:
@@ -98,8 +100,19 @@ class Servers:
             a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
             if FORMS[a.form].recipe != "serves":
                 raise invalid("SERVER", f"« {a.label} » n'est pas un serveur : le board le déclare de la forme {a.form}")
-            held = [x for _, x in sorted(self._held(c.id).items()) if x.deposit.type == a.id]
+            held = [x for _, x in sorted(self._reading.held(c.id).items()) if x.deposit.type == a.id]
         return c, a, held[-1] if held else None
+
+    def _at(self, c: CardEntry, a: ArtifactTypeView) -> str:
+        """Where a server of type `a` runs, relative to the card's folder: its repository's work folder (`work` for one with no id) and its
+        `cwd`. Not found `SERVER_CWD` when the board no longer declares the repository; the Chantier checks that the folder is there."""
+        ids = [r.id for r in self._boards.repositories(c.board)]
+        if self._worksite.open(str(c.id), ids) is None:
+            raise not_found("WORKSITE", f"carte {c.id} : pas de dossier de travail, rien n'y tourne")
+        if a.repository and a.repository not in ids:
+            raise not_found("SERVER_CWD", f"« {a.label} » tourne dans le dépôt {a.repository!r}, que le board ne déclare plus")
+        work = (a.repository or ids[0] if ids else a.repository) or "work"
+        return f"{work}/{a.cwd}" if a.cwd else work
 
     def _view(self, c: CardEntry, a: ArtifactTypeView, deposited: Artifact | None, s: Server) -> ServerView:
         """The server as the Chantier reads it, with what Card knows of it: its deposit, its declaration, its drift."""
@@ -110,7 +123,7 @@ class Servers:
     def _drift(self, c: CardEntry, a: ArtifactTypeView, commit: str) -> DriftView | None:
         """How far the card's worktree (the repository's work folder, its root, not the `cwd`) is from the `commit` deposited; None
         with no deposit, no worksite or no worktree there. Read by the module Git: never with the lock."""
-        work = self._work(c, a)[1] if commit else None
+        work = folder(self._worksite, self._boards, c, a)[1] if commit else None
         found = self._worksite.drift(work, commit) if work else None
         return DriftView(**asdict(found), deposited=commit[:7]) if found else None
 

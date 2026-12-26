@@ -212,7 +212,7 @@ def test_a_decision_followed_by_its_pieces_deposited_again(card, tmp_path):
 
 def test_a_card_with_no_board_awaits_nothing_at_any_line(world):
     world.cards.create(NewCard(title="Libre"))
-    assert not [r for p in world.cards.timeline("1").phases for r in p.rows if r.kind == "wait"]
+    assert not [r for p in world.cards.trace.timeline("1").phases for r in p.rows if r.kind == "wait"]
 
 
 def test_a_clean_measure_is_judged_where_it_falls_and_a_dirty_one_is_not_counted(card, tmp_path):

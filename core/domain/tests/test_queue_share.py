@@ -99,7 +99,7 @@ def test_the_terms_of_an_owner_are_its_boards_id_and_share_through_the_home_of_i
     world.add_board("beta", "todo", "shipped")
     from debussy.board import SetQueueShare
 
-    world.boards.set_queue_share("alpha", SetQueueShare(value=2), DIRECTOR)
+    world.boards.pace.set_queue_share("alpha", SetQueueShare(value=2), DIRECTOR)
     terms = queue_terms(world.cards, world.boards)
     steward = world.sessions.tell(Tell(name="steward", text="x", start=Start(owner="board:alpha", cwd="/w"))).session
     other = world.sessions.tell(Tell(name="other", text="x", start=Start(owner="board:beta", cwd="/w"))).session
@@ -116,7 +116,7 @@ def test_a_world_whose_queue_reads_the_boards_holds_a_second_job_of_a_board_at_i
     world.add_board("alpha", "todo", "shipped")
     from debussy.board import SetQueueShare
 
-    world.boards.set_queue_share("alpha", SetQueueShare(value=1), DIRECTOR)
+    world.boards.pace.set_queue_share("alpha", SetQueueShare(value=1), DIRECTOR)
     steward = world.sessions.tell(Tell(name="steward", text="x", start=Start(owner="board:alpha", cwd="/w"))).session
     q = queue(world, queue_terms(world.cards, world.boards))
     caller = Caller("session", steward)

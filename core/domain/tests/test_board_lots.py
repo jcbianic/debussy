@@ -34,7 +34,7 @@ def lines(world):
 
 @pytest.mark.proves("568:C1")
 def test_a_lot_is_born_open_with_its_goal(board):
-    got = board.boards.lot("p", SetLot(name="1.9.0", goal="Met en avant les exercices quotidiens"))
+    got = board.boards.lots.set("p", SetLot(name="1.9.0", goal="Met en avant les exercices quotidiens"))
     (x,) = got.lots
     assert (x.name, x.goal, x.state, x.cards) == ("1.9.0", "Met en avant les exercices quotidiens", "open", 0)
     assert board.boards.get("p").board.lots == got.lots
@@ -42,18 +42,18 @@ def test_a_lot_is_born_open_with_its_goal(board):
 
 @pytest.mark.proves("568:C2")
 def test_a_lot_set_again_changes_its_goal_never_twice(board):
-    board.boards.lot("p", SetLot(name="1.9.0", goal="Un"))
-    got = board.boards.lot("p", SetLot(name=" 1.9.0 ", goal="Deux"))
+    board.boards.lots.set("p", SetLot(name="1.9.0", goal="Un"))
+    got = board.boards.lots.set("p", SetLot(name=" 1.9.0 ", goal="Deux"))
     assert [(x.name, x.goal) for x in got.lots] == [("1.9.0", "Deux")]
-    board.boards.lot("p", SetLot(name="Été"))
-    got = board.boards.lot("p", SetLot(name="ete", goal="but"))
+    board.boards.lots.set("p", SetLot(name="Été"))
+    got = board.boards.lots.set("p", SetLot(name="ete", goal="but"))
     assert [(x.name, x.goal) for x in got.lots] == [("1.9.0", "Deux"), ("Été", "but")]
 
 
 @pytest.mark.proves("568:C2")
 def test_a_goal_left_out_is_kept(board):
-    board.boards.lot("p", SetLot(name="1.9.0", goal="Un"))
-    (x,) = board.boards.lot("p", SetLot(name="1.9.0")).lots
+    board.boards.lots.set("p", SetLot(name="1.9.0", goal="Un"))
+    (x,) = board.boards.lots.set("p", SetLot(name="1.9.0")).lots
     assert x.goal == "Un"
 
 
@@ -71,39 +71,39 @@ def test_a_goal_left_out_is_kept(board):
 )
 def test_a_name_over_40_or_a_goal_over_600_is_invalid(board, req):
     with pytest.raises(DomainError) as e:
-        board.boards.lot("p", req)
+        board.boards.lots.set("p", req)
     assert e.value.kind.name == "INVALID"
     assert board.boards.get("p").board.lots == []
 
 
 @pytest.mark.proves("568:C3")
 def test_only_the_director_lands_a_lot(board):
-    board.boards.lot("p", SetLot(name="1.9.0"))
+    board.boards.lots.set("p", SetLot(name="1.9.0"))
     with pytest.raises(DomainError) as e:
-        board.boards.lot("p", SetLot(name="1.9.0", state="landed"), SESSION)
+        board.boards.lots.set("p", SetLot(name="1.9.0", state="landed"), SESSION)
     assert (e.value.kind.name, e.value.code) == ("REFUSED", "DIRECTOR")
     with pytest.raises(DomainError):
-        board.boards.lot("p", SetLot(name="1.9.0", state="open"), SESSION)
-    (x,) = board.boards.lot("p", SetLot(name="1.9.0", state="landed"), DIRECTOR).lots
+        board.boards.lots.set("p", SetLot(name="1.9.0", state="open"), SESSION)
+    (x,) = board.boards.lots.set("p", SetLot(name="1.9.0", state="landed"), DIRECTOR).lots
     assert x.state == "landed"
-    (x,) = board.boards.lot("p", SetLot(name="1.9.0", state="open"), DIRECTOR).lots
+    (x,) = board.boards.lots.set("p", SetLot(name="1.9.0", state="open"), DIRECTOR).lots
     assert x.state == "open"
 
 
 @pytest.mark.proves("568:C3")
 def test_a_session_may_declare_a_lot_but_not_land_one_as_it_is_born(board):
-    assert board.boards.lot("p", SetLot(name="1.9.0"), SESSION).lots[0].state == "open"
+    assert board.boards.lots.set("p", SetLot(name="1.9.0"), SESSION).lots[0].state == "open"
     with pytest.raises(DomainError):
-        board.boards.lot("p", SetLot(name="2.0.0", state="landed"), SESSION)
+        board.boards.lots.set("p", SetLot(name="2.0.0", state="landed"), SESSION)
     assert [x.name for x in board.boards.get("p").board.lots] == ["1.9.0"]
 
 
 @pytest.mark.proves("647:C8", "647:C9")
 def test_the_director_abandons_a_lot_and_reopens_it(board):
-    board.boards.lot("p", SetLot(name="1.9.0", goal="Un"))
-    (x,) = board.boards.lot("p", SetLot(name="1.9.0", state="abandoned")).lots
+    board.boards.lots.set("p", SetLot(name="1.9.0", goal="Un"))
+    (x,) = board.boards.lots.set("p", SetLot(name="1.9.0", state="abandoned")).lots
     assert (x.state, x.goal) == ("abandoned", "Un")
-    (x,) = board.boards.lot("p", SetLot(name="1.9.0", state="open")).lots
+    (x,) = board.boards.lots.set("p", SetLot(name="1.9.0", state="open")).lots
     assert (x.state, x.goal) == ("open", "Un")
     assert [note for _, _, note in lines(board)] == ["created", "abandoned", "opened"]
 
@@ -111,17 +111,17 @@ def test_the_director_abandons_a_lot_and_reopens_it(board):
 @pytest.mark.proves("647:C8")
 def test_a_session_neither_abandons_reopens_nor_removes_an_abandoned_lot(board):
     with pytest.raises(DomainError):
-        board.boards.lot("p", SetLot(name="2.0.0", state="abandoned"), SESSION)  # not even as it is born
-    board.boards.lot("p", SetLot(name="1.9.0"))
+        board.boards.lots.set("p", SetLot(name="2.0.0", state="abandoned"), SESSION)  # not even as it is born
+    board.boards.lots.set("p", SetLot(name="1.9.0"))
     for state in ("abandoned", "open"):
         with pytest.raises(DomainError) as e:
-            board.boards.lot("p", SetLot(name="1.9.0", state=state), SESSION)
+            board.boards.lots.set("p", SetLot(name="1.9.0", state=state), SESSION)
         assert e.value.code == "DIRECTOR"
-    board.boards.lot("p", SetLot(name="1.9.0", state="abandoned"))
+    board.boards.lots.set("p", SetLot(name="1.9.0", state="abandoned"))
     with pytest.raises(DomainError) as e:
-        board.boards.unlot("p", "1.9.0", SESSION)
+        board.boards.lots.remove("p", "1.9.0", SESSION)
     assert e.value.code == "DIRECTOR"
-    assert [(x.name, x.state) for x in board.boards.lots("p")] == [("1.9.0", "abandoned")]
+    assert [(x.name, x.state) for x in board.boards.lots.on_board("p")] == [("1.9.0", "abandoned")]
 
 
 def names(lots):
@@ -130,41 +130,41 @@ def names(lots):
 
 def declare(board, *lots):
     for n in lots:
-        board.boards.lot("p", SetLot(name=n))
+        board.boards.lots.set("p", SetLot(name=n))
 
 
 @pytest.mark.proves("636:C1")
 def test_the_lots_read_by_version_not_by_creation(board):
     declare(board, "1.9.0", "1.8.123", "1.8.1")
-    answered = board.boards.lot("p", SetLot(name="1.8.2"))
-    reads = (answered.lots, board.boards.get("p").board.lots, board.boards.lots("p"))
+    answered = board.boards.lots.set("p", SetLot(name="1.8.2"))
+    reads = (answered.lots, board.boards.get("p").board.lots, board.boards.lots.on_board("p"))
     assert [names(x) for x in reads] == [["1.8.1", "1.8.2", "1.8.123", "1.9.0"]] * 3
 
 
 @pytest.mark.proves("636:C4")
 def test_a_landed_lot_goes_after_the_open_ones_by_version_and_comes_back_once_reopened(board):
     declare(board, "1.9.0", "1.8.2", "1.8.1")
-    board.boards.lot("p", SetLot(name="1.8.1", state="landed"))
+    board.boards.lots.set("p", SetLot(name="1.8.1", state="landed"))
     assert names(board.boards.get("p").board.lots) == ["1.8.2", "1.9.0", "1.8.1"]
-    board.boards.lot("p", SetLot(name="1.8.2", state="landed"))
+    board.boards.lots.set("p", SetLot(name="1.8.2", state="landed"))
     assert names(board.boards.get("p").board.lots) == ["1.9.0", "1.8.1", "1.8.2"]
-    board.boards.lot("p", SetLot(name="1.8.1", state="open"))
+    board.boards.lots.set("p", SetLot(name="1.8.1", state="open"))
     assert names(board.boards.get("p").board.lots) == ["1.8.1", "1.9.0", "1.8.2"]
 
 
 @pytest.mark.proves("647:C10")
 def test_landed_and_abandoned_lots_read_mixed_by_version_after_the_open_ones(board):
     declare(board, "1.9.0", "1.8.3", "1.8.2", "1.8.1")
-    board.boards.lot("p", SetLot(name="1.8.3", state="landed"))
-    board.boards.lot("p", SetLot(name="1.8.2", state="abandoned"))
-    board.boards.lot("p", SetLot(name="1.8.1", state="landed"))
-    assert names(board.boards.lots("p")) == ["1.9.0", "1.8.1", "1.8.2", "1.8.3"]
+    board.boards.lots.set("p", SetLot(name="1.8.3", state="landed"))
+    board.boards.lots.set("p", SetLot(name="1.8.2", state="abandoned"))
+    board.boards.lots.set("p", SetLot(name="1.8.1", state="landed"))
+    assert names(board.boards.lots.on_board("p")) == ["1.9.0", "1.8.1", "1.8.2", "1.8.3"]
 
 
 @pytest.mark.proves("636:C5")
 def test_versions_come_first_a_pre_release_before_its_release_then_the_free_names(board):
     declare(board, "Sprint 10", "1.10.0", "v1.9.1", "1.9.0", "Sprint 2", "1.9.0-nightly.10", "1.9", "1.9.0-nightly.2")
-    assert names(board.boards.lots("p")) == [
+    assert names(board.boards.lots.on_board("p")) == [
         "1.9",
         "1.9.0-nightly.2",
         "1.9.0-nightly.10",
@@ -190,26 +190,26 @@ def test_versions_come_first_a_pre_release_before_its_release_then_the_free_name
 )
 def test_the_limits_of_the_order(board, created, read):
     declare(board, *created)
-    assert names(board.boards.lots("p")) == read
+    assert names(board.boards.lots.on_board("p")) == read
 
 
 @pytest.mark.proves("568:C4")
 def test_an_empty_lot_is_removed_an_unknown_one_not_found(board):
-    board.boards.lot("p", SetLot(name="1.9.0"))
-    assert board.boards.unlot("p", " 1.9.0 ").lots == []
+    board.boards.lots.set("p", SetLot(name="1.9.0"))
+    assert board.boards.lots.remove("p", " 1.9.0 ").lots == []
     with pytest.raises(DomainError) as e:
-        board.boards.unlot("p", "1.9.0")
+        board.boards.lots.remove("p", "1.9.0")
     assert e.value.kind.name == "NOT_FOUND"
 
 
 @pytest.mark.proves("568:C5")
 def test_each_gesture_on_a_lot_leaves_a_board_line(board):
-    board.boards.lot("p", SetLot(name="1.9.0", goal="Un"))
-    board.boards.lot("p", SetLot(name="1.9.0", goal="Deux"))
-    board.boards.lot("p", SetLot(name="1.9.0", goal="Deux"))
-    board.boards.lot("p", SetLot(name="1.9.0", state="landed"))
-    board.boards.lot("p", SetLot(name="1.9.0", state="open"))
-    board.boards.unlot("p", "1.9.0")
+    board.boards.lots.set("p", SetLot(name="1.9.0", goal="Un"))
+    board.boards.lots.set("p", SetLot(name="1.9.0", goal="Deux"))
+    board.boards.lots.set("p", SetLot(name="1.9.0", goal="Deux"))
+    board.boards.lots.set("p", SetLot(name="1.9.0", state="landed"))
+    board.boards.lots.set("p", SetLot(name="1.9.0", state="open"))
+    board.boards.lots.remove("p", "1.9.0")
     assert lines(board) == [
         ("lot", "1.9.0", "created"),
         ("lot", "1.9.0 : « Un » → « Deux »", "goal"),
@@ -221,9 +221,9 @@ def test_each_gesture_on_a_lot_leaves_a_board_line(board):
 
 @pytest.mark.proves("635:C10")
 def test_a_goals_line_says_who_changed_it_the_former_and_the_new(board):
-    board.boards.lot("p", SetLot(name="1.9.0", goal="Un"))
-    board.boards.lot("p", SetLot(name="1.9.0", goal="Deux"), SESSION)
-    board.boards.lot("p", SetLot(name="1.9.0", goal="Trois"))
+    board.boards.lots.set("p", SetLot(name="1.9.0", goal="Un"))
+    board.boards.lots.set("p", SetLot(name="1.9.0", goal="Deux"), SESSION)
+    board.boards.lots.set("p", SetLot(name="1.9.0", goal="Trois"))
     goals = [(x.text, x.actor) for x in board.journal.page("board:p").lines if x.note == "goal"]
     assert goals == [("1.9.0 : « Un » → « Deux »", "x1"), ("1.9.0 : « Deux » → « Trois »", "director")]
 
@@ -234,7 +234,7 @@ def test_a_board_without_lots_is_read_as_before(board):
 
 
 def test_the_lots_leave_with_their_board(board):
-    board.boards.lot("p", SetLot(name="1.9.0"))
+    board.boards.lots.set("p", SetLot(name="1.9.0"))
     board.boards.delete("p", DIRECTOR)
     board.define("p", BOARD)
     assert board.boards.get("p").board.lots == []
@@ -243,5 +243,5 @@ def test_the_lots_leave_with_their_board(board):
 @pytest.mark.proves("568:C2")
 def test_a_name_is_written_as_a_card_names_it_whitespace_folded(board):
     """The rule of a lot's name is Card's, once: the blanks inside fold to one space, so the lot a card names is the one declared."""
-    (x,) = board.boards.lot("p", SetLot(name="  1.9    0 ")).lots
+    (x,) = board.boards.lots.set("p", SetLot(name="  1.9    0 ")).lots
     assert x.name == "1.9 0"

@@ -1,4 +1,4 @@
-"""The drain of a column (card 175, ADR 0078 D11): `Cards.stays(...).drains`, for each column that declares `drain = true`, its stock (the
+"""The drain of a column (card 175, ADR 0078 D11): `Cards.reads.stays(...).drains`, for each column that declares `drain = true`, its stock (the
 cards not archived standing in it), its exits over the 30 days before the read and the time it would take to empty it at that pace.
 Through the interface, on an in-memory ledger, the clock held still. The read is made on 1 December 2026."""
 
@@ -237,13 +237,13 @@ def test_the_median_is_the_work_of_a_pass_not_its_time_in_the_column(w):
 def test_the_places_are_the_least_of_the_cards_the_column_s_capacity_and_the_board_s(w):
     five_passes(w)
     assert drains(w)["build"].places == 4
-    w.boards.set_capacity("d", SetCapacity(value=3, state="build"))
+    w.boards.pace.set_capacity("d", SetCapacity(value=3, state="build"))
     assert drains(w)["build"].places == 3
-    w.boards.set_capacity("d", SetCapacity(value=1))
+    w.boards.pace.set_capacity("d", SetCapacity(value=1))
     got = drains(w)["build"]
     assert (got.places, got.seconds) == (1, 4 * 3600)
-    w.boards.set_capacity("d", SetCapacity(value=0))
-    w.boards.set_capacity("d", SetCapacity(value=9, state="build"))
+    w.boards.pace.set_capacity("d", SetCapacity(value=0))
+    w.boards.pace.set_capacity("d", SetCapacity(value=9, state="build"))
     assert drains(w)["build"].places == 4
 
 
@@ -257,10 +257,10 @@ def test_a_column_of_several_states_has_the_sum_of_their_capacities_and_none_whe
     for i in range(6):
         n = born(w, at(8, i))
         move(w, n, "validation", at(8, i))
-    w.boards.set_capacity("d", SetCapacity(value=1, state="validation"))
-    w.boards.set_capacity("d", SetCapacity(value=2, state="landing"))
+    w.boards.pace.set_capacity("d", SetCapacity(value=1, state="validation"))
+    w.boards.pace.set_capacity("d", SetCapacity(value=2, state="landing"))
     assert drains(w)["ship"].places == 3
-    w.boards.set_capacity("d", SetCapacity(value=0, state="landing"))
+    w.boards.pace.set_capacity("d", SetCapacity(value=0, state="landing"))
     assert drains(w)["ship"].places == 6  # landing has no limit: the column has none, the cards are the places
 
 

@@ -1,4 +1,4 @@
-"""The stays of a board, state by state (ADR 0078, D11), `Cards.stays`: each entry in a state that a move closed, counted in the window
+"""The stays of a board, state by state (ADR 0078, D11), `Cards.reads.stays`: each entry in a state that a move closed, counted in the window
 where it ends, its net time (work and system, the Director's wait and the pause left out) and its raw time. Through the interface, on
 an in-memory ledger, the clock held still by the test. The days are those of November 2026; the read is made on 1 December."""
 
@@ -179,7 +179,7 @@ def test_the_net_stay_is_the_timeline_s_work_and_system(world):
     world.sessions.sweep()
     move(world, n, "build", at(10, 11))
     move(world, n, "landing", at(10, 13))
-    phase = next(p for p in world.cards.timeline(str(n)).phases if p.state == "build")
+    phase = next(p for p in world.cards.trace.timeline(str(n)).phases if p.state == "build")
     assert stays(world)["build"].net_median_s == phase.split.work_s + phase.split.system_s
 
 

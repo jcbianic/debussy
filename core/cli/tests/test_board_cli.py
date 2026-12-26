@@ -554,8 +554,8 @@ def test_a_routine_that_arms_says_what_and_the_live_cards_that_hold_it(world, cl
         LIVRAISON
         + '[[types]]\nid = "w"\n[[routines]]\nid = "arm"\nevery = "1h"\ntitle = "Armer"\narms = { group = "framed", type = "w" }\n',
     )
-    world.boards.group("b", GroupIssues(id="framed"))
-    world.boards.switch_routine("b", "arm", True)
+    world.boards.issue_groups.set("b", GroupIssues(id="framed"))
+    world.boards.routines.switch("b", "arm", True)
     (world.folder.parent / "debussy.toml").write_text("[routines]\nlive = 1\n")
     world.cards.create(NewCard(title="Une carte", board="b"))
     out = cli("board", "routines", "--id", "b").output

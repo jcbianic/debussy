@@ -177,15 +177,67 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "remote", "performer", "local", "_supervise", "fake"},
-    "agent": {"service", "store", "templates", "folder", "installed", "context", "connectors", "catalogue", "hooks"},
+    "agent": {
+        "service",
+        "store",
+        "templates",
+        "folder",
+        "installed",
+        "context",
+        "connectors",
+        "catalogue",
+        "hooks",
+        "harnesses",
+        "declarations",
+        "reading",
+        "connections",
+        "chains",
+        "trace",
+        "launches",
+        "edits",
+        "merges",
+        "pages",
+    },  # harnesses: what each harness says of itself, by Session, and library.toml; declarations, edits: the agents' files, by Folder; reading, chains, trace: the AssignmentStore, the lock and Session; connections: mcp.toml and the runs, by Session; launches: the store and the files a kit is made of; merges: the store and the file of the agent it deletes; pages: the store, the lock, Session, and whether the file of a face is there
     "board": {
         "service",
         "store",
         "files",
+        "reading",
+        "journal",
+        "definitions",
+        "templates",
+        "handover",
         "stewards",
-    },  # stewards: holds the BoardStore and the ledger's lock of the stewards' passes
+        "routines",
+        "recruits",
+        "lots",
+        "pace",
+        "issue_groups",
+    },  # reading: what the brick reads of one board, by the BoardStore, the ledger's lock and a clone's folder; journal: the board's lines, by both; definitions: the boards' files and the ledger; templates: the library's copies and the board's file; handover, stewards: the BoardStore and the lock, for the posts' reliefs and the stewards' passes; routines: both, for the switches and what holds a routine; recruits: the lock, the boards' files and the agents'; lots, pace, issue_groups: the BoardStore and the lock
     "plan": {"files", "service", "store"},  # files reads the plan's file (plans/plan.toml); model, cut, definition and views are pure
-    "card": {"service", "store", "pass_", "servers", "reading", "reads", "merges", "deposits"},
+    "card": {
+        "service",
+        "store",
+        "pass_",
+        "servers",
+        "reading",
+        "reads",
+        "merges",
+        "deposits",
+        "arming",
+        "workplace",
+        "clones",
+        "homes",
+        "trace",
+        "diffs",
+        "record",
+        "writing",
+        "creation",
+        "placing",
+        "activity",
+        "journal_reader",
+        "page",
+    },  # arming: the CardStore and GitHub; workplace, homes, placing, trace, activity, page: the store and the lock, and Session or Agent; journal_reader: both, by Reading; clones, diffs: git and GitHub, by Worksites; record, writing, creation: the store and the journal, and the cards' media for the last two
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "provider", "vibe", "quota"},  # provider: the port, as session's runner
@@ -614,8 +666,15 @@ def names_used(module: str, source: str) -> frozenset[str]:
 
 
 def done_in(source: str) -> set[str]:
-    """What `source` does with anything, each once: `.verb(` what it calls, `.verb` what it reads."""
-    return set(re.findall(r"\.\w+\(?", source))
+    """What `source` does with anything, each once: `.verb(` what it calls, `.verb` what it reads; and the same through what holds it
+    (`.lots.talk(` for `h.lots.talk(…)`, `h._lots.talk(…)` or `lots.talk(…)`), so that a verb is told from its homonyms,
+    but those of a holder of the same name in another brick (`cards.merges.merge`, `assignments.merges.merge`): it compares words."""
+    return {*re.findall(r"\.\w+\(?", source), *(f".{x}" for x in re.findall(r"\b_?(?=([a-z]\w*\.\w+\(?))", source))}
+
+
+def held_as(module: str) -> dict[str, str]:
+    """The public attribute a class of `module` holds each interface of its own in, by its class: `self.lots = BoardLots(…)`."""
+    return {c: a for text in code_of(module).values() for a, c in re.findall(r"\bself\.([a-z]\w*) = ([A-Z]\w*)\(", text)}
 
 
 # A name a module binds is read by production, or it is dead code, whether a package exports it or not.
@@ -688,11 +747,12 @@ def interface_unused(
     properties: frozenset[str] = frozenset(),
 ) -> list[str]:
     """What an interface offers that nothing outside uses (`exports` against `used`, `verbs` against what is `done` outside: a method is
-    called, `.verb(`, a property is read, `.verb`), but what is `kept` for the tests; and what is kept but used, or no longer offered."""
+    called, `.verb(`, a property is read, `.verb`; one of an interface held in an attribute is said with it, `lots.talk`), but what is `kept`
+    for the tests; and what is kept but used, or no longer offered."""
     names = [x for x in exports if not x.startswith("SCHEMA_")]
     found = [f"{x}: exported, used by nothing outside" for x in names if x not in used and x not in kept]
     found += [f"{x}: kept for the tests, but used outside or not exported" for x in sorted(kept) if x in used or x not in names]
-    idle = {v for v in verbs if f".{v}(" not in done and not (v in properties and f".{v}" in done)}
+    idle = {v for v in verbs if f".{v}(" not in done and not (v.rpartition(".")[2] in properties and f".{v}" in done)}
     found += [f"{v}(): a verb nothing outside calls" for v in sorted(idle - kept_verbs)]
     return found + [f"{v}(): kept for the tests, but called outside or gone" for v in sorted(kept_verbs - idle)]
 
@@ -701,11 +761,11 @@ def test_every_name_and_verb_of_an_interface_has_a_user_outside():
     done = {path: done_in(text) for path, text in production().items()}
     found = []
     for module in interfaces():
-        outside = code_outside(module)
+        outside, at = code_outside(module), held_as(module)
         unused = interface_unused(
             exported(module),
             set().union(*(names_used(module, text) for text in outside.values())),
-            sorted({v.partition(".")[2] for v in verbs(module)}),
+            sorted({f"{at[c]}.{verb}" if c in at else verb for c, _, verb in (v.partition(".") for v in verbs(module))}),
             set().union(*(done[path] for path in outside)),
             FOR_TESTS[module],
             VERBS_FOR_TESTS.get(module, set()),
@@ -750,6 +810,14 @@ def test_the_interface_guard_bites():
     assert interface_unused(["Host"], {"Host"}, ["now", "weighed"], done, set(), set(), frozenset({"weighed"})) == [
         "weighed(): a verb nothing outside calls"
     ]
+    # a verb of an interface held in an attribute is used through it: another's homonym is not its use
+    held = held_as("board")
+    assert (held["BoardLots"], held["BoardPace"], held["BoardIssueGroups"]) == ("lots", "pace", "issue_groups")
+    assert interface_unused(["Host"], {"Host"}, ["lots.talk"], done_in("h().lots.talk()"), set(), set()) == []
+    assert interface_unused(["Host"], {"Host"}, ["lots.talk"], done_in("h._lots.talk()"), set(), set()) == []
+    assert interface_unused(["Host"], {"Host"}, ["lots.talk"], done_in("h.recruits.talk()"), set(), set()) == [
+        "lots.talk(): a verb nothing outside calls"
+    ]
     assert interface_unused(["Host"], {"Host"}, ["now"], done, {"Gone"}, {"now"}) == [
         "Gone: kept for the tests, but used outside or not exported",
         "now(): kept for the tests, but called outside or gone",
@@ -766,12 +834,12 @@ INTERFACE = {
     ),
     "agent": (
         70,  # card 671: + `AgentCalls`, the day's calls under their agent, which the gateway answers with; card 677: + `Player`, who plays a session; card 661: + `Leave`, that request through the one door `tell`; + `SCHEMA_V16`, the ledger's entry that finds a page of the assignments and a thread by an index
-        60,  # card 671: + `Assignments.calls`, the skills and MCP servers of a day for the Network page; card 677: + `Assignments.players`, the agents a version's signatures name, many sessions in one read; card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads; + `filed`: the setup counts the agents the instance declares, without reading what each of them cost
+        60,  # card 671: + `AgentTrace.calls`, the skills and MCP servers of a day for the Network page; card 677: + `Chains.players`, the agents a version's signatures name, many sessions in one read; the five verbs of `Assignments.chains` (`Chains`), the five of `Assignments.connectors` (`Connections`), the six of `Assignments.trace` (`AgentTrace`) and the one of `Assignments.merges` (`Merges`) among them, moved from `Assignments`; card 663: `Assignments.rethread`, a lot's conversations follow its name; card 661: + `handover`, what a relief hands over, apart from `last_said` that the console reads; + `filed`: the setup counts the agents the instance declares, without reading what each of them cost
     ),
     "board": (
         87,  # card 677: + `BoardVersions`, what the versions route answers; card 670 (T1): + `SCHEMA_V25`, the signed switch of a routine
         # card 647 (T1): + `SCHEMA_V24`, the ledger's entry that lets a lot be abandoned
-        80,  # card 677: + `Boards.versions`, the history of a board's file; card 663: + `Boards.rename_lot`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show); + `issue_groups`,
+        79,  # card 677: + `Boards.versions`, the history of a board's file; the nine verbs of `Boards.pace` (`BoardPace`) and the four of `Boards.issue_groups` (`BoardIssueGroups`) among them, moved from `Boards`; card 663: + `Boards.lots.rename`, the gesture that renames a lot; UX 50: + `Rules.codes`, whether a board's cards move code forward (a card of design has no Diff to show); + `Boards.issue_groups.on_every_board`,
         # every board's groups in one read, for the plan: the list, light, no longer says them
     ),
     "card": (
@@ -872,7 +940,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_help_cli.py": 389,  # card 642: the topic `questions` says a written question holds nothing
     "cli/tests/test_host_cli.py": 67,
-    "cli/tests/test_instance_agents_cli.py": 205,
+    "cli/tests/test_instance_agents_cli.py": 204,
     "cli/tests/test_instance_align_cli.py": 151,
     "cli/tests/test_instance_avatars_cli.py": 85,
     "cli/tests/test_instance_personas_cli.py": 72,
@@ -899,7 +967,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_account_gateway.py": 108,
     "gateway/tests/test_account_vibe_gateway.py": 59,
     "gateway/tests/test_account_vibe_quota_gateway.py": 55,
-    "gateway/tests/test_agent_gateway.py": 812,
+    "gateway/tests/test_agent_gateway.py": 811,
     "gateway/tests/test_board_delete_gateway.py": 15,
     "gateway/tests/test_board_gateway.py": 607,  # card 670 (T1): + `{on, why}` crosses and a two-line reason is 422; card 663 (T1): + the rename route in the lots contract case (200, 404, 409, 422); card 647 (T1): the lots contract case also says the third state and refuses an unknown one; card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
     "gateway/tests/test_card_gateway.py": 1171,  # card 584 (T2): + one contract test for `?lot=` on GET /cards and GET /cards/board/{board} (it reaches the brick; 422 without a board);  # card 568 (T2): + one contract test for POST /cards/{id}/lot (200, 422 unknown, 409 landed, 404, detach); the role rules are the domain's tests;  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
@@ -1154,9 +1222,9 @@ WRITTEN_TWICE: dict[tuple[str, ...], str] = {
         "domain/debussy/session/local.py:_hidden",
     ): "what is skipped when a folder of skills is walked",
     (
-        "domain/debussy/agent/service.py:_stat",
+        "domain/debussy/agent/declarations.py:_stat",
         "domain/debussy/library/personas.py:_stat",
-    ): "a file's stamp for a cache, in the fonds' personas and in Agent's service",
+    ): "a file's stamp for a cache, in the fonds' personas and in Agent's declarations",
     ("domain/debussy/agent/views.py:current", "domain/debussy/agent/views.py:current"): "two views of Agent with the same property",
     ("domain/debussy/card/model.py:rank", "domain/debussy/card/model.py:rank"): "two orders of Card's model with the same key",
     (
@@ -1758,7 +1826,7 @@ def test_the_gateway_caller_guard_bites(world):
         "    cards = bricks().cards\n"
         "    return cards.set(id, 'x')\n"
         "def f(id):\n"
-        "    return bricks().cards.diff(id)\n"
+        "    return bricks().cards.diffs.diff(id)\n"
     )
     assert verbs_without_who(source, world.debussy) == [6, 8, 11]
 
@@ -2532,10 +2600,10 @@ COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|plan|card|run
 REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
 
 IN_RUN = {
-    "board/service.py": {
+    "board/definitions.py": {
         "debussy board create"
     },  # why a file at the form of an id is left aside, read by the Director in `board list` (ADR 0076)
-    "agent/service.py": {"debussy session annotate"},  # a conversation's brief points to how a session retitles itself
+    "agent/conversation.py": {"debussy session annotate"},  # a conversation's brief points to how a session retitles itself
     "agent/fiche.py": {"debussy agent show"},  # the fiche ends on the pointer to the rest of the agent
     "agent/learning.py": {"debussy agent show"},  # the learning's brief points to the agent it studies
     "agent/model.py": {"debussy session show"},  # the ending of a delegation points to its session
@@ -2566,6 +2634,7 @@ IN_RUN = {
     },  # where a plan's recruit reads the plan; the handoffs a card receives, as pointers
     "card/model.py": {"debussy card show"},
     "card/service.py": {"debussy card show"},
+    "card/record.py": {"debussy card show"},  # the handler told of a link posed or taken off is pointed to its card
     "session/model.py": {"debussy session show"},
 }
 # A permission is not a message: the verbs no agent runs, handed to Claude Code as tools its agent never has, and never told to it.

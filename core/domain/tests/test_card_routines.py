@@ -85,7 +85,7 @@ def opened(w):
 
 
 def state(w, id="architecture"):
-    return next(r for r in w.boards.routines("hyg").routines if r.routine.id == id)
+    return next(r for r in w.boards.routines.on_board("hyg").routines if r.routine.id == id)
 
 
 def finish(w, card):
@@ -168,7 +168,7 @@ def test_a_routine_that_asks_the_quota_waits_for_it(hyg, level, opens):
 
 
 def test_a_routine_that_asks_places_waits_for_the_boards_capacity(hyg):
-    hyg.boards.set_capacity("hyg", SetCapacity(value=1))
+    hyg.boards.pace.set_capacity("hyg", SetCapacity(value=1))
     (busy,) = [hyg.cards.create(NewCard(title="Une autre carte", board="hyg")).id]
     assert opened(hyg) == []
     s = state(hyg)
@@ -178,7 +178,7 @@ def test_a_routine_that_asks_places_waits_for_the_boards_capacity(hyg):
 
 
 def test_the_places_a_routine_asks_count_the_cards_that_wait_in_line_too(hyg):
-    hyg.boards.set_capacity("hyg", SetCapacity(value=1))
+    hyg.boards.pace.set_capacity("hyg", SetCapacity(value=1))
     hyg.cards.create(NewCard(title="Occupe la place", board="hyg"))
     hyg.cards.create(NewCard(title="Attend", board="hyg"))
     assert opened(hyg) == [] and state(hyg).held == "places"
@@ -198,27 +198,27 @@ def test_nothing_opens_while_debussy_is_paused_and_the_routine_is_due_when_it_is
 
 
 def test_nothing_opens_while_the_board_is_paused_and_the_routine_goes_on_when_it_is_resumed(hyg):
-    hyg.boards.set_pause("hyg", SetPause(paused=True))
+    hyg.boards.pace.set_pause("hyg", SetPause(paused=True))
     assert opened(hyg) == []
     s = state(hyg)
     assert (s.held, s.why) == ("paused", "le board est en pause")
-    hyg.boards.set_pause("hyg", SetPause(paused=False))
+    hyg.boards.pace.set_pause("hyg", SetPause(paused=False))
     assert len(opened(hyg)) == 1
 
 
 def test_a_routine_switched_off_opens_nothing_until_it_is_switched_on_again(hyg):
-    s = hyg.boards.switch_routine("hyg", "architecture", False)
+    s = hyg.boards.routines.switch("hyg", "architecture", False)
     assert (s.on, s.held, s.why) == (False, "off", "coupée par director")
     assert opened(hyg) == [] and state(hyg).on is False
-    assert hyg.boards.switch_routine("hyg", "architecture", False).on is False
-    assert hyg.boards.switch_routine("hyg", "architecture", True).on is True
+    assert hyg.boards.routines.switch("hyg", "architecture", False).on is False
+    assert hyg.boards.routines.switch("hyg", "architecture", True).on is True
     assert len(opened(hyg)) == 1
 
 
 def test_the_switch_is_kept_by_the_ledger_for_each_routine_of_each_board(hyg):
     hyg.define("autre", HYGIENE)
-    hyg.boards.switch_routine("hyg", "architecture", False)
-    other = next(r for r in hyg.boards.routines("autre").routines if r.routine.id == "architecture")
+    hyg.boards.routines.switch("hyg", "architecture", False)
+    other = next(r for r in hyg.boards.routines.on_board("autre").routines if r.routine.id == "architecture")
     assert other.on is True
 
 
@@ -226,7 +226,7 @@ def test_the_director_runs_a_routine_now_whatever_holds_it_back_and_is_the_autho
     (first,) = opened(hyg)
     hyg.quota = "bad"
     hyg.paused = True
-    hyg.boards.switch_routine("hyg", "architecture", False)
+    hyg.boards.routines.switch("hyg", "architecture", False)
     card = hyg.cards.create(RoutineRun("hyg", "architecture"))
     assert (card.id, card.routine, card.requester) == (first + 1, "architecture", "director")
     journal = hyg.cards.get(str(card.id)).journal[0]
@@ -244,10 +244,10 @@ def test_running_a_routine_that_is_not_declared_is_refused(hyg):
         hyg.cards.create(RoutineRun("hyg", "nowhere"))
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "ROUTINE")
     with pytest.raises(DomainError) as e:
-        hyg.boards.switch_routine("hyg", "nowhere", False)
+        hyg.boards.routines.switch("hyg", "nowhere", False)
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "ROUTINE")
     with pytest.raises(DomainError) as e:
-        hyg.boards.routines("nowhere")
+        hyg.boards.routines.on_board("nowhere")
     assert e.value.kind is Kind.NOT_FOUND
 
 
@@ -279,17 +279,17 @@ def test_an_archived_card_is_no_longer_in_flight_but_the_interval_still_counts_f
 def test_two_routines_of_one_board_that_ask_the_last_place_do_not_both_open(hyg):
     twice = HYGIENE + '\n[[routines]]\nid = "second"\nevery = "30m"\ntitle = "Une autre"\n[routines.when]\nplaces = 1\n'
     hyg.define("deux", twice)
-    hyg.boards.set_capacity("deux", SetCapacity(value=1))
+    hyg.boards.pace.set_capacity("deux", SetCapacity(value=1))
     opened(hyg)
     assert hyg.cards.list(board="deux").total == 1
-    assert {r.routine.id: r.held for r in hyg.boards.routines("deux").routines} == {"architecture": "running", "second": "places"}
+    assert {r.routine.id: r.held for r in hyg.boards.routines.on_board("deux").routines} == {"architecture": "running", "second": "places"}
 
 
 def test_a_failing_routine_does_not_stop_the_pass(hyg, monkeypatch):
     def refuse(*args, **kwargs):
         raise refused("X", "non")
 
-    monkeypatch.setattr(hyg.cards, "_add", refuse)
+    monkeypatch.setattr(hyg.cards._creation, "_add", refuse)
     assert hyg.boards.sweep().opened == []
 
 
@@ -337,7 +337,7 @@ def arming(world):
 
 
 def arm_state(w):
-    return next(r for r in w.boards.routines("arm").routines if r.routine.id == "arm")
+    return next(r for r in w.boards.routines.on_board("arm").routines if r.routine.id == "arm")
 
 
 def feature(w):
@@ -387,7 +387,7 @@ def test_a_routine_that_asks_an_empty_board_is_quiet_while_its_card_or_the_card_
 
 def test_a_hidden_board_still_runs(hyg):
     hyg.boards.hide("hyg", True, director("alice"))  # a Director's sidebar, not the board's life
-    assert hyg.boards.paused("hyg") is False
+    assert hyg.boards.pace.paused("hyg") is False
     assert "hyg" in [w.id for w in hyg.boards.working()]
     assert len(opened(hyg)) == 1
 
@@ -460,15 +460,15 @@ def bound(w, text="[routines]\nlive = 20\n"):
 @pytest.fixture
 def relance(world):
     world.define("rel", BOUNDED)
-    world.boards.group("rel", GroupIssues(id="framed", labels=["framed"], assignee=""))
-    world.boards.switch_routine("rel", "relance", True)  # one that arms is born off
+    world.boards.issue_groups.set("rel", GroupIssues(id="framed", labels=["framed"], assignee=""))
+    world.boards.routines.switch("rel", "relance", True)  # one that arms is born off
     bound(world)
     world.at = at(0)
     return world
 
 
 def relance_state(w):
-    (s,) = w.boards.routines("rel").routines
+    (s,) = w.boards.routines.on_board("rel").routines
     return s
 
 
@@ -529,7 +529,7 @@ def test_run_now_passes_the_bound(relance):
 
 
 def test_a_routine_whose_group_the_board_does_not_hold_is_held_and_names_it(relance):
-    relance.boards.ungroup("rel", "framed")
+    relance.boards.issue_groups.remove("rel", "framed")
     s = relance_state(relance)
     assert (s.held, s.why) == ("group", "le board n'a pas de groupe d'issues « framed »")
     assert opened(relance) == []
@@ -542,8 +542,8 @@ def test_a_routine_that_arms_nothing_ignores_the_bound(hyg):
 
 
 def test_every_condition_is_said_at_a_read_even_when_another_holds_the_routine(relance):
-    relance.boards.set_capacity("rel", SetCapacity(value=3))
-    relance.boards.switch_routine("rel", "relance", False)
+    relance.boards.pace.set_capacity("rel", SetCapacity(value=3))
+    relance.boards.routines.switch("rel", "relance", False)
     relance.quota = "bad"
     s = relance_state(relance)
     assert s.held == "off"
@@ -552,7 +552,7 @@ def test_every_condition_is_said_at_a_read_even_when_another_holds_the_routine(r
 
 def test_the_pass_does_not_ask_the_quota_of_a_routine_the_bound_holds(relance, monkeypatch):
     asked: list[str] = []
-    monkeypatch.setattr(relance.boards, "_quota", asked.append)
+    monkeypatch.setattr(relance.boards.routines, "_quota", asked.append)
     fill(relance, 20)
     assert opened(relance) == [] and asked == []
 
@@ -562,8 +562,8 @@ PICKING = HYGIENE.replace('brief = "Cherche la dette."', 'brief = "Cherche la de
 
 def test_the_card_a_routine_armed_is_not_the_routine_s_last_card_and_counts_among_the_live_ones(hyg):
     hyg.define("hyg", PICKING)
-    hyg.boards.switch_routine("hyg", "architecture", True)  # one that arms is born off
-    hyg.boards.group("hyg", GroupIssues(id="framed", assignee=""))
+    hyg.boards.routines.switch("hyg", "architecture", True)  # one that arms is born off
+    hyg.boards.issue_groups.set("hyg", GroupIssues(id="framed", assignee=""))
     hyg.on_github["acme/produit"] = [Issue(12, "Marquée")]
     bound(hyg, "[routines]\nlive = 1\n")
     (chooser,) = opened(hyg)
@@ -581,12 +581,12 @@ def test_the_card_a_routine_armed_is_not_the_routine_s_last_card_and_counts_amon
 def test_a_session_neither_switches_on_nor_runs_a_routine_that_arms_and_may_switch_it_off(hyg):
     hyg.define("hyg", PICKING)
     session = Caller("session", "id-0001")
-    assert hyg.boards.switch_routine("hyg", "architecture", False, session).on is False
+    assert hyg.boards.routines.switch("hyg", "architecture", False, session).on is False
     for act in (
-        lambda: hyg.boards.switch_routine("hyg", "architecture", True, session),
+        lambda: hyg.boards.routines.switch("hyg", "architecture", True, session),
         lambda: hyg.cards.create(RoutineRun("hyg", "architecture"), session),
     ):
         with pytest.raises(DomainError) as e:
             act()
         assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR")
-    assert hyg.boards.switch_routine("hyg", "architecture", True, director("alice")).on is True
+    assert hyg.boards.routines.switch("hyg", "architecture", True, director("alice")).on is True

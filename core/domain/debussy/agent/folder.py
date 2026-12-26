@@ -211,7 +211,7 @@ class Referents:
 
     @contextlib.contextmanager
     def reading(self) -> Iterator[None]:
-        """One read (`Assignments.naming`, which opens it once): the files' origins are read at its first ask and not again until it ends;
+        """One read (`Declarations.naming`, which opens it once): the files' origins are read at its first ask and not again until it ends;
         a file changed during it is seen at the next."""
         token = self._one_read.set([])
         try:

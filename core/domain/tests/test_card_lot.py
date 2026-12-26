@@ -36,10 +36,10 @@ def lots(world):
     for title in ("Une", "Deux"):
         world.cards.create(NewCard(title=title, board="lots"))
     world.cards.create(NewCard(title="Trois", board="other"))
-    world.boards.lot("lots", SetLot(name="1.9.0", goal="Met en avant les exercices"))
-    world.boards.lot("lots", SetLot(name="1.8.0"))
-    world.boards.lot("lots", SetLot(name="1.8.0", state="landed"))
-    world.boards.lot("other", SetLot(name="2.0.0"))
+    world.boards.lots.set("lots", SetLot(name="1.9.0", goal="Met en avant les exercices"))
+    world.boards.lots.set("lots", SetLot(name="1.8.0"))
+    world.boards.lots.set("lots", SetLot(name="1.8.0", state="landed"))
+    world.boards.lots.set("other", SetLot(name="2.0.0"))
     return world
 
 
@@ -68,17 +68,17 @@ def test_an_abandoned_lot_keeps_its_cards_takes_no_other_and_gives_them_back(lot
         return {id: lots.cards.get(id).card.lot for id in ("1", "4", "5")}
 
     was = carried()
-    lots.boards.lot("lots", SetLot(name="1.9.0", state="abandoned"))
+    lots.boards.lots.set("lots", SetLot(name="1.9.0", state="abandoned"))
     assert carried() == was == {"1": "1.9.0", "4": "1.9.0", "5": "1.9.0"}
     assert refusal(lambda: lots.cards.set("2", Change.lotted("1.9.0"))) == (Kind.REFUSED, "LOT_NOT_OPEN")
-    lots.boards.lot("lots", SetLot(name="1.9.0", state="open"))
+    lots.boards.lots.set("lots", SetLot(name="1.9.0", state="open"))
     assert carried() == was
 
 
 @pytest.mark.proves("636:C2", "636:C6")
 def test_the_lots_a_card_is_offered_read_by_version_and_the_others_keep_their_goal_and_cards(lots):
     lots.cards.set("1", Change.lotted("1.9.0"))
-    lots.boards.lot("lots", SetLot(name="1.8.5"))
+    lots.boards.lots.set("lots", SetLot(name="1.8.5"))
     assert lots.cards.get("1").lots == ["1.8.5", "1.9.0"]
     (_, was, _) = lots.boards.get("lots").board.lots
     assert (was.name, was.goal, was.cards) == ("1.9.0", "Met en avant les exercices", 1)
@@ -98,7 +98,7 @@ def test_the_director_s_lot_wakes_the_handler_and_the_journal_keeps_both(lots):
     told = len(lots.sessions.get("card-1").messages)
     lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 1))  # its own handler: not told of what it did
     assert len(lots.sessions.get("card-1").messages) == told
-    lots.boards.lot("lots", SetLot(name="1.9.1"))
+    lots.boards.lots.set("lots", SetLot(name="1.9.1"))
     lots.cards.set("1", Change.lotted("1.9.1"))
     assert len(lots.sessions.get("card-1").messages) == told + 1
     assert written(lots, 1) == [("1.9.0", ""), ("1.9.1", "1.9.0")]
@@ -108,7 +108,7 @@ def test_the_director_s_lot_wakes_the_handler_and_the_journal_keeps_both(lots):
 @pytest.mark.proves("568:C10")
 def test_a_session_cannot_change_the_director_s_lot(lots):
     lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 1))
-    lots.boards.lot("lots", SetLot(name="1.9.1"))
+    lots.boards.lots.set("lots", SetLot(name="1.9.1"))
     lots.cards.set("1", Change.lotted("1.9.1"))
     assert refusal(lambda: lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 1))) == (Kind.REFUSED, "DIRECTOR_LOT")
     assert lots.cards.get("1").card.lot == "1.9.1"
@@ -134,10 +134,10 @@ def test_a_card_off_any_board_or_archived_takes_no_lot(lots):
 def test_a_lot_with_a_card_is_not_removed_even_by_an_archived_one(lots):
     lots.cards.set("1", Change.lotted("1.9.0"))
     lots.cards.set("1", Change.archived())
-    assert refusal(lambda: lots.boards.unlot("lots", "1.9.0")) == (Kind.REFUSED, "CARRIED")
+    assert refusal(lambda: lots.boards.lots.remove("lots", "1.9.0")) == (Kind.REFUSED, "CARRIED")
     lots.cards.set("1", Change.archived(on=False))
     lots.cards.set("1", Change.lotted(""))
-    assert lots.boards.unlot("lots", "1.9.0").lots[0].name == "1.8.0"
+    assert lots.boards.lots.remove("lots", "1.9.0").lots[0].name == "1.8.0"
 
 
 def test_a_ledger_from_before_lots_is_migrated_with_no_lot_on_any_card(tmp_path):
@@ -156,7 +156,7 @@ def test_a_ledger_from_before_lots_is_migrated_with_no_lot_on_any_card(tmp_path)
 
 
 def test_a_card_cannot_take_a_lot_while_it_is_being_counted_for_removal(lots, monkeypatch):
-    """`unlot` counts the cards outside Board's lock: the lot is closed to new cards for the count, then removed, or opened again."""
+    """`lots.remove` counts the cards outside Board's lock: the lot is closed to new cards for the count, then removed, or opened again."""
     reads = lots.cards.reads
     count = reads.lotted
     seen: list[tuple[Kind, str]] = []
@@ -167,13 +167,13 @@ def test_a_card_cannot_take_a_lot_while_it_is_being_counted_for_removal(lots, mo
         return count(board)
 
     monkeypatch.setattr(reads, "lotted", counting)
-    assert lots.boards.unlot("lots", "1.9.0").lots[0].name == "1.8.0"
+    assert lots.boards.lots.remove("lots", "1.9.0").lots[0].name == "1.8.0"
     assert seen == [(Kind.REFUSED, "LOT_NOT_OPEN")]
     assert lots.cards.get("1").card.lot == ""
-    lots.boards.lot("lots", SetLot(name="2.1.0"))
+    lots.boards.lots.set("lots", SetLot(name="2.1.0"))
     lots.cards.set("2", Change.lotted("2.1.0"))
-    assert refusal(lambda: lots.boards.unlot("lots", "2.1.0")) == (Kind.REFUSED, "CARRIED")
-    assert [(x.name, x.state) for x in lots.boards.lots("lots")] == [
+    assert refusal(lambda: lots.boards.lots.remove("lots", "2.1.0")) == (Kind.REFUSED, "CARRIED")
+    assert [(x.name, x.state) for x in lots.boards.lots.on_board("lots")] == [
         ("2.1.0", "open"),
         ("1.8.0", "landed"),
     ]
@@ -182,13 +182,13 @@ def test_a_card_cannot_take_a_lot_while_it_is_being_counted_for_removal(lots, mo
 def test_a_session_cannot_remove_a_landed_lot_to_declare_it_open_again(lots):
     """Landed is the Director's (`DIRECTOR`): removing a landed lot, then declaring the name open, would be a way to reopen it."""
     session = Caller("session", "card-1")
-    assert refusal(lambda: lots.boards.unlot("lots", "1.8.0", session)) == (Kind.REFUSED, "DIRECTOR")
-    assert [x.name for x in lots.boards.lots("lots")] == ["1.9.0", "1.8.0"]
-    assert [x.name for x in lots.boards.unlot("lots", "1.9.0", session).lots] == ["1.8.0"]
+    assert refusal(lambda: lots.boards.lots.remove("lots", "1.8.0", session)) == (Kind.REFUSED, "DIRECTOR")
+    assert [x.name for x in lots.boards.lots.on_board("lots")] == ["1.9.0", "1.8.0"]
+    assert [x.name for x in lots.boards.lots.remove("lots", "1.9.0", session).lots] == ["1.8.0"]
 
 
 def test_a_goal_changed_while_a_lot_is_counted_for_removal_is_not_lost(lots, monkeypatch):
-    """The lot a card carries is opened again after the count with the goal it holds then, not the one `unlot` read first."""
+    """The lot a card carries is opened again after the count with the goal it holds then, not the one `lots.remove` read first."""
     lots.cards.set("1", Change.lotted("1.9.0"))
     reads = lots.cards.reads
     count = reads.lotted
@@ -198,12 +198,12 @@ def test_a_goal_changed_while_a_lot_is_counted_for_removal_is_not_lost(lots, mon
     def counting(board):
         if not done:
             done.append(True)
-            lots.boards.lot("lots", SetLot(name="1.9.0", goal="Le nouvel objectif"))
+            lots.boards.lots.set("lots", SetLot(name="1.9.0", goal="Le nouvel objectif"))
         return count(board)
 
     monkeypatch.setattr(reads, "lotted", counting)
-    assert refusal(lambda: lots.boards.unlot("lots", "1.9.0")) == (Kind.REFUSED, "CARRIED")
-    (x,) = (x for x in lots.boards.lots("lots") if x.name == "1.9.0")
+    assert refusal(lambda: lots.boards.lots.remove("lots", "1.9.0")) == (Kind.REFUSED, "CARRIED")
+    (x,) = (x for x in lots.boards.lots.on_board("lots") if x.name == "1.9.0")
     assert (x.state, x.goal) == ("open", "Le nouvel objectif")
 
 
@@ -266,8 +266,8 @@ def ended(world):
     from debussy.card import Cards
 
     world.define("ends", ENDS)
-    world.boards.lot("ends", SetLot(name="1.9.0"))
-    world.boards.lot("ends", SetLot(name="1.8.0"))
+    world.boards.lots.set("ends", SetLot(name="1.9.0"))
+    world.boards.lots.set("ends", SetLot(name="1.8.0"))
     n = Cards.ENDED_SHOWN
     assert n < 12
     for lot, count in (("1.9.0", 7), ("", 5), ("1.8.0", 1)):
@@ -303,7 +303,7 @@ def test_an_end_state_counts_its_cards_by_lot_under_the_same_filters_as_its_tota
 def test_the_cards_not_at_an_end_are_counted_by_lot(ended):
     late = str(ended.cards.create(NewCard(title="late", board="ends")).id)
     ended.cards.set(late, Change.lotted("1.8.0"))
-    ended.boards.lot("ends", SetLot(name="1.8.0", state="landed"))
+    ended.boards.lots.set("ends", SetLot(name="1.8.0", state="landed"))
     read = ended.cards.reads.on_board("ends")
     assert read.open_by_lot == {"1.8.0": 1, "": 1}  # 1.9.0 is all at an end, so left out
     assert sum(read.open_by_lot.values()) == read.open

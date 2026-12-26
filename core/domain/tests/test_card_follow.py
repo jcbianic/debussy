@@ -343,14 +343,14 @@ def test_a_card_that_has_finished_says_nothing_of_what_it_follows(shelf):
 def test_a_followed_card_on_a_board_that_does_not_read_is_said_by_its_state_s_id(shelf, monkeypatch):
     a, b = new(shelf, "marketing"), new(shelf)
     following(shelf, b, a)
-    read = shelf.cards._reading._cycle_for
+    read = shelf.cards._placing._cycle_for
 
     def unreadable(board):
         if board == "marketing":
             raise DomainError(Kind.INVALID, "BROKEN", "illisible")
         return read(board)
 
-    monkeypatch.setattr(shelf.cards._reading, "_cycle_for", unreadable)
+    monkeypatch.setattr(shelf.cards._placing, "_cycle_for", unreadable)
     assert follows(shelf, b) == [(a, "framing", "Marketing", "")]
 
 

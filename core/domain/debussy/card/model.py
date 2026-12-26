@@ -164,6 +164,7 @@ ANCHOR_MAX = 2000
 DENIED = ("Bash(debussy card decide *)",)  # what no agent ever runs (ADR 0065, D6): a decision is the Director's, an agent asks for it.
 # A permission handed to Claude Code at an assignment's birth, never a word to the agent: the whole verb, its options in any order.
 REVIEW_MAX = 100
+MAX_DELEGATION_DEPTH = 8  # how many levels of assignments are read as a card's work: its own, then the delegations below them
 COMMENT_MAX = 100
 
 
@@ -227,6 +228,13 @@ def counts_for(director: str, caller: Caller) -> bool:
     """Whether a card of this Director counts for the caller: always, but for a named Director, for whom only his own and the shared
     ones do. The anonymous Director, a session and the engine see every card."""
     return not (is_director(caller) and caller.ref) or director in (caller.ref, "")
+
+
+def unarchived(c: CardEntry) -> CardEntry:
+    """The card, unless it is archived: nothing is deposited, decided or changed on one that is."""
+    if c.archived_at is not None:
+        raise refused("ARCHIVED", f"carte {c.id} archivée : plus rien ne s'y dépose ni ne s'y décide")
+    return c
 
 
 def own_card(home: int, card: int, kin: tuple[int, int] | None = None, linked: bool = False) -> None:
@@ -1238,7 +1246,7 @@ def reunited(
 ) -> list[Summons]:
     """What each parent or blocked card alive is told, once, when a gate that reads its linked cards opens (ADR 0069, D7 bis; card 641): to
     its handler, the data and where to read it, no verdict. `mothers`: each with the gates open now that read them (`CycleRules.reunion`:
-    state, label, what it asks); one message per card names those not told yet, the proof (`state_at`, each state told with its `_opened` mark, sorted) keeping every
+    state, label, what it asks); one message per card names those not told yet, the proof (`state_at`, each state told with its `Pass._opened` mark, sorted) keeping every
     one, so a gate is told once in an entry (a new sub-card makes those of the sub-cards news again, card 642); `told`: where each was told; `aside`: the cards put aside, told nothing (a later pass tells it
     once it resumes)."""
     away = set(aside)
@@ -1249,7 +1257,7 @@ def reunited(
         before = told.get(mother.id, ())
         said = before[1:] if before[:1] == (mother.state_at,) else ()
         # each gate once per entry, whatever else opens or stops being news: so a blocker reopened, then back, wakes nobody again
-        # (accepted limit, card 641); a link posed since marks the gate anew (`Cards._opened`)
+        # (accepted limit, card 641); a link posed since marks the gate anew (`Pass._opened`)
         ordered = sorted(g for g in gates if g[0] not in said)
         if not ordered:
             continue
@@ -1320,7 +1328,7 @@ def arrived_since(own: Iterable[Entry], theirs: Iterable[Sequence[Entry]], lifts
 
 def owed_key(c: CardEntry, pieces: Sequence[tuple[str, str, int]]) -> tuple[str, ...]:
     """The key a card at rest is told what it owes at (card 461): when it entered its state, then `line:label` of each piece, sorted;
-    it moves only when the card's journal does. `owing` and what reads the cards owed (`Cards._owing`) hold it alike."""
+    it moves only when the card's journal does. `owing` and what reads the cards owed (`Pass._owing`) hold it alike."""
     return (c.state_at, *sorted(f"{after}:{label}" for _, label, after in pieces))
 
 

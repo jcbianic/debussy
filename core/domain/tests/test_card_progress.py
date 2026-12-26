@@ -40,7 +40,7 @@ TABLEAU = Issue(12, "Le tableau", "https://github.com/acme/produit/issues/12", "
 @pytest.fixture
 def prog(world):
     world.define("prog", BOARD)
-    world.boards.group("prog", GroupIssues(id="backlog", label="À cadrer"))
+    world.boards.issue_groups.set("prog", GroupIssues(id="backlog", label="À cadrer"))
     world.on_github["acme/produit"] = [TABLEAU]
     return world
 

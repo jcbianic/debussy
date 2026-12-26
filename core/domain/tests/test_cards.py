@@ -349,7 +349,7 @@ def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
         post_of=post_of,
         confined=lambda thread: False,
         media=world.media,
-        gh=world.cards._gh,
+        gh=world.cards.arming._gh,
         clock=world.clock,
     )
     on = cards.reads.on_board("self")  # what the board's page polls: its file is no part of it
@@ -384,7 +384,7 @@ def test_a_boards_cards_are_placed_on_its_definition_read_once_whatever_their_nu
         post_of=post_of,
         confined=lambda thread: False,
         media=world.media,
-        gh=world.cards._gh,
+        gh=world.cards.arming._gh,
         clock=world.clock,
     )
     on = cards.reads.on_board("self")

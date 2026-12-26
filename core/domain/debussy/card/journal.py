@@ -28,7 +28,7 @@ the instance's (every card's line). Lines always come in the journal's order.
     waiting(found, lines, names)                   the lines that wait for an answer, each with what it says
     unanswered(lines, held, deposits)              the current questionnaires that still have a question with no answer (ADR 0025, D3)
     activity(card, read, cycles, now)              what a card is doing now (ADR 0023), its board's cycles weighing what `ActivityFacts`
-                                                   gathers (card 234: pure, handed what `Cards._read_activity` read)
+                                                   gathers (card 234: pure, handed what `Activity.activities` read)
     read(lines, cards, names, words)               the lines as a person reads them: each with its card, its state, who wrote it,
                                                    a declared kind's label
     lines(lines, cards, names, words, held)        the same, in the module Journal's form (`Line`, ADR 0070): its role, weight and tone,
@@ -1825,7 +1825,7 @@ def out(c: CardEntry, read: Judged, cycles: Cycles | None, cost: float, now: str
 
 @dataclass(frozen=True, kw_only=True)
 class ActivityFacts:
-    """What `Reading` gathers for one card, a record and no interface: `judged` what its journal and its deposits say of it. `owned`,
+    """What `Activity` gathers for one card, a record and no interface: `judged` what its journal and its deposits say of it. `owned`,
     `handler`, `below`: its sessions, the one that handles it, the sessions of the delegations under its assignments (in no session's tree:
     they count as work); `agent`, `agent_names`: the handler's agent and what a person reads of each agent at work; `jobs` its live jobs;
     `cost` its one figure; `missed` the figures judged over their target. `turn` its rank in the line, `queued_paused` whether its state's

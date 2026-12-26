@@ -250,7 +250,7 @@ def test_a_handed_card_is_not_stalled_nor_unsaid_and_wakes_no_task_steward(world
     world.cards.set(c, Change.to_state("landing"))
     minutes(world, 5)
     assert not seen(world, c).stalled
-    guard = next(m for m in world.boards.stewards("flux").stewards if m.id == "watch")
+    guard = next(m for m in world.boards.stewards.on_board("flux").stewards if m.id == "watch")
     assert [x.card for x in guard.cards if not x.told] == []
     world.sweep()
     assert not [x for x in world.assignments.list(owner="board:flux").assignments if x.name.startswith("task-")]
@@ -266,7 +266,7 @@ def test_a_card_is_idle_until_the_stage_steward_is_told(world):
 def test_a_stage_steward_switched_off_after_it_was_told_no_longer_has_the_card(world):
     c = hand(world)
     world.cards.set(c, Change.to_state("landing"))
-    world.boards.switch_steward("flux", "stage:landing", False)
+    world.boards.stewards.switch("flux", "stage:landing", False)
     a = seen(world, c)
     assert (a.word, a.kept_by) == ("idle", "")
 

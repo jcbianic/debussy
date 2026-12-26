@@ -84,7 +84,7 @@ def test_a_boards_share_of_the_queue_and_its_test_steps_are_read_on_its_routes(c
     assert client.get("/boards/alpha/queue-share").json() == {"board": "alpha", "share": 0}
     put = client.put("/boards/alpha/queue-share", json={"value": 2})
     assert put.status_code == 200 and put.json() == {"board": "alpha", "share": 2}
-    assert world.boards.queue_share("alpha") == 2
+    assert world.boards.pace.queue_share("alpha") == 2
     assert client.put("/boards/alpha/queue-share", json={"value": 100}).status_code == 422
     steps = client.get("/boards/alpha/test").json()
     assert [(s["id"], s["argv"], s["cwd"], s["heavy"]) for s in steps] == [("pytest", ["uv", "run", "pytest"], "core", True)]

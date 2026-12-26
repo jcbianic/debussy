@@ -8,7 +8,7 @@ BOARD = '[board]\nname = "Produit"\n\n[[types]]\nid = "idea"\n\n[[states]]\nid =
 
 def test_the_issues_are_offered_taken_and_never_offered_again(client, world):
     world.define("p", BOARD)
-    world.boards.group("p", GroupIssues(id="backlog", label="À cadrer"))
+    world.boards.issue_groups.set("p", GroupIssues(id="backlog", label="À cadrer"))
     world.on_github["acme/produit"] = [Issue(12, "Le tableau", "https://x/12"), Issue(7, "Une autre", "https://x/7")]
     got = client.get("/plan/issues").json()
     assert [i["source"] for i in got["issues"]] == ["acme/produit#12", "acme/produit#7"] and got["failure"] == ""

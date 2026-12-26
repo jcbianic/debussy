@@ -1,8 +1,13 @@
-"""stewards: what Board does for its stewards (card 410, T2 and T3; ADR 0065 amended): each card that entered a state naming a stage steward is
-told to it once per entry, a final state that names none has the instance's archivist (ADR 0056), and an answer to a question one asked is told
-to its post (`StagePass`); each card stalled or silent is told to a task steward of the board, which keeps it until it ends, and each card over a
-target to the Board Steward (`TaskPass`).
-Internal to Board: `Boards` says it by `sweep`, `entered_state` and `tell_post`, and holds the proof of each telling in `board_told`, who keeps
+"""stewards: what watches a board, and what Board does for it (card 410; ADR 0065 amended). `BoardStewards` is what `Boards.stewards` is:
+
+    on_board(key)                         each steward the board declares, its assignments, the cards told and to tell, the next due
+    relieve(key, post, why, name, caller)    a steward relieved now by the Director: a new one takes its post, told the cards it kept
+    switch(key, post, on, caller)         a steward's post switched on or off on this machine, and what watches the board as it is now
+
+The two passes are private to the brick (T2 and T3): each card that entered a state naming a stage steward is told to it once per entry, a
+final state that names none has the instance's archivist (ADR 0056), and an answer to a question one asked is told to its post (`StagePass`);
+each card stalled or silent is told to a task steward of the board, which keeps it until it ends, and each card over a target to the Board
+Steward (`TaskPass`). `Boards` runs them by `sweep`, `entered_state` and `tell_post`; the proof of each telling is in `board_told`, who keeps
 which card in `board_watch`. What is told and to whom is due is `notices.py`'s, pure.
 
 The steward is an agent the board owns, born at its first message in the board's workdir, relieved at its threshold by the pass. A message,
@@ -15,6 +20,8 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, Told
+from debussy.board.handover import Handover, relief_count
+from debussy.board.journal import BoardJournal
 from debussy.board.model import post_of, steward_name
 from debussy.board.notices import (
     ARCHIVED_PER_PASS,
@@ -30,30 +37,32 @@ from debussy.board.notices import (
     title_of,
     watched,
 )
+from debussy.board.reading import Reading
 from debussy.board.reliefs import (
     HANDLED,
+    LINE_MAX,
     Staged,
     at_work,
     awaits_director,
     relief_rank,
+    relief_text,
     reliefs,
     signalled,
     staged,
     steward_status,
     task_outcome,
 )
-from debussy.board.rules import Rules
 from debussy.board.store import BoardStore
-from debussy.board.views import Handled, Holding, Keeper, Relief, StewardCard, Stewards, StewardState, WatchedCard
+from debussy.board.views import Handled, Keeper, Relief, StewardCard, Stewards, StewardState, WatchedCard
 from debussy.card import TARGET_PROOF, Cards, stop_told
-from debussy.cycle import Cycles, Facts, Gap
+from debussy.cycle import Facts, Gap
 from debussy.journal import Entry, Journal
-from debussy.kernel.caller import Caller, engine
+from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director
 from debussy.kernel.clock import shifted
-from debussy.kernel.errors import DomainError
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.text import clipped_title
 
-__all__ = ["ARCHIVED_PER_PASS", "StagePass", "StewardsRead", "TaskPass"]
+__all__ = ["ARCHIVED_PER_PASS", "BoardStewards", "StagePass", "TaskPass"]
 
 
 def owner(card: int) -> str:
@@ -70,45 +79,37 @@ def holder(agents: Assignments, board: str, told: Told) -> tuple[AssignmentView,
     return None
 
 
-def relief_count(cards: Cards, board: str, state: str, a: AssignmentView) -> int:
-    """The cards that entered `state` of `board` since the birth of `a`, its stage steward: the count its relief reads (`steward_relieve_after`)
-    and its notices say. The only place that reads it."""
-    return cards.entered(board, state, a.born_at)
-
-
 class StagePass:
     """Board's stage stewards: told the cards that enter their state, and the answers to what they asked."""
 
     def __init__(
         self,
+        reading: Reading,
         lock: Any,
         store: BoardStore,
         agents: Assignments,
         journals: Journal,
         clock: Callable[[], str],
-        rules: Callable[[str], Rules],
-        cycles: Callable[[str], Cycles],
-        workdir: Callable[[str], str],
-        cards: Callable[[], Cards | None],
+        *,
         refused: Callable[[], None],
     ):
         """`refused`: a notice did not go, the pass that told it is not settled (`Boards.sweep`)."""
-        self._lock, self._store, self._agents, self._journals, self._clock = lock, store, agents, journals, clock
-        self._rules, self._cycles, self._workdir, self._cards, self._refused = rules, cycles, workdir, cards, refused
+        self._reading, self._lock, self._store = reading, lock, store
+        self._agents, self._journals, self._clock, self._refused = agents, journals, clock, refused
 
     def stage(self, board: str, caller: Caller, archivable: int) -> int:
         """Each card that entered a state naming a stage steward is told to it once per entry (born on the first), and a final state that names
         none has the instance's archivist, told at most `archivable` cards; how many it was told. A post switched off is told nothing: what is
         due stays due (its proof is written at the telling) and is told once it is back on. Nothing when Board has no cards, and nothing
         read on a board whose states name no stage steward and have no archivist."""
-        cards = self._cards()
+        cards = self._reading.cards()
         if cards is None:
             return 0
         try:
-            rules, cycles = self._rules(board), self._cycles(board)
+            rules, cycles = self._reading.rules(board), self._reading.cycles(board)
         except DomainError:
             return 0
-        if not any(m.state for m in rules.cards.stewards()):  # `rules.cards.stage` is None for every state: none is due
+        if not any(m.state for m in rules.cards._stewards()):  # `rules.cards.stage` is None for every state: none is due
             return 0
         with self._lock:
             off, told = self._store.posts_off(board), self._store.told(board, "stage")
@@ -150,8 +151,8 @@ class StagePass:
         """`text` told to the stage steward of `state`, whoever holds it: born at this message when it has none, even switched off (an answer is
         the Director's own gesture). What it answered; None when the state no longer names a steward, or the steward was refused (the pause)."""
         try:
-            o = self._rules(board).cards.stage(state)
-            named = self._rules(board).name
+            o = self._reading.rules(board).cards.stage(state)
+            named = self._reading.rules(board).name
         except DomainError:
             return None
         return self._tell(board, named, state, o, text, caller) if o is not None else None
@@ -161,7 +162,7 @@ class StagePass:
             role=o.role,
             owner=f"board:{board}",
             title=clipped_title(title_of(o, state, named or board)),
-            cwd=self._workdir(board),
+            cwd=self._reading.workdir(board),
             brief=o.brief,
             threshold=o.threshold,
             relief=True,
@@ -193,36 +194,34 @@ class TaskPass:
 
     def __init__(
         self,
+        reading: Reading,
+        journal: BoardJournal,
         lock: Any,
         store: BoardStore,
         agents: Assignments,
         journals: Journal,
         clock: Callable[[], str],
-        rules: Callable[[str], Rules],
-        cycles: Callable[[str], Cycles],
-        workdir: Callable[[str], str],
-        cards: Callable[[], Cards | None],
+        *,
         steward: Callable[[str, str, Caller], object],
-        end_rotation: Callable[[str, str, Caller], None],
         refused: Callable[[], None],
         paused: Callable[[], bool],
     ):
-        """`paused`: whether Debussy is paused; `steward`: a message to the board's Board Steward (`Boards.tell`); `end_rotation`: a task steward's rotation ended (`Boards._end_rotation`);
-        `refused`: a message did not go, the pass that told it is not settled."""
-        self._lock, self._store, self._agents, self._journals, self._clock = lock, store, agents, journals, clock
-        self._rules, self._cycles, self._workdir, self._cards = rules, cycles, workdir, cards
-        self._steward, self._end_rotation, self._refused, self._paused = steward, end_rotation, refused, paused
+        """`paused`: whether Debussy is paused; `steward`: a message to the board's Board Steward (`Boards.tell`); `refused`:
+        a message did not go, the pass that told it is not settled."""
+        self._reading, self._journal, self._lock, self._store = reading, journal, lock, store
+        self._agents, self._journals, self._clock = agents, journals, clock
+        self._steward, self._refused, self._paused = steward, refused, paused
 
     def watch(self, board: str, caller: Caller) -> None:
         """Each card stalled or silent (ADR 0046) is told to a task steward of the board, once per stop or silence. A card finished or archived
         frees its place, the guard switched off or Debussy paused or not: off or paused, it tells nothing, asks nothing and judges nothing, what
         is due is told once it is back on (after a pause of Debussy, which the ledger does not say, within 30 s: `Settled`).
         A message, never a barrier; one that could not be told (the pause) is told by a later pass. Nothing when Board has no cards."""
-        cards = self._cards()
+        cards = self._reading.cards()
         if cards is None:
             return
         try:
-            rules, cycles = self._rules(board), self._cycles(board)
+            rules, cycles = self._reading.rules(board), self._reading.cycles(board)
         except DomainError:
             return
         if (o := rules.cards.watch()) is None:
@@ -266,15 +265,27 @@ class TaskPass:
             except DomainError:
                 continue
 
+    def _end_rotation(self, key: str, name: str, caller: Caller) -> None:
+        """The rotation of the steward `name` of the board ended: its live assignment archived at rest (`Assignments.archive`: refused
+        with WORKING while it works, nothing written then), then the line `rotation` in the board's journal, its name in `data.keeper`."""
+        with self._lock:
+            board = self._reading.need(key).id
+        owned = self._agents.owned_by([f"board:{board}"]).get(f"board:{board}")
+        live = [a for a in (owned.assignments if owned else []) if a.name == name and not a.archived]
+        for a in live:
+            self._agents.archive(a.key, caller, "rotation finie")
+        with self._lock, self._store.transaction():
+            self._journal.write(board, caller, "rotation", f"{name} : rotation finie", {"keeper": name})
+
     def targets(self, board: str, caller: Caller) -> None:
         """Each live card over a target of its board (ADR 0078) is told to the Board Steward once per figure and entry: the data and where to read
         it. Nothing is read on a board without targets, and a card put aside is judged by a later pass, once it resumes. A board with no steward
         keeps the proof and tells no one. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
-        cards = self._cards()
+        cards = self._reading.cards()
         if cards is None:
             return
         try:
-            rules, cycles = self._rules(board), self._cycles(board)
+            rules, cycles = self._reading.rules(board), self._reading.cycles(board)
         except DomainError:
             return
         if not cycles.cards.targets:
@@ -332,7 +343,7 @@ class TaskPass:
             role=s.o.role,
             owner=f"board:{board}",
             title=clipped_title(s.title),
-            cwd=self._workdir(board),
+            cwd=self._reading.workdir(board),
             brief=s.o.brief,
             threshold=s.o.threshold,
             relief=True,
@@ -344,33 +355,34 @@ class TaskPass:
             return None
 
 
-class StewardsRead:
-    """What watches a board (card 56, moved from Card by card 410, T4): each steward it declares, the guard's task stewards (`watch`) then each state's
-    stage steward (`stage:<state>`, the archivist's among them), its post read without drawing, its assignments, the cards told and to tell,
-    and the next due. It reads the cards by `Cards.signals`, once, and the rest by Board's own tables and the journal of each card, which Board
-    writes. Reading births no assignment and draws no agent."""
+class BoardStewards:
+    """What watches a board (card 56, moved from Card by card 410, T4), read, relieved or switched by the Director. It reads the cards by
+    `BoardReads.signals`, once, and the rest by Board's own tables and the journal of each card, which Board writes."""
 
     def __init__(
         self,
+        reading: Reading,
+        handover: Handover,
+        lock: Any,
+        store: BoardStore,
         agents: Assignments,
         journals: Journal,
         clock: Callable[[], str],
-        rules: Callable[[str], Rules],
-        cycles: Callable[[str], Cycles],
-        holding: Callable[[str], Holding],
-        cards: Callable[[], Cards | None],
     ):
+        self._reading, self._handover, self._lock, self._store = reading, handover, lock, store
         self._agents, self._journals, self._clock = agents, journals, clock
-        self._rules, self._cycles, self._holding, self._cards = rules, cycles, holding, cards
 
-    def stewards(self, board: str) -> Stewards:
-        """What watches `board`: each steward, the guard's first, then its states' in the cycle's order; the guard's figure besides, each card
-        once: the stops due and not told yet (`unsaid`), and what it has to do with (`stopped`). Only a board with a `[watch]` reads its cards'
-        activity. Empty (but `at_work`) when the board declares none."""
-        rules, cycles = self._rules(board), self._cycles(board)
-        declared = rules.cards.stewards()
+    def on_board(self, key: str) -> Stewards:
+        """What watches a board (card 56; Board's since card 410, T4): each steward it declares, the guard's task stewards (`watch`) then each state's
+        stage steward (`stage:<state>`, the archivist's among them), its post read without drawing, its assignments, the cards told and to tell,
+        and the next due; the guard's figure besides, each card once: the stops due and not told yet (`unsaid`), and what it has to do with
+        (`stopped`). Reading births no assignment and draws no agent. Only a board with a `[watch]` reads its cards' activity.
+        Empty (but `at_work`) when the board declares none."""
+        board = self._reading.need_read(key).id
+        rules, cycles = self._reading.rules(board), self._reading.cycles(board)
+        declared = rules.cards._stewards()
         guarded = cycles.cards.watched
-        cards = self._cards()
+        cards = self._reading.cards()
         seen = cards.reads.signals(board, stops=guarded, archived=any(m.state for m in declared)) if cards is not None else None
         every = seen.cards if seen else []
         live = [c for c in every if not c.archived]
@@ -382,7 +394,7 @@ class StewardsRead:
         for a in self._agents.owned_by([f"board:{board}"])[f"board:{board}"].assignments:  # its stewards' history
             if (post := post_of(a.thread)) is not None:
                 theirs.setdefault(post, []).append(a)
-        hold = self._holding(board)
+        hold = self._reading.holding(board)
         off = hold.off
         ends = {s.id for s in cycles.cards.states if s.end}
         unfinished = [c for c in live if c.state not in ends] if guarded else []
@@ -488,6 +500,49 @@ class StewardsRead:
                 )
             )
         return Stewards(board=board, stewards=out, at_work=working)
+
+    def relieve(self, key: str, post: str, why: str, name: str = "", caller: Caller = DIRECTOR) -> Told:
+        """A steward relieved by the Director (card 80, ADR 0042, D5): `post` (`watch`, `stage:<state>`), the task steward `name` (the first
+        by default; a stage steward has one), passes the hand to a new one as the board's file gives it now, told the data of the cards it
+        kept (`relief_text`) and why, which its former session is archived with. The Director's alone, a reason required (`why`, `LINE_MAX` at most). Refused
+        while its post is switched off (`OFF`: switch it on first) or while it, or a session below it, works (`WORKING`); not found when
+        the post is unknown or no steward of it is born."""
+        if not is_director(caller):
+            raise refused("DIRECTOR_ONLY", "seul le Directeur relève un steward")
+        b, reason = self._reading.need_read(key), why.strip()
+        if not reason:
+            raise invalid("WHY", "une relève se motive : dis pourquoi")
+        if len(reason) > LINE_MAX:
+            raise invalid("TEXT", f"une raison de relève : {LINE_MAX} caractères au plus")
+        found = next((m for m in self.on_board(b.id).stewards if m.id == post), None)
+        if found is None:
+            raise not_found("STEWARD", f"le board n'a pas de steward {post!r}")
+        if found.status == "off":
+            raise refused("OFF", f"le steward {post} est éteint : rallume-le d'abord")
+        alive = [a for a in found.agents if not a.archived]
+        keeper = next((a for a in reversed(alive) if not name or a.name == name), None)
+        if keeper is None:
+            raise not_found("STEWARD", f"le steward {name or post} n'est pas né" if not name else f"le board n'a pas de steward {name!r}")
+        if post == "watch":
+            keepers = {k.name: k.cards for k in found.keepers}
+            cards = [(c.id, c.title, c.state, c.since, c.n, c.tries) for c in keepers.get(keeper.name, [])]
+        else:
+            cards = [(c.card, c.title, found.state, c.since, 0, 0) for c in found.cards if c.told]
+        return self._handover.relieve_named(
+            b.id, keeper.name, reason, relief_text(b.id, keeper.name, cards, self._reading.rules(b.id).name), caller
+        )
+
+    def switch(self, key: str, post: str, on: bool, caller: Caller = DIRECTOR) -> Stewards:
+        """A steward's post (`watch`: all the guard's task stewards, `stage:<state>`: a state's stage steward, the archivist's among them)
+        switched on or off on this machine, and what watches the board as it is now: off, the pass tells it nothing, a session at work goes
+        on, and what is due is told once it is back on. The post is one the board's rules declare. The board's file is not touched; no journal
+        keeps it."""
+        b = self._reading.need_read(key)
+        if post not in {f"stage:{m.state}" if m.state else "watch" for m in self._reading.rules(b.id).cards._stewards()}:
+            raise not_found("STEWARD", f"le board n'a pas de steward {post!r}")
+        with self._lock, self._store.transaction():
+            self._store.set_post_off(b.id, post, None if on else self._clock())
+        return self.on_board(b.id)
 
     def _reliefs(
         self,

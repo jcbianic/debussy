@@ -21,7 +21,7 @@ TABLEAU = Issue(12, "Le tableau", "https://github.com/acme/produit/issues/12", "
 @pytest.fixture
 def w(world):
     world.board("parent", "p")
-    world.boards.group("p", GroupIssues(id="backlog", label="À cadrer"))
+    world.boards.issue_groups.set("p", GroupIssues(id="backlog", label="À cadrer"))
     world.on_github["acme/produit"] = [TABLEAU]
     return world
 
@@ -189,7 +189,7 @@ def test_the_armed_intakes_are_in_the_live_column_and_leave_their_horizon(w):
 def test_arming_tells_the_load_of_the_board_the_intake_would_be_armed_on(w):
     from debussy.board import SetCapacity
 
-    w.boards.set_capacity("p", SetCapacity(value=1))
+    w.boards.pace.set_capacity("p", SetCapacity(value=1))
     key = ready_idea(w)
     empty = w.plans.arming(key)
     assert (empty.board, empty.board_name, empty.capacity, empty.running, empty.queued, empty.full) == ("p", "Produit", 1, 0, 0, False)
@@ -256,7 +256,7 @@ def test_an_intake_without_an_addressee_is_born_in_the_name_of_whoever_arms_it(h
 
 
 def test_an_issue_addressed_to_boris_is_born_in_his_name_too(hub):
-    hub.boards.group("p", GroupIssues(id="backlog"))
+    hub.boards.issue_groups.set("p", GroupIssues(id="backlog"))
     hub.on_github["acme/app"] = [TABLEAU]
     key = ready_issue(hub)
     hub.plans.set(key, PlanChange.addressed("boris"), DIRECTOR)

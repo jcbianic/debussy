@@ -57,7 +57,7 @@ def test_the_pass_reads_no_delivered_card_and_each_live_one_once(world, handed, 
 
 def test_a_board_with_a_limited_state_reads_again_the_cards_in_its_line_alone(world, handed):
     world.define("land", BOARD)
-    world.boards.set_capacity("land", SetCapacity(value=1, state="landing"))
+    world.boards.pace.set_capacity("land", SetCapacity(value=1, state="landing"))
     todo, landing, _ = cards(world, 3), cards(world, 2, "landing"), cards(world, 5, "done")
     with handed(world.ledger) as rows:
         world.cards.sweep()
@@ -90,11 +90,11 @@ def test_who_works_on_a_board_and_who_serves_it_are_said_without_reading_a_card_
     world.define("land", BOARD)
     at_work, _, _ = cards(world, 1, type="work"), cards(world, 2), cards(world, 5, "done")
     with handed(world.ledger) as rows:
-        assert world.boards.stewards("land").at_work == ["card-handler"]
-        assert {r.agent: r.cards for r in world.boards.recruits("land")}["card-handler"] == len(at_work)
+        assert world.boards.stewards.on_board("land").at_work == ["card-handler"]
+        assert {r.agent: r.cards for r in world.boards.recruits.on_board("land")}["card-handler"] == len(at_work)
     assert whole(rows) == []  # on a board without `[watch]`, whose task steward is told of the cards themselves
     with handed(world.ledger) as rows:
-        assert [c.id for c in world.cards.agent_work("land", "card-handler").cards] == at_work
+        assert [c.id for c in world.cards.reads.agent_work("land", "card-handler").cards] == at_work
     assert whole(rows) == at_work  # its card, not the two nobody serves
 
 

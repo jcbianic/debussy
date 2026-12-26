@@ -50,7 +50,7 @@ def test_the_director_s_conversations_the_boards_and_the_steward_s_own_come_in_o
     world.define("b", TEAM)
     world.assignments.tell(Conversation(agent="lead", text="Bonjour"), DIRECTOR)
     world.assignments.tell(AssignmentTell(name="steward-b", text="x", birth=Birth(role="lead", owner="board:b", thread="steward")))
-    world.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
+    world.boards.recruits.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     subject = keeper.start("Un sujet.")
     keeper.discuss("lead", "Parlons-en.")
     assert kinds(keeper) == [
@@ -64,7 +64,7 @@ def test_the_director_s_conversations_the_boards_and_the_steward_s_own_come_in_o
 
 def test_each_conversation_says_where_it_is_held_and_what_it_is_about(world, keeper):
     world.define("b", TEAM)
-    world.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
+    world.boards.recruits.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     keeper.discuss("lead", "Parlons-en.")
     found = {c.kind: c for c in keeper.conversations().conversations}
     assert (found["recruit"].board, found["recruit"].board_name) == ("b", "Deux")
@@ -83,7 +83,7 @@ def test_a_conversation_closed_for_less_than_seven_days_stays_and_an_older_one_g
 def test_bare_there_are_the_boards_and_the_director_s_conversations_alone(world):
     world.define("b", TEAM)
     world.assignments.tell(Conversation(agent="lead", text="Bonjour"), DIRECTOR)
-    world.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
+    world.boards.recruits.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     assert sorted(c.kind for c in world.instance.conversations().conversations) == ["recruit", "talk"]
 
 
@@ -91,7 +91,7 @@ def test_those_that_wait_for_the_director_are_counted_wherever_they_are_held(wor
     world.define("b", TEAM)
     assert keeper.conversation_counts().director == 0
     talk = world.assignments.tell(Conversation(agent="lead", text="Bonjour"), DIRECTOR)
-    recruit = world.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
+    recruit = world.boards.recruits.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     keeper.start("Un sujet.")
     assert keeper.conversation_counts().director == 0, "each agent is at it"
     for told in (talk, recruit):
@@ -108,7 +108,7 @@ def test_no_closed_conversation_is_read_to_count_those_that_wait(world, keeper, 
     world.define("b", TEAM)
     talk, recruit = (
         world.assignments.tell(Conversation(agent="lead", text="Bonjour"), DIRECTOR),
-        world.boards.talk("b", "dev", "Où ?", DIRECTOR),
+        world.boards.recruits.talk("b", "dev", "Où ?", DIRECTOR),
     )
     subject = keeper.start("Un sujet.")
     for told in (talk, recruit, subject):

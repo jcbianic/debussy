@@ -4,9 +4,9 @@ under a first line `template = "<word>"` (ADR 0076): the Director's act, refused
 `init` nor at start; from then on the file is the agent's alone, and the line is only where it comes from (it is not received and makes
 no version).
 
-    Templates(agents, ids, source=, folder=, runtime=, fetch=, refresh=, skills=, faces=)   over the instance's `agents/` folder (None: no
-                                  instance), the registry of ids, the folder of templates, the instance's files as read (`Folder`, shared with the
-                                  brick's service), the runtime that keeps the sources' copies, the skills' catalogue (`skills`: `needs` and `pin`, the port `Catalogue`) and the avatars
+    Templates(agents, ids, source=, folder=, runtime=, fetch=, refresh=, upstream=, skills=, faces=)   over the instance's `agents/` folder (None: no
+                                  instance), the registry of ids, the folder of templates, the instance's files as read (`Folder`, the one the
+                                  brick shares), the runtime that keeps the sources' copies, the fonds (`upstream`), the skills' catalogue (`skills`: `needs` and `pin`, the port `Catalogue`) and the avatars
                                   a library offers (`faces`)
     .ids()                        the words of the package's templates, sorted
     .list()                       each template and whether the instance has pulled it, with the agent that comes from it (`TemplateView`), the
@@ -24,6 +24,7 @@ no version).
     .cited()                      the commands the instance's files cite (`Citation`), each with `wrong` against `<runtime>/cli-commands.json`
                                   (`know(known)`, `remember(runtime, known)`: what the CLI writes; absent, unverified: `relancez debussy start`)
     .unfilled(posts)              the references of `posts` that no agent fills and that name a template
+    .answers(agents, skills=())   what the instance has of the words a template cites (`Answers`): each agent, each skill, the face of each agent to pull
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ from debussy.agent import learning
 from debussy.agent.folder import Folder, Referents
 from debussy.agent.identity import AGENTS, Agent, cited, parse, wrong
 from debussy.agent.model import checked_role
-from debussy.agent.views import AgentPost, AgentPreview, Citation, TemplateView, Unfilled
+from debussy.agent.views import AgentAnswer, AgentPost, AgentPreview, Answers, Citation, FaceAnswer, TemplateView, Unfilled
 from debussy.ids import Ids
 from debussy.kernel.caller import KIND, Caller, is_director
 from debussy.kernel.draft import Draft, Gestures
@@ -106,6 +107,7 @@ class Templates:
         shared = upstream or Upstream(
             agents.parent / FILE if agents is not None else None, self._runtime / "library", fetch=fetch, refresh=refresh
         )
+        self._upstream = shared
         self._up = declared(shared)
         self.referents = Referents(agents, self._folder, ids, self.ids, self._up.lines)
 
@@ -203,6 +205,54 @@ class Templates:
             for a, names in sorted(held.items())
             if a in ids and self._file(a) is None and not self.referents.makers(a, origins)
         ]
+
+    def answers(self, agents: Iterable[str], skills: Iterable[str] = ()) -> Answers:
+        """What the instance has of the words `agents` and the skills `skills` (a file at the form of an emitted id is inscribed as it is met, nothing else is written): each agent by the rule of
+        its word (`here`, `generic`, `to_pull`, `two`, `unknown`), each skill by `Skills.needs` (those asked, and those an agent to pull
+        brings, with the sources it says to plug), and the face of each agent to pull. One rule for the screen of a brick above and an agent's."""
+        found = [self._agent_answer(w) for w in dict.fromkeys(agents)]
+        pulled = [a.grants for a in found if a.grants is not None]
+        need: dict[str, SkillNeed] = {}
+        for n in [*self._upstream.skills.needs(list(skills)), *(n for g in pulled for n in g.skills_needed)]:
+            need[n.name] = _kept(need.get(n.name), n)
+        return Answers(agents=found, skills=list(need.values()), faces=self._face_answers(pulled))
+
+    def _agent_answer(self, word: str) -> AgentAnswer:
+        """The answer for one word: the rule of `Templates` (what the word resolves to, whether two agents come from it, what a source
+        offers), told in a state."""
+        try:
+            referred = self.referents.resolve(word)
+        except DomainError as e:
+            if word in self.referents.words():  # refuses itself when what `resolve` met is `library.toml`, not two agents
+                return AgentAnswer(word=word, state="two", agent=next(iter(self.referents.makers(word)), ""), why=e.why)
+        else:
+            mine = referred != word or self.referents.adopted(word)
+            return AgentAnswer(word=word, state="here", agent=referred) if mine else AgentAnswer(word=word, state="generic")
+        source = next((t.source for t in self.list() if t.source and t.id == word and t.state == "to_pull"), "")
+        if not source:
+            return AgentAnswer(
+                word=word,
+                state="unknown",
+                why=f"aucune source branchée n'offre l'agent {word!r}, et ce n'est ni un agent de l'instance ni le mot d'un template du "
+                "paquet : un template désigne son équipe par des mots, jamais par l'id d'une autre instance",
+            )
+        try:
+            grants = self.preview(word, source)
+        except DomainError as e:
+            return AgentAnswer(word=word, state="unknown", source=source, why=e.why)
+        return AgentAnswer(word=word, state="to_pull", source=source, version=grants.version, grants=grants)
+
+    def _face_answers(self, pulled: Sequence[AgentPreview]) -> builtins.list[FaceAnswer]:
+        """The face each agent to pull wears, once each: held by the instance, offered by a source, or unknown."""
+        faced = [g for g in pulled if g.face]
+        offered = {a.name: a.source for a in self._upstream.avatars.list() if a.state == "offered"} if faced else {}
+        faces: dict[str, FaceAnswer] = {}
+        for g in faced:
+            name = flat(g.face).removeprefix("avatars/")
+            source = offered.get(g.face_offer, "") if g.face_offer else ""
+            state = "here" if not g.face_missing else "to_pull" if source else "unknown"
+            faces.setdefault(name, FaceAnswer(name=name, state=state, source=source))
+        return list(faces.values())
 
     def _pull_from(self, word: str, source: str, shown: str, pins: Mapping[str, str], caller: Caller) -> TemplateView:
         """`word` of `source` written as a new agent, the file as the preview shows it, and its line `[[agent]]` written; the skills `pins`
@@ -325,6 +375,17 @@ class Templates:
     def _view(self, id: str, origins: Mapping[str, str | None] | None = None) -> TemplateView:
         made = self.referents.makers(id, origins)
         return TemplateView(id=id, state="pulled" if made else "to_pull", agent=made[0] if made else "")
+
+
+def _kept(had: SkillNeed | None, now: SkillNeed) -> SkillNeed:
+    """Two readings of one skill, one: `here` or `to_pin` as soon as one says so (the catalogue is the same for both), else the sources
+    to plug of both."""
+    if had is None or now.state in ("here", "to_pin"):
+        return now
+    if had.state in ("here", "to_pin"):
+        return had
+    sources = list(dict.fromkeys([*had.sources, *now.sources]))
+    return SkillNeed(name=now.name, state="to_plug" if sources else "unknown", sources=sources)
 
 
 def _cited(path: Path, text: str) -> builtins.list[tuple[builtins.list[str], builtins.list[str]]]:

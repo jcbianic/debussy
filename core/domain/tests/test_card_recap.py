@@ -73,7 +73,7 @@ def test_the_recap_is_the_archivists_words_then_a_block_of_figures_debussy_compu
 
 
 def test_a_new_recap_gives_five_parts(world, done):
-    t = world.cards.timeline(done)
+    t = world.cards.trace.timeline(done)
     text = world.cards.recap(done, "Le récap.").text
     assert t.split.work_s + t.split.job_run_s + t.split.job_queued_s + t.split.wait_s + t.split.system_s == t.total_s
     line = next(x for x in text.splitlines() if x.startswith("- en travail"))
@@ -129,7 +129,7 @@ def test_a_recap_is_kept_in_the_runtime_among_the_card_s_files_never_in_a_reposi
 
 
 def test_its_figures_are_the_timeline_s_not_computed_again(world, done):
-    t = world.cards.timeline(done)
+    t = world.cards.trace.timeline(done)
     text = world.cards.recap(done, "Le récap.").text
     assert f"{t.cost_usd:.2f}".replace(".", ",") in text
     assert f"- runs : {sum(1 for p in t.phases for r in p.rows if r.kind == 'run')}\n" in text

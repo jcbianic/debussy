@@ -42,7 +42,7 @@ def new(w, to="landing"):
 
 
 def pause(w, paused=True, state="landing"):
-    return w.boards.set_pause("land", SetPause(state=state, paused=paused))
+    return w.boards.pace.set_pause("land", SetPause(state=state, paused=paused))
 
 
 def activity(w, c):
@@ -80,17 +80,17 @@ def test_lifting_the_pause_places_the_waiting_cards_in_order_and_tells_each_its_
 
 
 def test_a_pause_and_a_capacity_hold_together_and_nobody_is_moved_out(land):
-    land.boards.set_capacity("land", SetCapacity(value=1, state="landing"))
+    land.boards.pace.set_capacity("land", SetCapacity(value=1, state="landing"))
     a = new(land)
     pause(land)
     b = new(land)
-    land.boards.set_capacity("land", SetCapacity(value=2, state="landing"))
+    land.boards.pace.set_capacity("land", SetCapacity(value=2, state="landing"))
     assert (activity(land, a)[1], activity(land, b)[1]) == (0, 1)  # room for two, but the pause holds b
     pause(land, False)
     assert activity(land, b)[1] == 0
     pause(land)
     pause(land)  # pausing a paused state keeps the first time: the cards waiting stay in line
-    assert land.boards.state_pause("land").keys() == {"landing"}
+    assert land.boards.pace.state_pause("land").keys() == {"landing"}
 
 
 def test_a_pause_holds_one_state_alone(land):
@@ -109,5 +109,5 @@ def test_a_state_the_board_does_not_declare_or_where_a_card_is_done_cannot_be_pa
         pause(land, state=state)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "STATE")
     with pytest.raises(DomainError) as e:
-        land.boards.set_pause("absent", SetPause(state="landing", paused=True))
+        land.boards.pace.set_pause("absent", SetPause(state="landing", paused=True))
     assert e.value.kind == Kind.NOT_FOUND

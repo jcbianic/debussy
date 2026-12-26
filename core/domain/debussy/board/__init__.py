@@ -14,40 +14,42 @@ instructions it gives it (`[team.<agent>] instructions`). `Boards.guidance(board
 a session born under the board appends to the agent's own instructions.
 
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
-another brick, an extension):
+another brick, an extension). `Boards` is the boards themselves: their files, their definitions, what is said to their stewards; what has
+another reason to change is an interface it holds: `templates`, `stewards`, `routines`, `recruits`, `lots`, `issue_groups` and `pace`:
 
     from debussy.board import Boards, NewBoard
     made = boards.create(NewBoard(name="Livraison", brief="…"), caller)   # the system emits its id (`made.board`, `k7m2qx`: ADR 0076); its Board Steward, an agent, writes boards/k7m2qx.toml
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them; `list` says of each board what a list draws, `get` a board whole
-    boards.issue_groups()                        # the issue groups of every board, by its id: one read of the ledger, for who asks them all
-    boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that are not of its team; boards.recruit("livraison", NewRecruit(agent="ravel"))  # into the team
-    boards.dismiss("livraison", "ravel")         # out of its `recruits`; refused for a holder
-    boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0079): the agents that hold its posts, each once, its steward's holder first, then those its `recruits` lists: a read of the agents' files, of its own
-    boards.talk("livraison", "ravel", "Où en est-on ?", DIRECTOR)   # the Director's conversation with a recruit, held at the board and read-only (card 42); boards.talks("livraison", "ravel") says them, and how it is held to read
+    boards.issue_groups.on_every_board()         # the issue groups of every board, by its id: one read of the ledger, for who asks them all
+    boards.recruits.recruitable("livraison")     # (`Recruitable`) the agents of the instance that are not of its team; boards.recruits.recruit("livraison", NewRecruit(agent="ravel"))  # into the team
+    boards.recruits.dismiss("livraison", "ravel")    # out of its `recruits`; refused for a holder
+    boards.recruits.on_board("livraison")        # (`Recruit`) its team (ADR 0079): the agents that hold its posts, each once, its steward's holder first, then those its `recruits` lists: a read of the agents' files, of its own
+    boards.recruits.talk("livraison", "ravel", "Où en est-on ?", DIRECTOR)   # the Director's conversation with a recruit, held at the board and read-only (card 42); boards.recruits.talks("livraison", "ravel") says them, and how it is held to read
+    boards.lots.on_board("livraison"); boards.lots.set("livraison", SetLot(name="1.9.0", goal="…"), caller)   # its lots (ADR 0123), the ledger's; `rename`, `remove`, and `talk`, the conversations with a lot's steward
     boards.conversations()                       # (`BoardConversation`) the conversations with the steward and the recruits of every working board, from the ledger alone: the Home's (card 205)
     boards.versions("livraison")                 # (`BoardVersions`) the last versions of its file, who wrote each and its lines, or why there is none
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its steward, started on the first message; the journal keeps it
     boards.hide("livraison", True, caller)       # the board hidden from the sidebar of this named Director, and no one else's (card 287); `list(caller=caller)` says `hidden` for them
-    boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
-    boards.set_queue_share("livraison", SetQueueShare(value=1), caller); boards.queue_share("livraison")   # how many of its jobs the queue runs at once (0: none)
-    boards.offered(); boards.preview("flux", "acme/boards"); boards.pull("flux", DIRECTOR, "acme/boards", version)   # the library's kind `board` (ADR 0093, D5): what a source offers, its screen of trust (written nowhere), and the file pulled at an emitted id
+    boards.pace.set_capacity("livraison", SetCapacity(value=3), caller); boards.pace.capacity("livraison")    # how many cards work at once (0: no limit)
+    boards.pace.set_queue_share("livraison", SetQueueShare(value=1), caller); boards.pace.queue_share("livraison")   # how many of its jobs the queue runs at once (0: none)
+    boards.templates.offered(); boards.templates.preview("flux", "acme/boards"); boards.templates.pull("flux", DIRECTOR, "acme/boards", version)   # the library's kind `board` (ADR 0093, D5): what a source offers, its screen of trust (written nowhere), and the file pulled at an emitted id
     boards.test_steps("livraison")               # [TestStepView]: the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052)
-    boards.set_capacity("livraison", SetCapacity(value=1, state="landing"))  # how many may be at one state; boards.state_capacity("livraison")
-    boards.set_pause("livraison", SetPause(state="landing", paused=True))   # no card is placed at it any more; boards.state_pause("livraison")
-    boards.apply_preset("livraison", ApplyPreset(preset="cadrage"))   # a preset of its file applied at once (ADR 0054)
-    boards.set_pause("livraison", SetPause(paused=True))                    # the board starts nothing new (ADR 0048); boards.paused("livraison")
+    boards.pace.set_capacity("livraison", SetCapacity(value=1, state="landing"))  # how many may be at one state; boards.pace.state_capacity("livraison")
+    boards.pace.set_pause("livraison", SetPause(state="landing", paused=True))   # no card is placed at it any more; boards.pace.state_pause("livraison")
+    boards.pace.apply_preset("livraison", ApplyPreset(preset="cadrage"))   # a preset of its file applied at once (ADR 0054)
+    boards.pace.set_pause("livraison", SetPause(paused=True))                    # the board starts nothing new (ADR 0048); boards.pace.paused("livraison")
     boards.ask_type("livraison", NewType(id="analyse", brief="…"), caller)   # its steward writes the card type in its file
     boards.note("livraison", "Deux cartes attendent la revue.", caller)    # a line of its journal, a session's (never the Director's)
     boards.designate("livraison", "/srv/livraison", caller)    # where its default repository's clone is on this machine
     boards.repositories("livraison")             # its repositories, the default one first, each with its clone's path and whether it is there
-    boards.routines("livraison")                 # (`Routines`) its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
-    boards.switch_routine("livraison", "hygiene", False, caller)    # a routine switched off on this machine (the ledger's, never the board's file)
-    boards.stewards("livraison")                    # what watches a board: each steward, its post, its cost, its keepers and the cards each keeps, the try n of N, the reliefs of a stage steward (cards 56, 80, 410)
-    boards.relieve_steward("livraison", "watch", "why", "task-livraison-1", caller)   # a steward relieved now by the Director (card 80)
-    boards.switch_steward("livraison", "watch", False, caller)   # a steward's post (`watch`, `stage:<state>`) switched off on this machine, and what watches the board as it is now (card 410); boards.holding("livraison") says what is set aside: the ledger alone, which Card reads
+    boards.routines.on_board("livraison")        # (`Routines`) its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
+    boards.routines.switch("livraison", "hygiene", False, caller)    # a routine switched off on this machine (the ledger's, never the board's file)
+    boards.stewards.on_board("livraison")        # what watches a board: each steward, its post, its cost, its keepers and the cards each keeps, the try n of N, the reliefs of a stage steward (cards 56, 80, 410)
+    boards.stewards.relieve("livraison", "watch", "why", "task-livraison-1", caller)   # a steward relieved now by the Director (card 80)
+    boards.stewards.switch("livraison", "watch", False, caller)   # a steward's post (`watch`, `stage:<state>`) switched off on this machine, and what watches the board as it is now (card 410); boards.holding("livraison") says what is set aside: the ledger alone, which Card reads
     boards.sweep()                               # (`Opened`) its pass over the routines: each one due opens its card, through Card (ADR 0065, D5)
     boards.own()                                 # the id of the instance's own board, the one whose file says `self = true`, "" when none does (card 168)
     rules = boards.rules("livraison")            # what is its own, its active definition read once (`Rules`): its name, its icon, its routines
@@ -60,8 +62,8 @@ another brick, an extension):
     boards.card_type("livraison", "idea")        # (`CardTypeText`) one card type in words ("" the first): artifacts, decisions, journal; both
                                                  # from the active definition alone, what a handler is sent to read, not told
     boards.workdir("livraison")                  # where its cards' handlers work: its clone once there, else the instance's
-    boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
-    boards.issue_group("livraison", "backlog")  # (`IssueSource`) one of its issue groups and the repository it reads: what Card reads GitHub by
+    boards.issue_groups.set("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.issue_groups.remove("livraison", "backlog")
+    boards.issue_groups.source("livraison", "backlog")  # (`IssueSource`) one of its issue groups and the repository it reads: what Card reads GitHub by
     cycles.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
     cycles.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
     cycles.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
@@ -83,7 +85,7 @@ another brick, an extension):
 Behind it, the brick's own files: model.py (its words that are not its cycle's, pure), definition.py and grammar.py (its file, read
 into a definition and the module Cycle's values), records.py (what the ledger keeps of a
 board, pure), store.py (its tables), files.py (the definitions' files),
-service.py (`Boards`), rules.py (`Rules`, what is its own on a definition read once), stewards.py (the stewards told what enters their state or stalls, and the view of what watches the board: `Boards` says them) with notices.py (what each is told, pure) and reliefs.py (what the view shows of them, pure), views.py (what crosses the interface).
+service.py (`Boards`), reading.py (what every part of the brick reads of one board: its row, its active definition, its place on this machine), journal.py (`BoardJournal`, its lines written, and read back for the module Journal), definitions.py (`Definitions`, the boards' files kept in step with the ledger), templates.py (`BoardTemplates`, the board templates a library offers and their pull), handover.py (`Handover`, the conversations that hold a board's posts, from birth to relief), rules.py (`Rules`, what is its own on a definition read once), stewards.py (`BoardStewards`, what watches the board, read, relieved or switched, and the two passes that tell its stewards what enters their state or stalls) with notices.py (what each is told, pure) and reliefs.py (what the view shows of them, pure), routines.py (`BoardRoutines`, the cards a board opens by itself), recruits.py (`BoardRecruits`, its team, chosen then spoken with), lots.py (`BoardLots`, its lots, and the conversations with their stewards), issue_groups.py (`BoardIssueGroups`, the groups of issues and of pull requests its cards are armed from), pace.py (`BoardPace`, how much of its work this machine lets go on at once), views.py (what crosses the interface).
 Refusals are `kernel.errors.DomainError`s.
 
 `versions.py`: the commits of a board's file made into its versions (card 677), pure: authors, message, lines.

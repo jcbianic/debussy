@@ -333,7 +333,7 @@ class Upkeep:
 
     def connectors(self) -> ConnectorTroubles:
         """What is wrong with the agents' MCP connectors (what the attention says, a line a kind of problem)."""
-        return self._agents.connector_troubles()
+        return self._agents.connectors.troubles()
 
     def state(self) -> UpkeepState:
         sessions = self._sessions.find(owners=subjects, limit=SHOWN) if (subjects := self._subjects()) else []
@@ -467,7 +467,7 @@ class Upkeep:
             (
                 brief(i, self._folder),
                 discussion(agent, board),
-                agent_fiche(detail, self._agents.agent_assignments(agent, "own", limit=10).assignments),
+                agent_fiche(detail, self._agents.trace.assignments(agent, "own", limit=10).assignments),
             )
         )
         born = Birth(

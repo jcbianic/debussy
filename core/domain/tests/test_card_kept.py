@@ -1,5 +1,5 @@
-"""What was judged of a card is kept from a read to the next (`Reading._judged`), and so are the Director's waits on it (`Reading.waits`) and what the
-engine's pass may have to tell of it (`Reading.due`): a board, a digest or a pass that reads again when one card moved reads that one, and what is
+"""What was judged of a card is kept from a read to the next (`Activity._judged`), and so are the Director's waits on it (`Activity.waits`) and what the
+engine's pass may have to tell of it (`Activity.due`): a board, a digest or a pass that reads again when one card moved reads that one, and what is
 kept never answers the past. After each write, what is read of the
 cards is what a reading that keeps nothing says. Through the interface, on an in-memory ledger."""
 
@@ -114,7 +114,7 @@ FREE = Caller("session", "id-0099")  # a session no card owns: the card's own ru
 def said(w):
     """All that is said of the cards from what is kept: the tiles of their boards, the list, the Board Steward's signals, the journal's digest, and
     what the pass may have to tell of them."""
-    reads, due = w.cards.reads, w.cards._reading.due
+    reads, due = w.cards.reads, w.cards._activity.due
     on = {b: (reads.on_board(b).model_dump(), reads.signals(b, gaps=True).model_dump()) for b in ("kept", "other")}
     told = {b: due(w.boards.cycles(b), w.cards._store.listed(board=b)) for b in ("kept", "other")}
     return {
@@ -127,13 +127,13 @@ def said(w):
 
 def anew(w):
     """The same, said by a reading that keeps nothing."""
-    reading = w.cards._reading
-    kept, waited, due = reading._kept, reading._waited, reading._due
-    reading._kept, reading._waited, reading._due = {}, {}, {}
+    activity = w.cards._activity
+    kept, waited, due = activity._kept, activity._waited, activity._due
+    activity._kept, activity._waited, activity._due = {}, {}, {}
     try:
         return said(w)
     finally:
-        reading._kept, reading._waited, reading._due = kept, waited, due
+        activity._kept, activity._waited, activity._due = kept, waited, due
 
 
 def new(w, title, board="kept"):
@@ -291,8 +291,8 @@ def test_a_card_that_moved_while_it_was_read_is_judged_again_where_it_is(two, ch
     two.cards.set(c, Change.archived(on=change.field == "archived"))
     [row] = two.cards._store.listed(board="kept", archived=None)
     two.cards.set(c, change)
-    two.cards._reading.activity("kept", two.boards.cycles("kept"), [row])  # its row read before the write, its journal after
-    two.cards._reading.due(two.boards.cycles("kept"), [row])
+    two.cards._activity.activity("kept", two.boards.cycles("kept"), [row])  # its row read before the write, its journal after
+    two.cards._activity.due(two.boards.cycles("kept"), [row])
     assert said(two) == anew(two)
 
 
@@ -338,9 +338,9 @@ def test_what_is_read_again_reads_the_card_that_moved_alone(two, monkeypatch, re
 
 
 def test_the_cards_kept_are_bounded_the_first_judged_going_first(two, monkeypatch):
-    monkeypatch.setattr("debussy.card.reading.KEPT", 2)
+    monkeypatch.setattr("debussy.card.activity.KEPT", 2)
     cards = [int(new(two, title)) for title in ("Une", "Deux", "Trois")]
     for c in cards:
         two.cards.get(str(c))
-    assert list(two.cards._reading._kept) == cards[1:]
+    assert list(two.cards._activity._kept) == cards[1:]
     assert said(two) == anew(two)

@@ -14,7 +14,7 @@
 What a change says of itself is held here, before the ledger is read: `permitted(change, caller)`, who may ask it (aside is the
 Director's alone, `model.director_only`), and `checked(change)`, its value as it is kept (a well-formed word, a title of one line, a
 reason trimmed and bounded, a theme of one folded line). What depends on the card (its board admits the state, its type's path holds it, the Director gave its
-title or its theme, it is archived already) is the service's, in its transaction. `Field` is every field a change names: the ownership rule's test
+title or its theme, it is archived already) is `Record`'s, in its transaction. `Field` is every field a change names: the ownership rule's test
 walks it, so a new change is guarded as it is born."""
 
 from __future__ import annotations

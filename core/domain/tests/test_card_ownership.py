@@ -304,7 +304,7 @@ def test_the_director_and_the_engine_write_on_any_card(two, verb):
 
 
 def test_the_handler_of_a_card_reads_every_other(two):
-    assert two.cards.get("2").card.id == 2 and two.cards.timeline("2").card == 2 and two.cards.list().total == 2
+    assert two.cards.get("2").card.id == 2 and two.cards.trace.timeline("2").card == 2 and two.cards.list().total == 2
     assert [x.kind for x in two.journal.page("card:2").lines] == ["created", "state"]  # reads take no caller: nothing to refuse
     assert not held_to_its_card(two, "2", DIRECTOR)
 
@@ -372,7 +372,7 @@ def test_an_handler_creates_a_card_arms_and_runs_routines_without_being_held_to_
     assert (
         refusal(lambda: two.cards.create(RoutineRun("auto", "nope"), mine)).kind == Kind.NOT_FOUND
     )  # an unknown routine, not a stranger's card
-    assert refusal(lambda: two.boards.switch_routine("auto", "nope", True, mine)).kind == Kind.NOT_FOUND
+    assert refusal(lambda: two.boards.routines.switch("auto", "nope", True, mine)).kind == Kind.NOT_FOUND
 
 
 def test_an_handler_tells_its_own_card_and_not_another(two):
@@ -383,7 +383,7 @@ def test_an_handler_tells_its_own_card_and_not_another(two):
 
 def test_moving_a_card_out_of_a_full_state_still_tells_the_next_one_in_line_its_turn(world):
     world.define("land", LANDING)
-    world.boards.set_capacity("land", SetCapacity(value=1, state="landing"))
+    world.boards.pace.set_capacity("land", SetCapacity(value=1, state="landing"))
     a, b = (world.cards.create(NewCard(title="C", board="land")).id for _ in range(2))
     world.cards.set(str(a), Change.to_state("landing"))
     world.cards.set(str(b), Change.to_state("landing"))
@@ -402,7 +402,7 @@ def refused_as_read_only(w, card, caller, verb):
 
 def talked(world):
     """The two cards, and a conversation of their board."""
-    world.talk = Caller("session", two_cards(world).boards.talk("auto", "card-handler", "Où en est-on ?", DIRECTOR).session)
+    world.talk = Caller("session", two_cards(world).boards.recruits.talk("auto", "card-handler", "Où en est-on ?", DIRECTOR).session)
     return world
 
 
@@ -446,7 +446,7 @@ def test_a_conversation_of_the_board_named_like_a_talk_but_not_marked_may_write(
 
 TALKS = {
     "agent": lambda w, c: w.assignments.tell(Conversation(agent="card-handler", text="x"), c),
-    "board": lambda w, c: w.boards.talk("auto", "card-handler", "x", c),
+    "board": lambda w, c: w.boards.recruits.talk("auto", "card-handler", "x", c),
     "card": lambda w, c: w.cards.converse("1", "card-handler", "x", c),
 }
 
@@ -526,7 +526,7 @@ def test_the_handler_is_told_a_provisional_title_in_its_opening_message(two):
 
 def test_a_card_renamed_by_the_director_while_it_waited_is_not_said_provisional_when_it_starts(world):
     world.define("auto", AUTO)
-    world.boards.set_capacity("auto", SetCapacity(value=1))
+    world.boards.pace.set_capacity("auto", SetCapacity(value=1))
     first = world.cards.create(NewCard(title="Première", board="auto"))
     c = world.cards.create(NewCard(title="", brief="Une demande", board="auto"))
     world.cards.set(str(c.id), Change.titled("Donné par le Directeur"))
@@ -618,7 +618,7 @@ def test_a_message_within_a_split_is_no_lateral_signal_in_the_card_s_relations(c
     cut.cards.tell("3", "Cap corrigé.", session_of(cut, 1))
     cut.cards.tell("1", "Fait.", session_of(cut, 3))
     for n in (1, 3):
-        assert sum(e.lateral for e in cut.cards.relations(str(n)).exchanges) == 0
+        assert sum(e.lateral for e in cut.cards.trace.relations(str(n)).exchanges) == 0
 
 
 # Two cards linked by `card block` write to each other by `tell`, and by nothing else (card 641).
@@ -695,7 +695,7 @@ def test_a_message_between_linked_cards_is_no_lateral_signal_in_the_card_s_relat
     linked.cards.tell("2", "Voici.", session_of(linked, 1))
     linked.cards.tell("1", "Reçu.", session_of(linked, 2))
     for n in (1, 2):
-        assert sum(e.lateral for e in linked.cards.relations(str(n)).exchanges) == 0
+        assert sum(e.lateral for e in linked.cards.trace.relations(str(n)).exchanges) == 0
 
 
 def boxed(w, thread="boxed"):
@@ -740,7 +740,7 @@ def test_a_confined_conversation_still_sets_a_lot_and_tells_a_message_and_a_thre
 @pytest.mark.proves("635:C11")
 def test_a_confined_conversation_creates_a_card_and_attaches_it_and_still_moves_it_nowhere(two):
     caller = boxed(two)
-    two.boards.lot("auto", SetLot(name="1.9.0"))
+    two.boards.lots.set("auto", SetLot(name="1.9.0"))
     made = two.cards.create(NewCard(title="Trois", board="auto"), caller)
     two.cards.set(str(made.id), Change.lotted("1.9.0"), caller)
     assert two.cards.get(str(made.id)).lot.name == "1.9.0"

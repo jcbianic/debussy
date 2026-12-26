@@ -1,4 +1,4 @@
-"""What waits on a board (`Cards.waiting`): every card not archived that waits, whatever the reason: first what waits for the Director
+"""What waits on a board (`Cards.reads.waiting`): every card not archived that waits, whatever the reason: first what waits for the Director
 (a question he may answer, a verdict only he gives), then what the machine holds (the board is full, the card is not started, its state
 is full or paused, a barrier holds its handler), each with its reason, its place in line and since when;
 computed once in the brick, whatever the search of the board's page. Through the interface, on an in-memory ledger."""
@@ -43,7 +43,7 @@ def reasons(w):
 
 def test_a_board_without_limit_shows_what_waits_by_every_reason_a_search_changes_nothing(world):
     world.define("wait", WAIT)
-    world.boards.set_capacity("wait", SetCapacity(value=1, state="landing"))
+    world.boards.pace.set_capacity("wait", SetCapacity(value=1, state="landing"))
     world.paused = True
     framing = [new(world) for _ in range(4)]
     placed, first, second = (new(world) for _ in range(3))
@@ -70,19 +70,19 @@ def test_a_board_without_limit_shows_what_waits_by_every_reason_a_search_changes
 
 def test_a_full_board_queues_its_cards_by_rank_first_and_a_paused_board_or_state_queues_the_rest(world):
     world.define("wait", WAIT)
-    world.boards.set_capacity("wait", SetCapacity(value=1))
+    world.boards.pace.set_capacity("wait", SetCapacity(value=1))
     running, next_, after = new(world), new(world), new(world)
     assert reasons(world) == {next_: ("capacity", 1), after: ("capacity", 2)}
     assert [w.card for w in world.cards.reads.waiting("wait").cards] == [next_, after]
     world.cards.set(str(running), Change.to_state("done"))
-    world.boards.set_pause("wait", SetPause(paused=True))
+    world.boards.pace.set_pause("wait", SetPause(paused=True))
     assert reasons(world) == {next_: ("paused", 1), after: ("paused", 2)}
 
 
 def test_a_paused_state_queues_the_cards_that_enter_it(world):
     world.define("wait", WAIT)
     a, b = new(world), new(world)
-    world.boards.set_pause("wait", SetPause(paused=True, state="landing"))
+    world.boards.pace.set_pause("wait", SetPause(paused=True, state="landing"))
     for c in (a, b):
         world.cards.set(str(c), Change.to_state("landing"))
     assert reasons(world) == {a: ("paused", 1), b: ("paused", 2)}
@@ -159,7 +159,7 @@ def yours(w, board="wait"):
 
 def test_what_waits_for_the_director_comes_first_asks_then_awaits_then_what_the_machine_holds(world, tmp_path):
     world.define("wait", YOURS)
-    world.boards.set_capacity("wait", SetCapacity(value=2))
+    world.boards.pace.set_capacity("wait", SetCapacity(value=2))
     awaits = new(world)
     verdict(world, awaits, tmp_path)
     asks = new(world)
@@ -195,15 +195,15 @@ def test_a_card_that_is_answered_or_given_its_verdict_leaves_the_line(world, tmp
 
 def test_a_paused_board_lists_no_card_that_waits_for_the_director_and_says_so(world):
     world.define("wait", YOURS)
-    world.boards.set_capacity("wait", SetCapacity(value=1))
+    world.boards.pace.set_capacity("wait", SetCapacity(value=1))
     asks = new(world)
     ask(world, asks)
     held = new(world)
     assert world.cards.reads.waiting("wait").paused is False
-    world.boards.set_pause("wait", SetPause(paused=True))
+    world.boards.pace.set_pause("wait", SetPause(paused=True))
     paused = world.cards.reads.waiting("wait")
     assert paused.paused is True and [(w.card, w.reason) for w in paused.cards] == [(held, "paused")]
-    world.boards.set_pause("wait", SetPause(paused=False))
+    world.boards.pace.set_pause("wait", SetPause(paused=False))
     assert [w.card for w in world.cards.reads.waiting("wait").cards if w.reason == "asks"] == [asks]
 
 
@@ -219,7 +219,7 @@ def test_what_waits_for_the_director_is_what_awaiting_lists_and_counts_on_every_
         listed = [x.card.id for x in world.cards.reads.awaiting().cards if x.card.board == board]
         assert yours(world, board) == listed == sorted(listed, key=lambda i: yours(world, board).index(i))
         assert len(listed) == world.cards.reads.counts().awaiting.get(board, 0) > 0
-    world.boards.set_pause("other", SetPause(paused=True))
+    world.boards.pace.set_pause("other", SetPause(paused=True))
     assert yours(world, "other") == [] == [x for x in world.cards.reads.awaiting().cards if x.card.board == "other"]
     assert world.cards.reads.counts().awaiting.get("other", 0) == 0
     world.cards.reads.on_board("wait", "introuvable")  # a search narrows the board's page, never what waits for the Director

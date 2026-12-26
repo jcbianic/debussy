@@ -351,7 +351,7 @@ def show(
         talks = boards.steward_conversations(d.board.id)
         if len(talks) > 1 or any(c.archived for c in talks):
             lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in talks)]
-        if recruits := boards.recruits(d.board.id):
+        if recruits := boards.recruits.on_board(d.board.id):
             lines += [
                 "recruits:",
                 *(recruit_text(r) for r in recruits),
@@ -432,14 +432,14 @@ def recruit(
     debussy = wiring.debussy()
     key = _needed(id)
     if not agent:
-        found = debussy.boards.recruitable(key)
+        found = debussy.boards.recruits.recruitable(key)
         text = "\n".join(
             titled(r.agent_name, r.title) if r.agent_name == r.agent else f"{titled(r.agent_name, r.title)} ({r.agent})" for r in found
         )
         typer.echo(json.dumps([r.model_dump() for r in found], indent=2) if as_json else text)
         return
     output(
-        debussy.boards.recruit(key, NewRecruit(agent=agent), caller_of(debussy)),
+        debussy.boards.recruits.recruit(key, NewRecruit(agent=agent), caller_of(debussy)),
         as_json,
         lambda b: f"recruited {agent} into {b.id}",
     )
@@ -459,7 +459,7 @@ def dismiss(
         raise invalid("AGENT", "give --agent")
     debussy = wiring.debussy()
     output(
-        debussy.boards.dismiss(_needed(id), agent, caller_of(debussy)),
+        debussy.boards.recruits.dismiss(_needed(id), agent, caller_of(debussy)),
         as_json,
         lambda b: f"dismissed {agent} from {b.id}",
     )
@@ -536,7 +536,7 @@ def talk(
         raise invalid("AGENT", "give --agent")
     debussy = wiring.debussy()
     body = " ".join(text or [])
-    told = debussy.boards.talk(_needed(id), agent, body, caller_of(debussy), conversation=conversation, new=new)
+    told = debussy.boards.recruits.talk(_needed(id), agent, body, caller_of(debussy), conversation=conversation, new=new)
     output(told, as_json, told_line)
 
 
@@ -607,9 +607,9 @@ def capacity(
     debussy = wiring.debussy()
     key = _needed(id)
     if paused is not None:
-        debussy.boards.set_pause(key, SetPause(state=state, paused=paused), caller_of(debussy))
+        debussy.boards.pace.set_pause(key, SetPause(state=state, paused=paused), caller_of(debussy))
     if value is not None:
-        debussy.boards.set_capacity(key, SetCapacity(value=value, state=state), caller_of(debussy))
+        debussy.boards.pace.set_capacity(key, SetCapacity(value=value, state=state), caller_of(debussy))
     on = debussy.cards.reads.on_board(key)
     if state:
         output(on.state_lines.get(state, StateLineView()), as_json, lambda x: state_line_text(key, state, x))
@@ -631,7 +631,7 @@ def preset(
     if not name:
         output(debussy.boards.get(key).board, as_json, presets_text)
         return
-    debussy.boards.apply_preset(key, ApplyPreset(preset=name), caller_of(debussy))
+    debussy.boards.pace.apply_preset(key, ApplyPreset(preset=name), caller_of(debussy))
     output(debussy.cards.reads.on_board(key).turns, as_json, lambda t: turns_text(key, t))
 
 
@@ -662,9 +662,9 @@ def queue_share(
     debussy = wiring.debussy()
     key = _needed(id)
     if value is not None:
-        view = debussy.boards.set_queue_share(key, SetQueueShare(value=value), caller_of(debussy))
+        view = debussy.boards.pace.set_queue_share(key, SetQueueShare(value=value), caller_of(debussy))
     else:
-        view = QueueShareView(board=key, share=debussy.boards.queue_share(key))
+        view = QueueShareView(board=key, share=debussy.boards.pace.queue_share(key))
     output(view, as_json, share_text)
 
 
@@ -776,7 +776,7 @@ Post = Annotated[str, typer.Option("--post", help="The steward's post: watch, or
 @guarded
 def stewards(id: Id = "", as_json: Json = False) -> None:
     """Say what watches a board: its task stewards and stage stewards, each with its post, status, cards and next due card."""
-    output(wiring.debussy().boards.stewards(_needed(id)), as_json, stewards_text)
+    output(wiring.debussy().boards.stewards.on_board(_needed(id)), as_json, stewards_text)
 
 
 @steward_app.command("on")
@@ -784,7 +784,7 @@ def stewards(id: Id = "", as_json: Json = False) -> None:
 def steward_on(id: Id = "", post: Post = "", as_json: Json = False) -> None:
     """Switch a steward on again, on this machine: what was due while it was off is told once."""
     debussy = wiring.debussy()
-    output(debussy.boards.switch_steward(_needed(id), _post(post), True, caller_of(debussy)), as_json, stewards_text)
+    output(debussy.boards.stewards.switch(_needed(id), _post(post), True, caller_of(debussy)), as_json, stewards_text)
 
 
 @steward_app.command("off")
@@ -792,7 +792,7 @@ def steward_on(id: Id = "", post: Post = "", as_json: Json = False) -> None:
 def steward_off(id: Id = "", post: Post = "", as_json: Json = False) -> None:
     """Switch a steward off on this machine: it is told nothing; what is due is told once it is back on. The board's file is not touched."""
     debussy = wiring.debussy()
-    output(debussy.boards.switch_steward(_needed(id), _post(post), False, caller_of(debussy)), as_json, stewards_text)
+    output(debussy.boards.stewards.switch(_needed(id), _post(post), False, caller_of(debussy)), as_json, stewards_text)
 
 
 @steward_app.command("relieve")
@@ -808,7 +808,7 @@ def steward_relieve(
 ) -> None:
     """Relieve a steward now: a new one of its post takes the hand, told what its former kept, which is archived with the reason."""
     debussy = wiring.debussy()
-    told = debussy.boards.relieve_steward(_needed(id), _post(post), reason, name, caller_of(debussy))
+    told = debussy.boards.stewards.relieve(_needed(id), _post(post), reason, name, caller_of(debussy))
     output(told, as_json, told_line)
 
 
@@ -816,7 +816,7 @@ def steward_relieve(
 @guarded
 def routines(id: Id = "", as_json: Json = False) -> None:
     """Say a board's routines, each where it is: its last card, when it is due, what holds it back."""
-    output(wiring.debussy().boards.routines(_needed(id)), as_json, routines_text)
+    output(wiring.debussy().boards.routines.on_board(_needed(id)), as_json, routines_text)
 
 
 @routine_app.command("run")
@@ -833,7 +833,7 @@ def routine_run(id: Id = "", routine: Routine = "", as_json: Json = False) -> No
 def routine_on(id: Id = "", routine: Routine = "", as_json: Json = False) -> None:
     """Switch a routine on again, on this machine."""
     debussy = wiring.debussy()
-    output(debussy.boards.switch_routine(_needed(id), _routine(routine), True, caller_of(debussy)), as_json, routine_text)
+    output(debussy.boards.routines.switch(_needed(id), _routine(routine), True, caller_of(debussy)), as_json, routine_text)
 
 
 @routine_app.command("off")
@@ -846,7 +846,7 @@ def routine_off(
 ) -> None:
     """Switch a routine off, on this machine: the pass opens none of its cards until it is switched on."""
     debussy = wiring.debussy()
-    off = debussy.boards.switch_routine(_needed(id), _routine(routine), False, caller_of(debussy), why)
+    off = debussy.boards.routines.switch(_needed(id), _routine(routine), False, caller_of(debussy), why)
     output(off, as_json, routine_text)
 
 
@@ -894,7 +894,7 @@ def group(
         }
     )
     debussy = wiring.debussy()
-    output(debussy.boards.group(_needed(id), req, caller_of(debussy)), as_json, groups_text)
+    output(debussy.boards.issue_groups.set(_needed(id), req, caller_of(debussy)), as_json, groups_text)
 
 
 @app.command()
@@ -914,7 +914,7 @@ def lot(
         raise invalid("STATE", "one of --landed, --abandoned or --open")
     req = SetLot.model_validate({"name": name, "goal": goal, "state": next(iter(states), None)})
     debussy = wiring.debussy()
-    output(debussy.boards.lot(_needed(id), req, caller_of(debussy)), as_json, lots_text)
+    output(debussy.boards.lots.set(_needed(id), req, caller_of(debussy)), as_json, lots_text)
 
 
 @app.command()
@@ -929,7 +929,7 @@ def rename_lot(
     if not name:
         raise invalid("LOT", "give --name")
     debussy = wiring.debussy()
-    output(debussy.boards.rename_lot(_needed(id), name, to, caller_of(debussy)), as_json, lots_text)
+    output(debussy.boards.lots.rename(_needed(id), name, to, caller_of(debussy)), as_json, lots_text)
 
 
 @app.command()
@@ -939,7 +939,7 @@ def unlot(id: Id = "", name: Annotated[str, typer.Option(help="The lot's name.")
     if not name:
         raise invalid("LOT", "give --name")
     debussy = wiring.debussy()
-    output(debussy.boards.unlot(_needed(id), name, caller_of(debussy)), as_json, lots_text)
+    output(debussy.boards.lots.remove(_needed(id), name, caller_of(debussy)), as_json, lots_text)
 
 
 @app.command()
@@ -949,7 +949,7 @@ def ungroup(id: Id = "", group: Group = "", as_json: Json = False) -> None:
     if not group:
         raise invalid("GROUP", "give --group")
     debussy = wiring.debussy()
-    output(debussy.boards.ungroup(_needed(id), group, caller_of(debussy)), as_json, groups_text)
+    output(debussy.boards.issue_groups.remove(_needed(id), group, caller_of(debussy)), as_json, groups_text)
 
 
 @app.command()

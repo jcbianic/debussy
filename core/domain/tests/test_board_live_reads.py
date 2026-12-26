@@ -55,7 +55,7 @@ def assert_flat(world, monkeypatch, act):
 
 
 @pytest.mark.proves("638:C5")
-@pytest.mark.parametrize("act", [lambda b: b.get("b"), lambda b: b.recruits("b")], ids=["get", "recruits"])
+@pytest.mark.parametrize("act", [lambda b: b.get("b"), lambda b: b.recruits.on_board("b")], ids=["get", "recruits"])
 def test_opening_a_board_loads_no_more_with_150_archived_assignments_than_with_1(world, monkeypatch, act):
     assert_flat(world, monkeypatch, act)
 
@@ -80,5 +80,5 @@ def delivered(world, cards: int):
 
 @pytest.mark.proves("656:C2")
 def test_who_works_loads_no_more_with_30_delivered_cards_than_with_1(world, monkeypatch):
-    one = loaded(delivered(world, 1), monkeypatch, lambda b: b.stewards("b"))
-    assert one[0] > 0 and loaded(delivered(world, 30), monkeypatch, lambda b: b.stewards("b")) == one
+    one = loaded(delivered(world, 1), monkeypatch, lambda b: b.stewards.on_board("b"))
+    assert one[0] > 0 and loaded(delivered(world, 30), monkeypatch, lambda b: b.stewards.on_board("b")) == one

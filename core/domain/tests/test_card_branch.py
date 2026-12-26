@@ -77,7 +77,7 @@ def stacked(repo):
 
 
 def paths(w, c):
-    return sorted(f.path for f in w.cards.diff(c).files)
+    return sorted(f.path for f in w.cards.diffs.diff(c).files)
 
 
 def test_a_declared_pair_is_the_diff_of_the_head_against_its_base_alone(act):
@@ -102,7 +102,7 @@ def test_two_repositories_each_compare_their_own_pair_their_files_prefixed(world
     commit(Path(api), "feat/b", {"src/b.py": "B\n"}, "release/1")
     world.cards.write(c, Branch(head="fix/a", repository="app"))
     world.cards.write(c, Branch(head="feat/b", base="release/1", repository="api"))
-    d = world.cards.diff(c)
+    d = world.cards.diffs.diff(c)
     assert [(f.path, f.repository) for f in d.files] == [("a.py", "app"), ("api/src/b.py", "api")]
     assert [(s.repository, s.repository_name, s.head, s.base, s.source) for s in d.sources] == [
         ("app", "acme/app", "fix/a", "origin/HEAD", "declared"),
@@ -115,7 +115,7 @@ def test_the_last_declaration_of_a_repository_wins_whole(act):
     built(act.folder.parent, stacked)
     act.cards.write(c, Branch(head="fix/x", base="epic"))
     act.cards.write(c, Branch(head="fix/x"))  # no base: not declared, not kept
-    [s] = act.cards.diff(c).sources
+    [s] = act.cards.diffs.diff(c).sources
     assert (s.base, s.source) == ("origin/HEAD", "declared") and paths(act, c) == ["a.py", "b.py"]
 
 
@@ -186,14 +186,14 @@ def test_a_declaration_answers_how_its_repository_reads_now(act):
 def test_a_board_with_no_repositories_reads_the_product_by_its_id_and_its_name(act):
     c = new(act)
     built(act.folder.parent, stacked)
-    [s] = act.cards.diff(c).sources
+    [s] = act.cards.diffs.diff(c).sources
     assert (s.repository, s.repository_name) == ("product", "acme/produit")
 
 
 def test_an_instance_with_no_product_names_no_repository(act):
     act.boards._product = ""  # the world's Product taken away: the board then has no repository at all
     c = new(act)
-    [s] = act.cards.diff(c).sources
+    [s] = act.cards.diffs.diff(c).sources
     assert (s.repository, s.repository_name) == ("", "")
 
 
@@ -245,7 +245,7 @@ def test_a_pull_request_deposited_gives_head_and_base_without_a_declaration(worl
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "fix/x", "epic")
     assert paths(world, c) == ["b.py"]
-    [s] = world.cards.diff(c).sources
+    [s] = world.cards.diffs.diff(c).sources
     assert (s.source, s.head, s.base, s.pull, s.pull_url, s.pull_state) == ("pull", "fix/x", "epic", 5, PR, "open")
 
 
@@ -255,7 +255,7 @@ def test_a_declaration_wins_over_the_pull_request_field_by_field(world):
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "nope", "epic")
     world.cards.write(c, Branch(head="fix/x"))
-    [s] = world.cards.diff(c).sources
+    [s] = world.cards.diffs.diff(c).sources
     assert (s.head, s.base, s.source) == ("fix/x", "epic", "declared") and paths(world, c) == ["b.py"]
 
 
@@ -274,7 +274,7 @@ def test_a_pull_request_of_another_repository_gives_nothing_here(world):
     built(world.folder.parent, stacked)
     deposit(world, c, OTHER)
     world.on_pulls[OTHER] = Pull("open", "t", "fix/x", "epic")
-    [s] = world.cards.diff(c).sources
+    [s] = world.cards.diffs.diff(c).sources
     assert (s.source, s.pull, s.pull_url) == ("default", 0, "") and world.pulls_read == []
 
 
@@ -286,14 +286,14 @@ def test_the_last_pull_request_deposited_for_a_repository_wins(world):
     deposit(world, c, PR)
     world.on_pulls[old] = Pull("closed", "", "epic", "main")
     world.on_pulls[PR] = Pull("open", "", "fix/x", "epic")
-    assert paths(world, c) == ["b.py"] and world.cards.diff(c).sources[0].pull == 5
+    assert paths(world, c) == ["b.py"] and world.cards.diffs.diff(c).sources[0].pull == 5
 
 
 def test_a_pull_request_github_cannot_read_falls_to_the_default_and_says_so(world):
     c = card(world)
     built(world.folder.parent, based)
     deposit(world, c, PR)
-    [s] = world.cards.diff(c).sources
+    [s] = world.cards.diffs.diff(c).sources
     assert (s.pull, s.pull_url, s.pull_state, s.source) == (5, PR, "", "default")
 
 
@@ -304,10 +304,10 @@ def test_a_declared_base_read_on_origin_after_a_failed_fetch_is_stale_and_the_de
     git(repo, "update-ref", "refs/remotes/origin/up", "epic")
     git(repo, "branch", "-D", "epic")
     world.cards.write(c, Branch(head="fix/x", base="up"))
-    [s] = world.cards.diff(c).sources
+    [s] = world.cards.diffs.diff(c).sources
     assert (s.stale, s.base) == (True, "origin/up")
     world.cards.write(c, Branch(head="fix/x"))
-    assert world.cards.diff(c).sources[0].stale is False
+    assert world.cards.diffs.diff(c).sources[0].stale is False
 
 
 def test_a_base_is_read_on_origin_first_so_a_local_branch_left_behind_adds_no_file(world):
@@ -319,14 +319,14 @@ def test_a_base_is_read_on_origin_first_so_a_local_branch_left_behind_adds_no_fi
     commit(repo, "fix/x", {"b.py": "B\n"}, "ahead")
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "fix/x", "main")
-    assert paths(world, c) == ["b.py"] and world.cards.diff(c).sources[0].base == "origin/main"
+    assert paths(world, c) == ["b.py"] and world.cards.diffs.diff(c).sources[0].base == "origin/main"
 
 
 def test_a_base_that_exists_only_locally_is_found_there(world):
     c = card(world)
     built(world.folder.parent, stacked)
     world.cards.write(c, Branch(head="fix/x", base="epic"))
-    [s] = world.cards.diff(c).sources
+    [s] = world.cards.diffs.diff(c).sources
     assert (s.base, s.stale, paths(world, c)) == ("epic", False, ["b.py"])
 
 
@@ -338,7 +338,7 @@ def test_a_head_that_exists_locally_and_on_origin_is_read_locally(world):
     git(repo, "update-ref", "refs/remotes/origin/fix/x", "HEAD")
     commit(repo, "fix/x", {"c.py": "C\n"})
     world.cards.write(c, Branch(head="fix/x"))
-    [s] = world.cards.diff(c).sources
+    [s] = world.cards.diffs.diff(c).sources
     assert s.head == "fix/x" and paths(world, c) == ["b.py", "c.py"]
 
 
@@ -393,16 +393,16 @@ def test_the_clone_read_is_fetched_once_a_minute_at_most(world, tmp_path):
 
 def test_a_remote_that_does_not_answer_is_no_error_and_the_diff_is_read_on_what_there_is(world, tmp_path):
     c, _, repo = with_a_remote(world, tmp_path)
-    assert world.cards.diff(c).sources[0].stale is False
-    fetched_at = world.cards.diff(c).sources[0].fetched_at
+    assert world.cards.diffs.diff(c).sources[0].stale is False
+    fetched_at = world.cards.diffs.diff(c).sources[0].fetched_at
     assert fetched_at
     aged(marks(tmp_path, "fetched"))
     git(repo, "remote", "set-url", "origin", str(tmp_path / "gone"))
-    d = world.cards.diff(c)
+    d = world.cards.diffs.diff(c)
     assert [f.path for f in d.files] == ["b.py"] and (d.sources[0].stale, d.sources[0].fetched_at) == (True, fetched_at)
     failed = marks(tmp_path, "failed")
     before = failed.stat().st_mtime_ns
-    world.cards.diff(c)
+    world.cards.diffs.diff(c)
     assert marks(tmp_path, "failed").stat().st_mtime_ns == before
 
 
@@ -433,7 +433,7 @@ def at_an_atelier(w, tmp_path):
 def settled(w, c):
     """The card's diff once its copy is made (it is cloned in the background): the first answer that is not a missing clone."""
     end = time.monotonic() + 10
-    while (d := w.cards.diff(c)).sources[0].missing == "clone" and time.monotonic() < end:
+    while (d := w.cards.diffs.diff(c)).sources[0].missing == "clone" and time.monotonic() < end:
         time.sleep(0.01)
     return d
 
@@ -448,7 +448,7 @@ def test_the_diff_of_a_card_at_a_runner_is_read_on_the_hub_s_copy_and_says_where
     c, _ = at_an_atelier(world, tmp_path)
     assert settled(world, c).sources[0].runner_name == "A"
     here = card(world)
-    assert world.cards.diff(here).sources[0].runner_name == ""
+    assert world.cards.diffs.diff(here).sources[0].runner_name == ""
 
 
 def test_after_the_push_its_diff_is_read_on_a_copy_fetched_under_a_minute_ago_and_not_stale(world, tmp_path):
@@ -457,7 +457,7 @@ def test_after_the_push_its_diff_is_read_on_a_copy_fetched_under_a_minute_ago_an
     commit(remote, f"card-{c}", {"b.py": "B\n"}, "main")
     fetch_head = tmp_path / "runtime" / "copies" / ".acme.app.fetched"
     os.utime(fetch_head, (time.time() - 120,) * 2)
-    d = world.cards.diff(c)
+    d = world.cards.diffs.diff(c)
     assert [f.path for f in d.files] == ["b.py"]
     s = d.sources[0]
     assert (s.missing, s.copied, s.stale, s.head) == ("", True, False, f"origin/card-{c}")
@@ -465,7 +465,7 @@ def test_after_the_push_its_diff_is_read_on_a_copy_fetched_under_a_minute_ago_an
     world.cards.write(c, Branch(head=f"card-{c}", base="main"))
     commit(remote, "main", {"m.py": "M\n"})  # the base moves on the remote after the copy was made: the card's diff holds none of it
     os.utime(fetch_head, (time.time() - 120,) * 2)
-    d = world.cards.diff(c)
+    d = world.cards.diffs.diff(c)
     assert [f.path for f in d.files] == ["b.py"] and d.sources[0].base == "origin/main"
     assert d.sources[0].stale is False  # a declared base found on origin only: the copy is not the one that is late
 
@@ -475,8 +475,8 @@ def test_a_card_at_the_seat_is_not_read_on_a_copy(world, tmp_path):
     world.atelier.clear()
     built(world.folder.parent, stacked)
     commit(world.folder.parent, f"card-{c}", {"c.py": "C\n"}, "main")
-    s = world.cards.diff(c).sources[0]
-    assert (s.copied, s.clone, [f.path for f in world.cards.diff(c).files]) == (False, str(world.folder.parent), ["c.py"])
+    s = world.cards.diffs.diff(c).sources[0]
+    assert (s.copied, s.clone, [f.path for f in world.cards.diffs.diff(c).files]) == (False, str(world.folder.parent), ["c.py"])
     assert not (tmp_path / "runtime" / "copies" / "acme").exists()  # no copy is made: the clone's marks live under `.clones/`
 
 
@@ -493,12 +493,12 @@ def test_with_its_atelier_closed_a_peer_reads_and_comments_the_diff(world, tmp_p
 def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_diff(world, tmp_path):
     c = card(world)
     world.atelier[c] = "A"  # no remote for `acme/app`: the seat is not authorized on it
-    world.cards.diff(c)
+    world.cards.diffs.diff(c)
     failed = tmp_path / "runtime" / "copies" / ".acme.app.failed"
     end = time.monotonic() + 10
     while not failed.exists() and time.monotonic() < end:
         time.sleep(0.01)
-    s = world.cards.diff(c).sources[0]
+    s = world.cards.diffs.diff(c).sources[0]
     assert (s.missing, s.copied, s.clone) == ("clone", True, "acme/app")
 
 
@@ -518,12 +518,12 @@ def cut(w, board=BOARD, repository="", cloned=()):
 
 
 def bases(w, c):
-    return [(s.repository, s.source, s.base) for s in w.cards.diff(c).sources]
+    return [(s.repository, s.source, s.base) for s in w.cards.diffs.diff(c).sources]
 
 
 def test_a_sub_card_s_base_is_its_parent_card_s_declared_head_when_it_declares_none_and_has_no_pull(world):
     a = cut(world)
-    [s] = world.cards.diff(a).sources
+    [s] = world.cards.diffs.diff(a).sources
     assert (s.source, s.base) == ("parent", "card-3")
     assert s.head == f"card-{a}"  # the sub-card's own head never follows its parent card's
 
@@ -535,7 +535,7 @@ def test_its_own_declaration_and_its_pull_request_win_over_its_parent_card(world
     world.cards.write(a, Branch(head="fix"))  # the base left to the pull request, which wins over the parent card
     deposit(world, a, PR)
     world.on_pulls[PR] = Pull("open", "t", "fix", "epic")
-    [s] = world.cards.diff(a).sources
+    [s] = world.cards.diffs.diff(a).sources
     assert (s.base, s.pull) == ("epic", 5) and s.source == "declared"
 
 
@@ -565,7 +565,7 @@ def test_a_sub_card_s_diff_reads_against_its_parent_card_s_branch(world):
     built(world.folder.parent, stacked)
     _, a = halved(world)
     world.cards.write(a, Branch(head="fix/x"))
-    [s] = world.cards.diff(a).sources
+    [s] = world.cards.diffs.diff(a).sources
     assert (s.source, s.base, s.head) == ("declared", "epic", "fix/x")  # the strongest of the head and the base is the head's
     assert paths(world, a) == ["b.py"]
 
@@ -573,9 +573,9 @@ def test_a_sub_card_s_diff_reads_against_its_parent_card_s_branch(world):
 def test_a_missing_parent_branch_says_missing_base_from_parent_and_reads_no_other_base(world):
     built(world.folder.parent, based)
     _, a = halved(world, head="card-9")
-    [s] = world.cards.diff(a).sources
+    [s] = world.cards.diffs.diff(a).sources
     assert (s.missing, s.missing_from, s.base) == ("base", "parent", "card-9") and all("card-9" in x for x in s.looked)
-    assert world.cards.diff(a).files == []
+    assert world.cards.diffs.diff(a).files == []
 
 
 def test_a_parent_card_s_diff_against_its_destination_shows_the_whole_assembled(world):
@@ -596,7 +596,7 @@ def test_a_sub_card_of_a_parent_card_that_declared_nothing_reads_as_before(world
     built(world.folder.parent, stacked)
     _, a = halved(world, head="")
     world.cards.write(a, Branch(head="fix/x"))
-    [s] = world.cards.diff(a).sources
+    [s] = world.cards.diffs.diff(a).sources
     assert (s.source, s.base, s.missing) == ("declared", "origin/HEAD", "")
 
 
@@ -650,7 +650,7 @@ def stacked_three(world, c, repo=None):
 def test_every_pull_of_a_repository_is_listed_in_deposit_order_with_its_state(world):
     c = card(world)
     arts = stacked_three(world, c)
-    [s] = world.cards.diff(c).sources
+    [s] = world.cards.diffs.diff(c).sources
     assert [(p.artifact, p.number, p.state, p.title, p.read) for p in s.pulls] == [
         (arts[0], 1, "merged", "Pull 1", False),
         (arts[1], 2, "open", "Pull 2", False),
@@ -662,7 +662,7 @@ def test_every_pull_of_a_repository_is_listed_in_deposit_order_with_its_state(wo
 def test_without_a_choice_the_last_pull_is_read_as_before(world):
     c = card(world)
     stacked_three(world, c)
-    d = world.cards.diff(c)
+    d = world.cards.diffs.diff(c)
     assert sorted(f.path for f in d.files) == ["three.py"]
     assert (d.sources[0].chosen, d.sources[0].pull, {f.pull for f in d.files}) == (False, 3, {0})
 
@@ -670,7 +670,7 @@ def test_without_a_choice_the_last_pull_is_read_as_before(world):
 def test_a_chosen_pull_is_read_on_its_own_head_and_base(world):
     c = card(world)
     arts = stacked_three(world, c)
-    d = world.cards.diff(c, pull=arts[0])
+    d = world.cards.diffs.diff(c, pull=arts[0])
     [s] = d.sources
     assert [f.path for f in d.files] == ["one.py"] and {f.pull for f in d.files} == {arts[0]}
     assert (s.chosen, s.pull, s.head, s.base) == (True, 1, "t1", "origin/main")
@@ -681,22 +681,22 @@ def test_a_chosen_pull_wins_over_the_declaration(world):
     c = card(world)
     arts = stacked_three(world, c)
     world.cards.write(c, Branch(head="t3", base="t2"))
-    d = world.cards.diff(c, pull=arts[1])
+    d = world.cards.diffs.diff(c, pull=arts[1])
     assert [f.path for f in d.files] == ["two.py"] and d.sources[0].source == "pull"
 
 
 def test_choosing_the_last_pull_is_choosing_nothing(world):
     c = card(world)
     arts = stacked_three(world, c)
-    assert world.cards.diff(c, pull=arts[2]) == world.cards.diff(c)
+    assert world.cards.diffs.diff(c, pull=arts[2]) == world.cards.diffs.diff(c)
 
 
 def test_an_older_deposit_of_the_same_address_names_the_same_pull(world):
     c = card(world)
     arts = stacked_three(world, c)
     [again] = world.cards.deposits.deposit(c, "pr", caller=HANDLER, url=f"{APP}1")
-    assert world.cards.diff(c, pull=arts[0]) == world.cards.diff(c, pull=again.id)
-    assert [p.number for p in world.cards.diff(c).sources[0].pulls] == [2, 3, 1]
+    assert world.cards.diffs.diff(c, pull=arts[0]) == world.cards.diffs.diff(c, pull=again.id)
+    assert [p.number for p in world.cards.diffs.diff(c).sources[0].pulls] == [2, 3, 1]
 
 
 def test_a_pull_that_is_not_one_of_the_card_s_is_refused_before_git_or_github(world):
@@ -706,7 +706,7 @@ def test_a_pull_that_is_not_one_of_the_card_s_is_refused_before_git_or_github(wo
     [foreign] = world.cards.deposits.deposit(other, "pr", caller=Caller("session", f"id-{int(other):04d}"), url=f"{APP}1")
     world.pulls_read.clear()
     for n in (foreign.id + 100, foreign.id, 0 - 1):
-        e = refusal(lambda n=n: world.cards.diff(c, pull=n))
+        e = refusal(lambda n=n: world.cards.diffs.diff(c, pull=n))
         assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL")
     assert world.pulls_read == []
 
@@ -716,7 +716,7 @@ def test_a_repository_with_one_pull_lists_no_option_and_asks_github_as_before(wo
     built(world.folder.parent, stacked)
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "fix/x", "epic")
-    [s] = world.cards.diff(c).sources
+    [s] = world.cards.diffs.diff(c).sources
     assert s.pulls == [] and s.chosen is False and world.pulls_read == [PR]
 
 
@@ -733,7 +733,7 @@ def test_the_other_repositories_keep_their_default_read_when_a_pull_is_chosen(wo
     for n, (head, base) in enumerate((("x1", "main"), ("x2", "x1")), start=7):
         world.cards.deposits.deposit(c, "pr", caller=HANDLER, url=f"https://github.com/acme/api/pull/{n}")
         world.on_pulls[f"https://github.com/acme/api/pull/{n}"] = Pull("open", "", head, base)
-    d = world.cards.diff(c, pull=arts[0])
+    d = world.cards.diffs.diff(c, pull=arts[0])
     assert sorted(f.path for f in d.files) == ["api/y.py", "one.py"]
     assert [s.chosen for s in d.sources] == [True, False]
 
@@ -768,18 +768,18 @@ def test_a_comment_is_shown_under_the_pull_it_was_written_on_only(world):
     c = card(world)
     arts = stacked_three(world, c)
     world.cards.write(c, on_one(arts), DIRECTOR)
-    assert [x.text for f in world.cards.diff(c, pull=arts[0]).files for x in f.comments] == ["Pourquoi ?"]
-    assert [x.text for f in world.cards.diff(c).files for x in f.comments] == []
-    assert [x.text for f in world.cards.diff(c, pull=arts[1]).files for x in f.comments] == []
+    assert [x.text for f in world.cards.diffs.diff(c, pull=arts[0]).files for x in f.comments] == ["Pourquoi ?"]
+    assert [x.text for f in world.cards.diffs.diff(c).files for x in f.comments] == []
+    assert [x.text for f in world.cards.diffs.diff(c, pull=arts[1]).files for x in f.comments] == []
 
 
 def test_a_comment_written_on_the_default_read_is_not_shown_under_a_chosen_pull(world):
     c = card(world)
     arts = stacked_three(world, c)
     world.cards.write(c, ReviewComment(path="three.py", line=1, text="Défaut"), DIRECTOR)
-    assert [x.text for f in world.cards.diff(c).files for x in f.comments] == ["Défaut"]
-    assert [x.text for f in world.cards.diff(c, pull=arts[2]).files for x in f.comments] == ["Défaut"]
-    assert [x.text for f in world.cards.diff(c, pull=arts[1]).files for x in f.comments] == []
+    assert [x.text for f in world.cards.diffs.diff(c).files for x in f.comments] == ["Défaut"]
+    assert [x.text for f in world.cards.diffs.diff(c, pull=arts[2]).files for x in f.comments] == ["Défaut"]
+    assert [x.text for f in world.cards.diffs.diff(c, pull=arts[1]).files for x in f.comments] == []
 
 
 def test_a_comment_written_before_card_319_is_shown_as_before():
@@ -808,8 +808,8 @@ def test_choosing_the_last_pull_of_a_card_that_declares_its_branch_reads_that_pu
     c = card(world)
     arts = stacked_three(world, c)
     world.cards.write(c, Branch(head="t1", base="main"))
-    assert world.cards.diff(c).sources[0].head == "t1"
-    [s] = world.cards.diff(c, pull=arts[2]).sources
+    assert world.cards.diffs.diff(c).sources[0].head == "t1"
+    [s] = world.cards.diffs.diff(c, pull=arts[2]).sources
     assert (s.chosen, s.head, s.source) == (True, "t3", "pull")
 
 
@@ -817,13 +817,13 @@ def test_a_chosen_pull_github_cannot_read_leaves_the_default_read_unnamed(world)
     c = card(world)
     arts = stacked_three(world, c)
     del world.on_pulls[f"{APP}1"]
-    [s] = world.cards.diff(c, pull=arts[0]).sources
+    [s] = world.cards.diffs.diff(c, pull=arts[0]).sources
     assert (s.chosen, s.pull) == (False, 3)
 
 
 def test_a_card_without_a_board_refuses_a_pull_too(world):
     c = str(world.cards.create(NewCard(title="T")).id)
-    e = refusal(lambda: world.cards.diff(c, pull=999))
+    e = refusal(lambda: world.cards.diffs.diff(c, pull=999))
     assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL")
 
 
@@ -834,7 +834,7 @@ def test_a_comment_stays_shown_when_the_same_pull_is_deposited_again(world):
     world.on_pulls[PR] = Pull("open", "t", "fix/x", "epic")
     world.cards.write(c, ReviewComment(path="b.py", line=1, text="Pourquoi ?"), DIRECTOR)
     deposit(world, c, PR)  # the same address again: a new artifact, the same pull request
-    assert [x.text for f in world.cards.diff(c).files for x in f.comments] == ["Pourquoi ?"]
+    assert [x.text for f in world.cards.diffs.diff(c).files for x in f.comments] == ["Pourquoi ?"]
 
 
 def test_a_review_naming_a_pull_that_is_not_the_card_s_is_refused_before_git(world):
@@ -851,7 +851,7 @@ def test_a_review_on_a_pull_github_cannot_read_is_refused_not_moved_to_the_defau
     del world.on_pulls[f"{APP}1"]
     e = refusal(lambda: world.cards.write(c, ReviewComment(path="one.py", line=1, text="x", pull=arts[0]), DIRECTOR))
     assert (e.kind, e.code) == (Kind.NOT_FOUND, "PULL")
-    assert not [x for x in world.cards.diff(c, pull=arts[2]).files if x.comments]
+    assert not [x for x in world.cards.diffs.diff(c, pull=arts[2]).files if x.comments]
 
 
 def test_a_review_on_the_last_pull_is_read_on_it(world):

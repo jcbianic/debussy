@@ -134,8 +134,8 @@ def varied(folder):
     w.outdate("broken", BOARD + '[[decisions]]\nid = "go"\n')  # a board that no longer reads: it says why and counts nothing
     for b in ("calm", "line"):
         w.cards.set(new(w, b, f"Livrée {b}"), Change.to_state("done"))
-    w.boards.set_pause("paused", SetPause(paused=True))
-    w.boards.set_capacity("line", SetCapacity(value=1))
+    w.boards.pace.set_pause("paused", SetPause(paused=True))
+    w.boards.pace.set_capacity("line", SetCapacity(value=1))
     mother = new(w, "split", "Mère")
     sub_cards(w.cards, mother, "Un", "Deux")
     return w
@@ -163,11 +163,11 @@ def test_the_activity_of_one_board_does_not_read_the_tables_of_the_others(tmp_pa
     def one_board(boards: int) -> list[str]:
         w = world_of(boards, 3, tmp_path / f"a{boards}")
         cards = w.cards._store.listed(board="b0")
-        w.cards._reading.activity("b0", w.cards._cycle_for("b0"), cards)  # warm: what the process keeps from one read to the next
+        w.cards._activity.activity("b0", w.cards._cycle_for("b0"), cards)  # warm: what the process keeps from one read to the next
         sent: list[str] = []
         w.ledger.db.set_trace_callback(sent.append)
         try:
-            w.cards._reading.activity("b0", w.cards._cycle_for("b0"), cards)
+            w.cards._activity.activity("b0", w.cards._cycle_for("b0"), cards)
         finally:
             w.ledger.db.set_trace_callback(None)
         return sent

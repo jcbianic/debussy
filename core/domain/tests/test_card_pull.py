@@ -91,7 +91,7 @@ def first(w, card):
 @pytest.mark.proves("442:C2")
 def test_its_branch_is_the_head_of_the_pull_request_against_its_base_and_no_card_n_is_read(pulled):
     card = pulled.cards.create(Pulled(board="p", pull="42"))
-    [source] = pulled.cards.diff(str(card.id)).sources
+    [source] = pulled.cards.diffs.diff(str(card.id)).sources
     assert (source.head, source.base, source.source) == ("equipe/tableau", "main", "declared")
     assert f"card-{card.id}" not in source.head
 
@@ -112,7 +112,7 @@ def test_the_diff_of_a_card_armed_from_a_pull_request_shows_its_commits_at_birth
     (repo / "page.py").write_text("P\n")
     git(repo, "add", "-A"), git(repo, "commit", "-qm", "already on the pull request")
     card = pulled.cards.create(Pulled(board="p", pull="42"))
-    d = pulled.cards.diff(str(card.id))
+    d = pulled.cards.diffs.diff(str(card.id))
     assert [f.path for f in d.files] == ["page.py"]
     assert [(s.head, s.source) for s in d.sources] == [("equipe/tableau", "declared")]
 

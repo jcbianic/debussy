@@ -193,7 +193,6 @@ def test_an_agent_from_a_template_is_not_unfilled_for_the_posts_that_name_the_te
     assert a.unfilled() == []
 
 
-from debussy.agent.templates import Templates  # noqa: E402
 from debussy.ids import Ids  # noqa: E402
 from debussy.library import Line  # noqa: E402
 
@@ -235,7 +234,7 @@ def instance(world, tmp_path, remote):
 
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     world.fonds(tmp_path / "rt", fetch)
-    world.assignments._templates = Templates(
+    world.play_templates(
         world.folder.parent / "agents",
         Ids(world.ledger),
         runtime=tmp_path / "rt",

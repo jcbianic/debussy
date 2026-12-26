@@ -559,7 +559,7 @@ def test_an_archived_card_awaits_no_one(act, tmp_path):
 def test_a_card_without_a_branch_has_no_diff_whatever_its_sessions_edited(act):
     c = new(act)
     act.agent.edit(act.sessions.get("card-1").runs[-1].id, "/w/a.py", "x\n", "y\nz\n")
-    d = act.cards.diff(c)
+    d = act.cards.diffs.diff(c)
     assert (d.card, d.branch, d.files) == (int(c), "", [])
 
 
@@ -593,7 +593,7 @@ def test_a_session_of_a_board_not_registered_belongs_to_nothing(act):
 
 def test_an_unknown_card_has_no_diff(act):
     with pytest.raises(DomainError) as e:
-        act.cards.diff("99")
+        act.cards.diffs.diff("99")
     assert e.value.kind is Kind.NOT_FOUND
 
 
@@ -614,13 +614,13 @@ def test_a_cards_diff_is_what_its_branch_changed_in_numbered_rows(act):
         _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD"),
         _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"),
     )
-    assert act.cards.diff(c).branch == ""
+    assert act.cards.diffs.diff(c).branch == ""
     _git(repo, "checkout", "-q", "-b", f"card-{c}-sujet")
     (repo / "keep.txt").write_text("a\nb\n")
     (repo / "new.py").write_text("print(1)\n")
     (repo / "gone.txt").unlink()
     _git(repo, "add", "-A"), _git(repo, "commit", "-qm", "work")
-    d = act.cards.diff(c)
+    d = act.cards.diffs.diff(c)
     files = {f.path: f for f in d.files}
     assert d.branch == f"card-{c}-sujet"
     assert {p: (f.kind, f.added, f.removed) for p, f in files.items()} == {
@@ -664,7 +664,7 @@ def test_a_changed_file_says_its_nature_by_its_path(act):
         _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"),
     )
     branched(repo, c, dict.fromkeys(NATURES, "x\n"))
-    assert {f.path: f.nature for f in act.cards.diff(c).files} == NATURES
+    assert {f.path: f.nature for f in act.cards.diffs.diff(c).files} == NATURES
 
 
 APP_API = (
@@ -693,7 +693,7 @@ def test_the_diff_reads_the_branch_in_every_clone_the_connected_ones_paths_prefi
     c = new(world)
     branched(app, c, {"a.py": "1\n"})
     branched(api, c, {"src/x.py": "1\n2\n"})
-    d = world.cards.diff(c)
+    d = world.cards.diffs.diff(c)
     assert d.branch == f"card-{c}-work"
     assert [(f.path, f.added) for f in d.files] == [("a.py", 1), ("api/src/x.py", 2)]
     assert [r.text for r in d.files[1].rows if r.kind == "add"] == ["1", "2"]
@@ -703,14 +703,14 @@ def test_a_card_with_a_branch_only_in_the_default_clone_has_unprefixed_paths(wor
     app, _ = two_clones(world)
     c = new(world)
     branched(app, c, {"a.py": "1\n"})
-    assert [f.path for f in world.cards.diff(c).files] == ["a.py"]
+    assert [f.path for f in world.cards.diffs.diff(c).files] == ["a.py"]
 
 
 def test_a_card_with_a_branch_only_in_a_connected_clone_shows_it_prefixed(world):
     _, api = two_clones(world)
     c = new(world)
     branched(api, c, {"src/x.py": "1\n"})
-    d = world.cards.diff(c)
+    d = world.cards.diffs.diff(c)
     assert (d.branch, [f.path for f in d.files]) == (f"card-{c}-work", ["api/src/x.py"])
 
 
@@ -726,7 +726,7 @@ def test_a_connected_repository_with_no_clone_does_not_read_the_instances_reposi
         _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"),
     )
     branched(repo, c, {"new.py": "x\n"})
-    assert [f.path for f in world.cards.diff(c).files] == ["new.py"]  # once, as the default's: never again as `api/new.py`
+    assert [f.path for f in world.cards.diffs.diff(c).files] == ["new.py"]  # once, as the default's: never again as `api/new.py`
 
 
 def test_a_review_comments_a_line_of_a_connected_repositorys_file_by_its_prefixed_path(world):
@@ -750,7 +750,7 @@ def based(repo):
 def test_a_card_without_its_branch_says_the_head_is_missing_where_and_from_the_default(act):
     c = new(act)
     based(act.folder.parent)
-    d = act.cards.diff(c)
+    d = act.cards.diffs.diff(c)
     [s] = d.sources
     assert (s.missing, s.missing_from, s.head, d.branch) == ("head", "default", f"card-{c}", "")
     assert s.looked == [
@@ -768,7 +768,7 @@ def test_a_clone_without_origin_head_is_read_against_the_default_branch_it_has_a
     based(repo)
     _git(repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")  # a repository pushed from where it was created
     branched(repo, c, {"new.py": "x\n"})
-    d = act.cards.diff(c)
+    d = act.cards.diffs.diff(c)
     [s] = d.sources
     assert (s.missing, s.base, s.files) == ("", "origin/main", 1) and [f.path for f in d.files] == ["new.py"]
 
@@ -780,7 +780,7 @@ def test_a_clone_with_no_default_branch_says_the_base_is_missing_and_shows_no_fi
     _git(repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
     _git(repo, "update-ref", "-d", "refs/remotes/origin/main")
     branched(repo, c, {"new.py": "x\n"})
-    d = act.cards.diff(c)
+    d = act.cards.diffs.diff(c)
     [s] = d.sources
     looked = ["refs/remotes/origin/HEAD", "refs/remotes/origin/main"]
     assert (s.missing, s.missing_from, s.looked) == ("base", "default", looked)
@@ -789,7 +789,7 @@ def test_a_clone_with_no_default_branch_says_the_base_is_missing_and_shows_no_fi
 
 def test_a_folder_git_does_not_answer_in_is_an_unreachable_clone_not_a_card_without_branch(act):
     c = new(act)
-    [s] = act.cards.diff(c).sources
+    [s] = act.cards.diffs.diff(c).sources
     assert (s.missing, s.missing_from, s.looked) == ("clone", "", [s.clone]) and s.clone
 
 
@@ -798,7 +798,7 @@ def test_every_file_names_its_repository_and_each_source_counts_its_files(world)
     c = new(world)
     branched(app, c, {"a.py": "1\n"})
     branched(api, c, {"src/x.py": "1\n2\n", "y.py": "z\n"})
-    d = world.cards.diff(c)
+    d = world.cards.diffs.diff(c)
     assert [(f.path, f.repository) for f in d.files] == [("a.py", "app"), ("api/src/x.py", "api"), ("api/y.py", "api")]
     assert [(s.repository, s.files, s.added, s.removed, s.missing) for s in d.sources] == [("app", 1, 1, 0, ""), ("api", 2, 3, 0, "")]
 
@@ -897,7 +897,7 @@ def test_a_review_changes_neither_the_state_nor_the_activity_and_is_shown_with_i
     w.cards.write(c, rc(), DIRECTOR)
     after = w.cards.get(c)
     assert (after.card.state, after.activity) == (before.card.state, before.activity)
-    [a, b] = w.cards.diff(c).files
+    [a, b] = w.cards.diffs.diff(c).files
     assert b.comments == []
     [x] = a.comments
     assert (x.line, x.side, x.text, x.actor_name, x.anchor, x.outdated) == (2, "new", "Pourquoi ?", "director", "deux", False)
@@ -908,7 +908,7 @@ def test_a_comment_whose_line_moved_with_the_branch_is_shown_outdated(reviewed):
     w.cards.write(c, rc(), DIRECTOR)
     (w.repo / "a.py").write_text("one\nTROIS\nthree\n")
     _git(w.repo, "commit", "-qam", "again")
-    [x] = w.cards.diff(c).files[0].comments
+    [x] = w.cards.diffs.diff(c).files[0].comments
     assert x.outdated
 
 
@@ -916,7 +916,7 @@ def long_line(w, c, size):
     (w.repo / "long.py").write_text("x" * size + "\n")
     _git(w.repo, "add", "-A"), _git(w.repo, "commit", "-qm", "long")
     w.cards.write(c, rc("long.py", 1), DIRECTOR)
-    [x] = next(f for f in w.cards.diff(c).files if f.path == "long.py").comments
+    [x] = next(f for f in w.cards.diffs.diff(c).files if f.path == "long.py").comments
     return x
 
 
@@ -973,7 +973,7 @@ def test_a_file_comment_is_refused_whole_with_an_end_a_side_or_a_file_outside_th
 def test_a_journal_with_a_file_comment_and_line_comments_still_reads_as_a_diff(reviewed):
     w, c = reviewed
     w.cards.write(c, Review(comments=[fc(), rc("a.py", 2)]), DIRECTOR)
-    [a, _] = w.cards.diff(c).files
+    [a, _] = w.cards.diffs.diff(c).files
     assert [(x.line, x.end_line, x.side, x.anchor, x.outdated) for x in a.comments] == [
         (0, 0, "new", "", False),
         (2, 2, "new", "deux", False),
@@ -986,10 +986,10 @@ def test_a_file_comment_is_never_outdated_while_the_file_is_in_the_diff_and_leav
     w.cards.write(c, fc("b.py"), DIRECTOR)
     (w.repo / "b.py").write_text("un\nDEUX\ntrois\n")
     _git(w.repo, "commit", "-qam", "again")
-    [x] = next(f for f in w.cards.diff(c).files if f.path == "b.py").comments
+    [x] = next(f for f in w.cards.diffs.diff(c).files if f.path == "b.py").comments
     assert (x.line, x.outdated) == (0, False)
     _git(w.repo, "rm", "-q", "-f", "b.py"), _git(w.repo, "commit", "-qm", "gone")
-    assert [f.path for f in w.cards.diff(c).files] == ["a.py"]
+    assert [f.path for f in w.cards.diffs.diff(c).files] == ["a.py"]
     assert len(comments(w, c)) == 1
 
 
@@ -998,7 +998,7 @@ def test_a_file_cut_at_400_lines_takes_a_file_comment(reviewed):
     w, c = reviewed
     (w.repo / "big.py").write_text("".join(f"l{n}\n" for n in range(1, 500)))
     _git(w.repo, "add", "-A"), _git(w.repo, "commit", "-qm", "big")
-    assert next(f for f in w.cards.diff(c).files if f.path == "big.py").truncated
+    assert next(f for f in w.cards.diffs.diff(c).files if f.path == "big.py").truncated
     assert w.cards.write(c, fc("big.py"), DIRECTOR).count == 1
 
 
@@ -1026,7 +1026,7 @@ def test_a_range_is_one_line_of_the_journal_with_its_end_and_an_anchor_of_its_li
     assert r.count == 1
     [e] = comments(w, c)
     assert e.text == "c.py:2-4 : Ces trois-là"
-    [x] = next(f for f in w.cards.diff(c).files if f.path == "c.py").comments
+    [x] = next(f for f in w.cards.diffs.diff(c).files if f.path == "c.py").comments
     assert (x.line, x.end_line, x.side, x.anchor, x.outdated) == (2, 4, "new", "n2\nn3\nn4", False)
 
 
@@ -1036,7 +1036,7 @@ def test_a_comment_on_one_line_is_written_as_before_and_read_with_its_end_equal_
     one, same = [e for e in Journal(w.ledger).of(f"card:{c}") if e.kind == "comment"]
     assert one.text == "c.py:2 : Pourquoi ?" and same.text == "c.py:3 : Pourquoi ?"
     assert all("end_line" not in e.data for e in (one, same))  # the line is written as it was before ranges
-    assert [(x.line, x.end_line) for x in next(f for f in w.cards.diff(c).files if f.path == "c.py").comments] == [(2, 2), (3, 3)]
+    assert [(x.line, x.end_line) for x in next(f for f in w.cards.diffs.diff(c).files if f.path == "c.py").comments] == [(2, 2), (3, 3)]
 
 
 def test_a_range_is_refused_whole_for_a_gap_the_other_side_a_far_end_or_a_backward_range(ranged):
@@ -1065,14 +1065,14 @@ def test_a_range_is_outdated_when_one_of_its_lines_changes_or_it_is_no_longer_wh
     repo = w.repo
     (repo / "c.py").write_text((repo / "c.py").read_text().replace("n3", "N3"))
     _git(repo, "commit", "-qam", "move")
-    first, second = next(f for f in w.cards.diff(c).files if f.path == "c.py").comments
+    first, second = next(f for f in w.cards.diffs.diff(c).files if f.path == "c.py").comments
     assert (first.outdated, second.outdated) == (True, False)
     (repo / "c.py").write_text((repo / "c.py").read_text().replace("l6\n", "l6\nl6b\n"))
     _git(repo, "commit", "-qam", "more")
-    assert next(f for f in w.cards.diff(c).files if f.path == "c.py").comments[1].outdated is True
+    assert next(f for f in w.cards.diffs.diff(c).files if f.path == "c.py").comments[1].outdated is True
     (repo / "c.py").write_text("n2\n")
     _git(repo, "commit", "-qam", "gone")
-    assert all(x.outdated for x in next(f for f in w.cards.diff(c).files if f.path == "c.py").comments)
+    assert all(x.outdated for x in next(f for f in w.cards.diffs.diff(c).files if f.path == "c.py").comments)
 
 
 def test_a_batch_with_ranges_is_one_message_sorted_by_the_first_line_and_says_removed_lines(ranged):
@@ -1146,16 +1146,16 @@ def test_a_board_that_no_longer_reads_has_no_badge_and_no_error(act, tmp_path):
 def test_a_paused_board_has_no_badge_and_lists_no_card_until_it_resumes(act, tmp_path):
     c = new(act)
     deposit(act, c, tmp_path)
-    act.boards.set_pause("act", SetPause(paused=True))
+    act.boards.pace.set_pause("act", SetPause(paused=True))
     assert act.cards.reads.counts().awaiting == {} and act.cards.reads.awaiting().cards == []
-    act.boards.set_pause("act", SetPause(paused=False))
+    act.boards.pace.set_pause("act", SetPause(paused=False))
     assert act.cards.reads.counts().awaiting == {"act": 1} and [a.card.id for a in act.cards.reads.awaiting().cards] == [int(c)]
 
 
 def test_the_pause_of_a_state_or_of_debussy_removes_no_badge(act, tmp_path):
     c = new(act)
     deposit(act, c, tmp_path)
-    act.boards.set_pause("act", SetPause(state="framing", paused=True))
+    act.boards.pace.set_pause("act", SetPause(state="framing", paused=True))
     act.paused = True
     assert act.cards.reads.counts().awaiting == {"act": 1}
     act.paused = False
@@ -1199,7 +1199,7 @@ def test_one_board_s_cards_that_await_are_its_own_and_its_tally_is_what_the_side
 def test_a_board_asked_alone_that_is_paused_or_unknown_has_nothing_that_awaits(act, tmp_path):
     deposit(act, new(act), tmp_path)
     assert act.cards.reads.awaiting("ailleurs").cards == [] and act.cards.reads.awaiting("ailleurs").boards == {}
-    act.boards.set_pause("act", SetPause(paused=True))
+    act.boards.pace.set_pause("act", SetPause(paused=True))
     assert act.cards.reads.awaiting("act").cards == [] and act.cards.reads.awaiting("act").boards == {}
 
 
@@ -1305,7 +1305,7 @@ def test_a_card_s_tree_draws_its_delegations_under_the_session_that_owns_them(ac
     act.assignments.tell(AssignmentTell(name="lecteur", text="x", birth=Birth(role="reader", owner=first)))
     act.sessions.tell(Tell(name="card-1", text="rapport fini"), Caller("session", act.sessions.get("relecture").session.id))
     act.agent.finish(act.sessions.get("relecture").runs[-1].id, result="relu")
-    t = act.cards.tree(c)
+    t = act.cards.trace.tree(c)
     assert (t.root, t.focus) == (handler.id, handler.id)
     assert [(s.name, s.depth) for s in t.sessions] == [("card-1", 0), ("relecture", 1), ("lecteur", 2)]
     assert t.sessions[1].owner == first and t.sessions[1].link == 0  # the true owner is kept, the link is drawn
@@ -1316,7 +1316,7 @@ def test_a_card_s_tree_draws_its_delegations_under_the_session_that_owns_them(ac
 
 def test_a_card_s_tree_without_a_handler_is_not_found(act):
     act.add_board("plain", "todo")
-    assert kind_of(lambda: act.cards.tree(new(act, board="plain"))) == (Kind.NOT_FOUND, "NO_HANDLER")
+    assert kind_of(lambda: act.cards.trace.tree(new(act, board="plain"))) == (Kind.NOT_FOUND, "NO_HANDLER")
 
 
 def delegate(w, c, name, role):

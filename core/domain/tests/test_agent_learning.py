@@ -32,7 +32,7 @@ def refusal(fn):
 
 def brief_of(world, req, id="lead"):
     """What a learning of `id` is told, as a brick above gives it to what it opens."""
-    return world.assignments.learning_brief(id, req)
+    return world.assignments.trace.learning_brief(id, req)
 
 
 SHOWN = 100  # the assignments a brief lists at most
@@ -74,12 +74,12 @@ def test_an_agent_the_instance_writes_no_file_for_is_told_as_the_core_declares_i
 
 
 def test_nothing_to_read_is_refused_and_an_agent_nobody_knows_is_not_found(world):
-    assert refusal(lambda: world.assignments.learning_brief("ghost", Learning()))[:2] == (Kind.NOT_FOUND, "UNKNOWN")
+    assert refusal(lambda: world.assignments.trace.learning_brief("ghost", Learning()))[:2] == (Kind.NOT_FOUND, "UNKNOWN")
     declare(world, "lead", FILE)
-    assert refusal(lambda: world.assignments.learning_brief("lead", Learning(among="all")))[:2] == (Kind.REFUSED, "NOTHING")
+    assert refusal(lambda: world.assignments.trace.learning_brief("lead", Learning(among="all")))[:2] == (Kind.REFUSED, "NOTHING")
     play(world, 7)
     declare(world, "lead", FILE.replace("Tu mènes.", "Tu mènes vite."))
-    kind, code, why = refusal(lambda: world.assignments.learning_brief("lead", Learning(among="version")))
+    kind, code, why = refusal(lambda: world.assignments.trace.learning_brief("lead", Learning(among="version")))
     assert (kind, code) == (Kind.REFUSED, "NOTHING") and "relisez les dernières, ou toutes" in why
 
 

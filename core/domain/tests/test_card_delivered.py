@@ -1,4 +1,4 @@
-"""The delivered of a board (`Cards.delivered`, ADR 0111): the cards that ended in success, archived or not, in clusters by theme.
+"""The delivered of a board (`Cards.reads.delivered`, ADR 0111): the cards that ended in success, archived or not, in clusters by theme.
 Through the interface, on an in-memory ledger, the clock held still by the test."""
 
 import pytest

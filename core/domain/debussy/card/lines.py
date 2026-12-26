@@ -15,10 +15,10 @@
 What a line says of itself is held here, before the ledger is read: `permitted(line, caller)`, who may write it (`DIRECTORS`, the
 one table: a decision and a demand are the Director's alone, refused before the caller's own card is asked), `sent(line)`, one
 comment or answer as a send of one, and `checked(line, caller)`, the line as it is kept (a text trimmed and bounded, a branch's exact
-names, a send's size, a comment's shape). So is each kind's rule on what the service read of the card and hands over: a comment on
+names, a send's size, a comment's shape). So is each kind's rule on what `Writing` read of the card and hands over: a comment on
 what it is made on (`remark`: a box, a line, the whole, a zone of a capture or of a prototype, a mark, a function each), a review's comments on the diff
 (`spotted`), an answer on its questionnaire (`answered`); and the words a line is written and told in (`demand_text`,
-`decision_told`, `demand_told`, `comments_told`, `answers_told`). The reads and the writes are the service's, in its transaction."""
+`decision_told`, `demand_told`, `comments_told`, `answers_told`). The reads and the writes are `Writing`'s, in its transaction."""
 
 from __future__ import annotations
 

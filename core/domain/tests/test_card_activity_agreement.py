@@ -55,7 +55,7 @@ def said(activity):
 
 
 def test_a_queued_card_says_the_same_rank_on_its_page_and_on_its_board_searched(agree):
-    agree.boards.set_capacity("agree", SetCapacity(value=1))
+    agree.boards.pace.set_capacity("agree", SetCapacity(value=1))
     new(agree, "Alpha")
     new(agree, "Beta")
     gamma = new(agree, "Gamma")
@@ -66,24 +66,24 @@ def test_a_queued_card_says_the_same_rank_on_its_page_and_on_its_board_searched(
 
 def test_a_capacity_set_while_a_card_in_line_is_read_is_the_next_read_s(agree, monkeypatch):
     """What limits a board is asked once a read: its line would else be counted on cards whose work was not read."""
-    agree.boards.set_capacity("agree", SetCapacity(value=1))
+    agree.boards.pace.set_capacity("agree", SetCapacity(value=1))
     gamma = [new(agree, title) for title in ("Alpha", "Beta", "Gamma")][-1]
-    agree.boards.set_capacity("agree", SetCapacity(value=0))
-    reading = agree.cards._reading
-    clock = reading._clock
+    agree.boards.pace.set_capacity("agree", SetCapacity(value=0))
+    activity = agree.cards._activity
+    clock = activity._clock
 
     def meanwhile():
-        agree.boards.set_capacity("agree", SetCapacity(value=1))
+        agree.boards.pace.set_capacity("agree", SetCapacity(value=1))
         return clock()
 
     with monkeypatch.context() as at:
-        at.setattr(reading, "_clock", meanwhile)
+        at.setattr(activity, "_clock", meanwhile)
         assert agree.cards.get(str(gamma)).activity.word == "unstarted"
     assert said(agree.cards.get(str(gamma)).activity) == ("queued", 2)
 
 
 def test_a_card_in_line_at_its_state_says_the_same_rank_on_its_page_and_on_its_board_by_agent(agree):
-    agree.boards.set_capacity("agree", SetCapacity(value=1, state="landing"))
+    agree.boards.pace.set_capacity("agree", SetCapacity(value=1, state="landing"))
     a = new(agree, "A", "work")
     b, c = new(agree, "B", "other"), new(agree, "C", "other")
     for x in (a, b, c):
@@ -94,7 +94,7 @@ def test_a_card_in_line_at_its_state_says_the_same_rank_on_its_page_and_on_its_b
 
 
 def test_the_capacity_header_of_a_filtered_board_counts_the_whole_board(agree):
-    agree.boards.set_capacity("agree", SetCapacity(value=2))
+    agree.boards.pace.set_capacity("agree", SetCapacity(value=2))
     new(agree, "Alpha")
     new(agree, "Beta", "other")
     new(agree, "Gamma")
@@ -145,8 +145,8 @@ when = { children = "ended" }
 def mixed(world, tmp_path):
     """A board of five situations: a card at work, one that awaits the Director, two in line at a state, one put aside, one in line for the board."""
     world.define("mixed", MIXED)
-    world.boards.set_capacity("mixed", SetCapacity(value=4))
-    world.boards.set_capacity("mixed", SetCapacity(value=1, state="landing"))
+    world.boards.pace.set_capacity("mixed", SetCapacity(value=4))
+    world.boards.pace.set_capacity("mixed", SetCapacity(value=1, state="landing"))
     n = lambda title: world.cards.create(NewCard(title=title, board="mixed")).id  # noqa: E731
     cards = {"works": n("Travaille"), "awaits": n("Attend"), "placed": n("Placée"), "lined": n("Alignée"), "aside": n("Écartée")}
     f = tmp_path / "cadrage.md"
@@ -203,7 +203,7 @@ def test_an_archived_card_and_a_card_on_no_board_show_their_activity_as_before(a
         [],
         "",
     )
-    agree.boards.set_capacity("agree", SetCapacity(value=1))
+    agree.boards.pace.set_capacity("agree", SetCapacity(value=1))
     first, second, third = new(agree, "Alpha"), new(agree, "Beta"), new(agree, "Gamma")
     assert said(agree.cards.get(str(third)).activity) == ("queued", 2)
     agree.cards.set(str(second), Change.archived())  # an archived card is in no line: the ones behind it move up
@@ -216,7 +216,7 @@ def test_an_archived_card_and_a_card_on_no_board_show_their_activity_as_before(a
 
 def test_a_sub_card_in_line_says_its_board_rank_in_its_split(world):
     world.define("cut", SPLIT)
-    world.boards.set_capacity("cut", SetCapacity(value=1))
+    world.boards.pace.set_capacity("cut", SetCapacity(value=1))
     mother = world.cards.create(NewCard(title="Mère", board="cut")).id
     made = sub_cards(world.cards, str(mother), "Un", "Deux")
     last = made[-1].id
@@ -272,14 +272,14 @@ def test_a_card_with_a_demand_pending_shows_it_the_same_on_its_page_its_board_an
 def works_read(w, monkeypatch):
     """The owners whose work is read from now on, as they are asked."""
     asked: list[str] = []
-    reach = w.assignments.reach
+    reach = w.assignments.chains.reach
 
     def reached(owners, *args, **kwargs):
         owners = list(owners)
         asked.extend(owners)
         return reach(owners, *args, **kwargs)
 
-    monkeypatch.setattr(w.assignments, "reach", reached)
+    monkeypatch.setattr(w.assignments.chains, "reach", reached)
     return asked
 
 
@@ -328,7 +328,7 @@ def test_the_home_reads_the_open_cards_and_those_that_ended_these_last_days_and_
 
 
 def test_the_home_says_of_each_card_what_its_page_says_and_of_a_board_that_does_not_read_its_cards_alone(agree, monkeypatch):
-    agree.boards.set_capacity("agree", SetCapacity(value=1))
+    agree.boards.pace.set_capacity("agree", SetCapacity(value=1))
     running, ended, queued = new(agree, "Alpha"), new(agree, "Beta", "other"), new(agree, "Gamma")
     agree.cards.set(str(ended), Change.to_state("done"))
     [on, none] = agree.cards.reads.doing(["agree", "nowhere"], 7)
@@ -367,8 +367,8 @@ def test_a_listing_of_many_boards_says_what_each_board_says_on_as_many_statement
         boards = [f"b{i}" for i in range(n)]
         for b in boards:
             w.define(b, BOARD.replace("Accord", f"Accord {b}"))
-            w.boards.set_capacity(b, SetCapacity(value=1))  # a card waits its place: the rest of its board's line counts, and is read
-            w.boards.set_capacity(b, SetCapacity(value=1, state="landing"))
+            w.boards.pace.set_capacity(b, SetCapacity(value=1))  # a card waits its place: the rest of its board's line counts, and is read
+            w.boards.pace.set_capacity(b, SetCapacity(value=1, state="landing"))
         cards = [w.cards.create(NewCard(title=t, board=b, type="work")).id for t in ("Une", "Deux", "Trois") for b in boards]
         for c in cards[n:]:
             w.cards.set(str(c), Change.to_state("landing"))
@@ -387,7 +387,7 @@ def test_a_listing_of_many_boards_says_what_each_board_says_on_as_many_statement
 
 def test_a_listing_gives_a_drawn_split_s_mother_and_sub_cards_the_activity_of_their_page(world):
     world.define("cut", SPLIT)
-    world.boards.set_capacity("cut", SetCapacity(value=1))
+    world.boards.pace.set_capacity("cut", SetCapacity(value=1))
     mother = world.cards.create(NewCard(title="Mère", board="cut")).id
     made = [m.id for m in sub_cards(world.cards, str(mother), "Un", "Deux")]
     other = world.cards.create(NewCard(title="Autre", board="cut")).id

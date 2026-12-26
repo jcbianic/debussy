@@ -9,9 +9,9 @@ another brick, an extension):
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
     cards.create(NewCard(title="Pour Boris", board="self", director="boris"), caller)  # born in boris's name, its handler at his runner, never the creator's;
                                                                        # a session that fixes `director` is refused (`DIRECTOR`), `Arm` takes it too (card 424)
-    cards.pullables("self", "remises")             # the open pull requests of one of its pull groups (by labels), each with the card that arms or holds it (ARMED, HELD) or its refusal (FORK…)
-    cards.pullable("self", "42")                   # one pull request read by its address (a number, owner/name#42 or its URL): the same row, a refusal said and nothing armed
-    cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
+    cards.arming.pulls("self", "remises")          # the open pull requests of one of its pull groups (by labels), each with the card that arms or holds it (ARMED, HELD) or its refusal (FORK…)
+    cards.arming.pull("self", "42")                # one pull request read by its address (a number, owner/name#42 or its URL): the same row, a refusal said and nothing armed
+    cards.arming.issues("self", "backlog")         # the issues of one of its board's groups, read on GitHub now, each with its card
     cards.write("12", Ask(required=["shots"], optional=["proto"]))    # the Director asks for artifacts for the next step (`to`: another ahead); a gate's
                                                                        # decision may carry it (`Decide.ask`), a new card too (`NewCard.ask`): the board judges the entry
     cards.create(Learn("lead", Learning(among="all")), caller)              # an agent made to learn: a card of the instance's own board, `learning_brief` its brief,
@@ -21,9 +21,9 @@ another brick, an extension):
     cards.search("#99", limit=8)                   # what a palette or a mention proposes: the cards of every board by number, title or brief (case and accents ignored), the exact number first, the archived last; the ledger alone
     cards.reads.on_board("self", only=[3, 5])            # (only: just those cards of the board, none cut)
     cards.reads.on_board("self")                         # its cards in its columns, each with its activity (ADR 0023), who works and who waits (`turns`)
-    cards.relations("12")                          # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
-    cards.instruments("12", party="archi-12")      # the tools (Bash by command), skills and connectors one party used on it, over its sessions: read from their traces, on demand, never polled
-    cards.delegations("12")                        # the delegations of it that work or gave back and wait to be read (`CardDelegations`), for the block at the end of its conversation; the ledger alone
+    cards.trace.relations("12")                    # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
+    cards.trace.instruments("12", party="archi-12")  # the tools (Bash by command), skills and connectors one party used on it, over its sessions: read from their traces, on demand, never polled
+    cards.trace.delegations("12")                  # the delegations of it that work or gave back and wait to be read (`CardDelegations`), for the block at the end of its conversation; the ledger alone
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
     cards.reads.waiting("self")                         # what waits on a board: the Director's first (asks, awaits), then by reason (capacity, start, state, paused, barrier), whatever its search
     cards.reads.delivered("self")                       # what it delivered, in clusters by theme (ADR 0111): cards at a successful end, the mothers not delivered; the ledger alone
@@ -57,8 +57,8 @@ another brick, an extension):
     cards.deposits.handoffs([12, 14])                       # of each card whose type declares a handoff: the last version a green decision closed (0: none)
     cards.deposits.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its handler
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its handler
-    cards.diff("12")                               # the files its branch changed, each with its numbered rows (none without a branch)
-    cards.clone("self")                            # the shape of the clone of a board's repository (`repository=` its id; the default one else): its trunk and its branches, at work (a worktree) or at rest, read from its refs, never fetched (card 254)
+    cards.diffs.diff("12")                         # the files its branch changed, each with its numbered rows (none without a branch)
+    cards.clones.tree("self")                      # the shape of the clone of a board's repository (`repository=` its id; the default one else): its trunk and its branches, at work (a worktree) or at rest, read from its refs, never fetched (card 254)
     cards.home("card-12")                          # where a session belongs: its card and board, or its board (a steward), or nothing
     cards.write("12", Write(kind="answer", text="…", to=9), caller)    # a kind that answers another names the line it answers
     cards.reader()                                 # what the module Journal reads its lines with (`debussy.journal`, `journal.page("board:self")`)
@@ -69,7 +69,7 @@ another brick, an extension):
     cards.create(RoutineRun("self", "hygiene"), caller)    # a routine's card opened now
     cards.write("12", Progress(text="Plan validé, deux sous-sessions construisent"), caller)    # where it is, a line of the core's kind `progress`
     cards.write("12", Measure(tree, report, timings), caller)    # its tree measured, a line of the core's kind `measured` (ADR 0072)
-    cards.timeline("12")                           # its journal told as time: a phase per state, its time as work, wait and system
+    cards.trace.timeline("12")                     # its journal told as time: a phase per state, its time as work, wait and system
     cards.recap("12", "Ce qui a été fait…", caller)    # a finished card's recap: those words, then the figures Debussy computes, kept in the runtime
     cards.recap_of("12")                           # the last recap written, or None
 
@@ -86,30 +86,55 @@ another brick, an extension):
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), board.py (what a card still reads of its board: the port, and the words of a board it keeps, pure), change.py (what `Cards.set` is asked: a field of a card's record and its value, pure), births.py (what `Cards.create` is asked: the birth of a card, a type per way of being born, and the entry each one's rule makes, pure), lines.py (what `Cards.write` is asked: a line of a card's journal, a type per kind, who may write it and the words it is written and told in, pure), journal.py (the journal read: its kinds of line, written
 and read back; every view of a card is folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished
-card keeps of itself, pure), marks.py (its deposits placed in its handler's thread, pure), relations.py (who worked on it and what they said, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
+card keeps of itself, pure), marks.py (its deposits placed in its handler's thread, pure), relations.py (who worked on it and what they said, pure), store.py (its tables), service.py (`Cards`, the door to a card: who may act on it, then the module
+that holds the rule of the act; its journal kept by the module Journal, `debussy.journal`, as
 the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s.
 
 `boxes.py`: what a card says of the boxes of a dag it holds (ADR 0025, D2 quater): their states from its deposits and its
     answers, what may be sent and rewritten, how a box sent is followed, and the one message the handler is told.
 `proposals.py`: where each `[Pn]` proposal of a markdown text stands (ADR 0113), from the marks made on its line, pure.
 `clone.py`: the tree of a board's clone as the Director reads it, pure (card 254): each branch's side, the fifteen drawn and the others counted.
+`clones.py`: the clones of a board's repositories as the Director sees and tidies them (`Clones`, what `Cards.clones` is; cards 254 and 554): what that rule is
+    judged on, read in git, on GitHub, in the sessions and in the ledger, and the worktrees of the branches it says spent retired.
 `branches.py`: on what the diff of a card is read, repository by repository, pure (ADR 0103).
 `measure.py`: what a card's tree measures, as the core computes it (ADR 0072): the kind of each file (source, test, or not
     measured), the lines of each kind and what the card added and removed in each.
 `contract.py`: the grid of a card's contract (card 308, ADR 0072), pure: a row per criterion of the last deposit of the type that
     declares one, its promised cells, and the count.
 `pass_.py`: The engine's pass, in the brick Card: what a pass reads of the ledger and the board's rules to decide who works, who
-    waits and what is due: the board's line (`Pass.line`: its capacity held against its cards; `turns`, `lines`, pure), a
-    routine's state and the cards the due ones open (`routine`, `open_due`), a card's handler started (`start`) and how it is
-    addressed (`handler`, `address`, `repositories_brief`).
+    waits and what is due: the board's line (`Pass.line`: its capacity held against its cards), a card's handler started (`start`), how it
+    is addressed (`handler`, `address`), whether it is at work (`at_work`) and what it is told (`tells`, `tell_handler`).
+`arming.py`: what GitHub offers a board to arm a card from, and which card already holds it (`Arming`, what `Cards.arming` is; ADR 0029): the issues of a group,
+    the pull requests of another, one pull request by its address, each with the card armed from it or what arming it would meet.
 `merges.py`: the merge of a card's pull requests (`Merges`, what `Cards.merges` is; card 471): which pull request, which recipe, who, what blocks it, the two lines `merge` of the journal.
 `deposits.py`: a card's deposits, written and read back (`Deposits`, what `Cards.deposits` is; card 515): a file or a link deposited as a version of a type, by hand or by its recipe, the earlier versions pruned; an artifact's file, its text and its revision, a version of a type as it was deposited, the handoff a green decision closed.
+`diffs.py`: what a card's branch and its pull requests hold (`Diffs`, what `Cards.diffs` is; ADR 0103): the files changed, each with its comments, and
+    where they were read; what GitHub says of the links deposited; what a review, a walkthrough or a publication is held against.
 `servers.py`: the servers of the cards (`Servers`, what `Cards.servers` is; ADR 0097): what Card knows of a server (its type's
     declaration, its last deposit, its folder in the card's worktree, the drift from the deposit, the Director's right, the card
     each one serves), the process being the module Chantier's.
-`reads.py`: the reads of a board (`BoardReads`, what `Cards.reads` is; card 469): `on_board`, its cards in their columns, each with its activity, and the other reads of a board (stays, stats, delivered, releases, waiting, lines, awaiting, counts, signals, routined, trend).
-`reading.py`: what a board and a card are read with (`Reading`, private to the brick, neither exported nor pinned): the activity of cards, a board's
-    cards placed at their state, a card's facts, journal and names, what each agent serves (card 469).
+`reads.py`: the reads of a board (`BoardReads`, what `Cards.reads` is; card 469): `on_board`, its cards in their columns, each with its activity, and the other reads of a board (stays, stats, delivered, releases, waiting, lines, awaiting, agent_work, counts, signals, routined, trend).
+`reading.py`: what a card is read with (`Reading`, private to the brick, neither exported nor pinned; card 469): a card by its key, its journal and
+    its facts, the words and the names it is shown by, who works for it, what each agent serves.
+`activity.py`: what a card is doing now (`Activity`, private to the brick, neither exported nor pinned; card 234): its activity, its place in its board's
+    line, its cost, the Director's waits on it, what the engine's pass may have to tell of it; the one that keeps what it read, until it moves.
+`journal_reader.py`: what the module Journal reads the lines of the cards with (`JournalReader`, what `Cards.reader` gives, neither exported nor pinned).
+`placing.py`: the cards of one or many boards placed in their columns (`Placing`, private to the brick, neither exported nor pinned), each with what its tile
+    shows of it, the splits drawn, what each follows, waits for and frees, where the answers told stand: one pass over the ledger.
+`workplace.py`: at which runner and in which folder a card works (`Workplace` and `folder`, private to the brick, neither exported nor pinned): what the
+    worksites, the servers, the deposits, the diff and the clone's tree ask of the handlers and of the register of the runners (ADR 0106).
+`homes.py`: which card a session belongs to, and so what it may write (`Homes`, private to the brick, neither exported nor pinned; ADR 0047): the home
+    `Cards.home` says, the write verbs of another card refused.
+`record.py`: one field of a card's record changed (`Record`, private to the brick, neither exported nor pinned): the rule of each field `Cards.set`
+    takes, its one line of journal, and what follows it; the links a birth poses.
+`writing.py`: a line written to a card's journal (`Writing`, private to the brick, neither exported nor pinned): the rule of each kind `Cards.write` takes, what
+    it reads first, the one transaction, the files kept, and the one message to whom the line is for; an answer told again.
+`creation.py`: how a card is born (`Creation`, private to the brick, neither exported nor pinned): what each birth `Cards.create` takes reads first, the one
+    transaction that writes the card, its handler started.
+`trace.py`: what a card shows of the work done on it (`CardTrace`, what `Cards.trace` is): its time, its cost, who worked on it, what each used, the
+    delegations under way, the tree of its sessions; each read in the ledger, the sessions and the assignments, and given to the pure file that
+    holds its rule.
+`page.py`: the page of a card (`Page`, private to the brick, neither exported nor pinned): what `Cards.get` answers, all that is said of a card at once.
 `prune.py`: which files of a card's earlier versions can go, and which stay (pure; ADR 0055).
 `stats.py`: what a board has cost and delivered, pure.
 `delegations.py`: which delegation of a card its conversation shows now, and in what state, pure (card 453).

@@ -453,7 +453,6 @@ def test_a_collection_of_avatars_is_listed_and_pulled_whole_over_http(world, dem
 def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_as_shown_over_http(world, demo, tmp_path):
     client = demo
     from debussy.agent import remember_commands
-    from debussy.agent.templates import Templates
     from debussy.ids import Ids
 
     text = 'instructions = "Tu es Ravel. `debussy agent show --id 3`"\nmodel = "opus"\nskills = ["tdd"]\n'
@@ -479,7 +478,7 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     world.fonds(tmp_path / "rt", fetch)
-    world.assignments._templates = Templates(
+    world.play_templates(
         agents,
         Ids(world.ledger),
         runtime=tmp_path / "rt",

@@ -43,7 +43,7 @@ class Posting(Protocol):
 
 
 class SignalCard(Protocol):
-    """A card alive as `Cards.signals` gives it, by its fields."""
+    """A card alive as `BoardReads.signals` gives it, by its fields."""
 
     @property
     def id(self) -> int: ...

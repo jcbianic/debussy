@@ -92,7 +92,7 @@ def test_the_messages_sessions_sent_are_read_by_an_index(world):
 
 
 def test_the_tree_of_an_assignment_is_computed_once_and_read_by_the_owner_indexes(world):
-    """`Assignments.costs` walks the delegations and sessions below an assignment: the recursion's table is materialized, each step
+    """`AgentTrace.costs` walks the delegations and sessions below an assignment: the recursion's table is materialized, each step
     finds its rows by `(owner_kind, owner_ref)` with the reference already text, and no step scans `assignments` or `sessions`."""
     world.at = "2026-11-10T10:00:00Z"
     for name, owner in (("lead-1", "ticket:1"), ("writer", "assignment:1"), ("lead-b", "assignment:2")):
@@ -103,7 +103,7 @@ def test_the_tree_of_an_assignment_is_computed_once_and_read_by_the_owner_indexe
     world.ledger.db.set_trace_callback(sent.append)
     try:
         world.at = "2026-11-12T10:00:00Z"
-        world.assignments.costs("lead")
+        world.assignments.trace.costs("lead")
     finally:
         world.ledger.db.set_trace_callback(None)
     trees = list(dict.fromkeys(s for s in sent if s.lstrip().upper().startswith("WITH RECURSIVE") and "d(root" in s))
@@ -235,18 +235,18 @@ def test_an_assignment_is_named_for_its_owner_only_by_a_canonical_reference(worl
 
 
 def test_the_costs_of_an_agent_scan_no_table_that_grows(world):
-    """`Assignments.costs` reads the sessions of the agent's assignments in one joined read, by the owner index."""
+    """`AgentTrace.costs` reads the sessions of the agent's assignments in one joined read, by the owner index."""
     world.at = "2026-11-10T10:00:00Z"
     for n in range(3):
         told = world.assignments.tell(AssignmentTell(name=f"lead-{n}", text="x", birth=Birth(role="lead", owner=f"ticket:{n}")), DIRECTOR)
         world.agent.finish(told.run, cost=1.0)
         world.sessions.sweep()
     world.at = "2026-11-12T10:00:00Z"
-    assert scans(world, lambda: world.assignments.costs("lead")) == []
+    assert scans(world, lambda: world.assignments.trace.costs("lead")) == []
 
 
 def test_the_board_and_the_line_scan_no_table_that_grows(world):
-    """A board's column and the engine's line read what works for the cards through `Assignments.reach`, by the owner indexes."""
+    """A board's column and the engine's line read what works for the cards through `Chains.reach`, by the owner indexes."""
     world.at = "2026-11-19T10:00:00Z"
     world.define(
         "col",
@@ -275,7 +275,7 @@ def test_the_sessions_costs_of_assignments_are_read_with_the_list_outside_and_th
     sent: list[str] = []
     world.ledger.db.set_trace_callback(sent.append)
     try:
-        world.assignments.costs("lead")
+        world.assignments.trace.costs("lead")
     finally:
         world.ledger.db.set_trace_callback(None)
     queries = [s for s in dict.fromkeys(sent) if "FROM json_each" in s and "COUNT(*) FROM runs" in s]

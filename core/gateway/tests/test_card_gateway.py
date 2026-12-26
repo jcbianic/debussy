@@ -1158,14 +1158,14 @@ def test_a_boards_clone_is_tidied_by_the_names_it_was_shown(client, world):
         "kept": [{"branch": "gone-branch", "card": 0, "worktree": "", "why": "changed", "said": ""}],
         "left": 0,
     }
-    tidy = world.cards.tidy
+    tidy = world.cards.clones.tidy
 
     def under_way(*args, **kwargs):
         raise DomainError(Kind.REFUSED, "TIDYING", "un nettoyage est déjà en cours dans ce clone")
 
-    world.cards.tidy = under_way
+    world.cards.clones.tidy = under_way
     busy = client.post("/cards/board/cloned/clone/tidy", json={"branches": []})
     assert (busy.status_code, busy.json()["code"]) == (409, "TIDYING")
-    world.cards.tidy = tidy
+    world.cards.clones.tidy = tidy
     assert client.post("/cards/board/cloned/clone/tidy", params={"repository": "nope"}, json={"branches": []}).status_code == 404
     assert client.post("/cards/board/nobody/clone/tidy", json={"branches": []}).status_code == 404

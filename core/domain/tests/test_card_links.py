@@ -71,9 +71,9 @@ def test_a_link_is_deposited_with_its_address_and_its_title_in_the_journal(landi
 def test_a_pull_request_is_asked_anew_only_when_the_director_asks(landing):
     landing.cards.deposits.deposit("1", "pr", caller=HANDLER, url=PR)
     landing.on_pulls[PR] = Pull("open", "Le tableau")
-    landing.cards.links("1")
+    landing.cards.diffs.links("1")
     assert landing.fresh_asked == []
-    assert landing.cards.links("1", fresh=True).links[0].state == "open"
+    assert landing.cards.diffs.links("1", fresh=True).links[0].state == "open"
     assert landing.fresh_asked == [PR]
 
 
@@ -134,7 +134,7 @@ def test_every_link_says_its_source_and_a_pull_request_its_state_read_on_demand_
     issue = landing.cards.deposits.deposit("1", "ticket", caller=HANDLER, url="https://github.com/acme/produit/issues/3")[0]
     landing.on_pulls[PR] = Pull("merged", "Le tableau")
     landing.on_pulls[other] = Pull("open", "Ancienne")
-    assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.links("1").links] == [
+    assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.diffs.links("1").links] == [
         (first.id, "pull", "open", "Ancienne"),
         (last.id, "pull", "merged", "Le tableau"),
         (ticket.id, "link", "", ""),
@@ -152,7 +152,7 @@ def test_a_notion_page_deposited_as_the_pull_request_is_told_notion_and_nothing_
         return [x.model_dump() for x in (*card.journal, *card.artifacts)]
 
     before = kept()
-    assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.links("1").links] == [(a.id, "notion", "", "")]
+    assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.diffs.links("1").links] == [(a.id, "notion", "", "")]
     assert kept() == before and landing.pulls_read == []  # the source is read at each look, never kept, and nothing leaves
 
 
@@ -161,7 +161,7 @@ def test_only_the_addresses_of_pull_requests_are_asked_of_github(landing):
     landing.cards.deposits.deposit("1", "pr", caller=HANDLER, url=PR)
     landing.cards.deposits.deposit("1", "ticket", caller=HANDLER, url="https://claude.ai/public/artifacts/a")
     landing.cards.deposits.deposit("1", "ticket", caller=HANDLER, url="https://github.com/acme/produit/issues/3")
-    assert [x.kind for x in landing.cards.links("1").links] == ["pull", "pull", "claude", "link"]
+    assert [x.kind for x in landing.cards.diffs.links("1").links] == ["pull", "pull", "claude", "link"]
     assert landing.pulls_read == [PR]  # each pull request once, nothing else leaves
 
 
@@ -186,5 +186,5 @@ def test_the_tile_counts_the_addresses_of_a_link_not_its_deposits(landing):
 def test_a_link_that_github_cannot_say_comes_without_a_state_and_without_an_error(landing):
     a = landing.cards.deposits.deposit("1", "pr", caller=HANDLER, url=PR)[0]
     landing.github_down = "gh auth login"
-    assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.links("1").links] == [(a.id, "pull", "", "")]
-    assert refused(lambda: landing.cards.links("9")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.diffs.links("1").links] == [(a.id, "pull", "", "")]
+    assert refused(lambda: landing.cards.diffs.links("9")) == (Kind.NOT_FOUND, "UNKNOWN")

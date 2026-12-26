@@ -41,7 +41,7 @@ def new(w):
 
 
 def line(w, n, state="landing"):
-    w.boards.set_capacity("land", SetCapacity(value=n, state=state))
+    w.boards.pace.set_capacity("land", SetCapacity(value=n, state=state))
 
 
 def word(w, c):

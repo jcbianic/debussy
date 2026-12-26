@@ -1,4 +1,4 @@
-"""The kind `board` of the library (ADR 0093, D5): a source offers `boards/<word>.toml`; `Boards.offered` lists them, `preview` builds the
+"""The kind `board` of the library (ADR 0093, D5): a source offers `boards/<word>.toml`; `BoardTemplates.offered` lists them, `preview` builds the
 screen of trust (written nowhere) and `pull` checks the whole tree again, then writes it from the bottom up: the skills, the avatars, the
 agents, then the board's file as shown, at an id emitted now, with its line `[[board]]`. Through the interface, on a local repository that
 plays the source."""
@@ -9,7 +9,6 @@ import pytest
 
 from conftest import cloned, committed, write_agent
 from debussy.agent import FromTemplate
-from debussy.agent.templates import Templates
 from debussy.board import BoardFiles, Boards
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -148,8 +147,7 @@ def lab(world, tmp_path, remote):
     world.registry.lenient = False
     world.registry.adopt(["ravel"], "agent")
     world.up = up
-    world.assignments._upstream = up  # the fonds the faces are read from: this one, over the played sources
-    world.assignments._templates = Templates(
+    world.play_templates(
         instance / "agents", world.registry, runtime=tmp_path / "rt", upstream=up, skills=up.skills,
         faces=lambda: {a.name for a in up.avatars.list() if a.state == "offered"},
     )  # fmt: skip
@@ -170,13 +168,13 @@ def refusal(fn):
 
 
 def test_a_source_offers_its_boards_by_word_to_pull(lab):
-    offered = lab.boards.offered()
+    offered = lab.boards.templates.offered()
     assert sorted(o.word for o in offered) == ["ailleurs", "besoin", "casse", "equipe", "fantome", "flux", "placee", "produit", "serveurs"]
     assert [(o.source, o.state, o.board, o.update) for o in offered if o.word == "flux"] == [("acme/boards", "to_pull", "", "")]
 
 
 def test_the_preview_shows_the_grammar_the_posts_the_steps_and_the_routines_and_writes_nothing(lab):
-    p = lab.boards.preview("flux", "acme/boards")
+    p = lab.boards.templates.preview("flux", "acme/boards")
     assert (p.word, p.source, p.name) == ("flux", "acme/boards", "Flux")
     assert len(p.version) == 7
     assert p.states == ["todo", "done"] and p.types == ["carte"]
@@ -189,63 +187,63 @@ def test_the_preview_shows_the_grammar_the_posts_the_steps_and_the_routines_and_
 
 
 def test_a_post_that_a_source_offers_is_to_pull_and_one_nobody_knows_is_unknown(lab):
-    needy = lab.boards.preview("besoin", "acme/boards")
+    needy = lab.boards.templates.preview("besoin", "acme/boards")
     assert [(a.agent, a.answer, a.source) for a in needy.posts if a.agent == "reviewer"] == [("reviewer", "à tirer", "acme/boards")]
-    ghost = lab.boards.preview("fantome", "acme/boards")
+    ghost = lab.boards.templates.preview("fantome", "acme/boards")
     assert [(a.agent, a.answer) for a in ghost.posts if a.agent == "ghost"] == [("ghost", "inconnu")]
 
 
 def test_a_board_the_grammar_refuses_is_refused_with_its_definition_code(lab):
-    assert refusal(lambda: lab.boards.preview("casse", "acme/boards")) == (Kind.INVALID, "DEFINITION")
-    assert refusal(lambda: lab.boards.pull("casse", DIRECTOR, "acme/boards")) == (Kind.INVALID, "DEFINITION")
+    assert refusal(lambda: lab.boards.templates.preview("casse", "acme/boards")) == (Kind.INVALID, "DEFINITION")
+    assert refusal(lambda: lab.boards.templates.pull("casse", DIRECTOR, "acme/boards")) == (Kind.INVALID, "DEFINITION")
 
 
 def test_a_board_is_refused_and_none_of_its_agents_said_unknown_while_library_toml_is_malformed(lab):
     lock = lab.folder.parent / "library.toml"
     lock.write_text(lock.read_text() + '\n[[agent]]\nname = "abcdef"\n')
-    assert refusal(lambda: lab.boards.preview("flux", "acme/boards")) == (Kind.INVALID, "BAD_SKILLS")
-    assert refusal(lambda: lab.boards.pull("flux", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_SKILLS")
+    assert refusal(lambda: lab.boards.templates.preview("flux", "acme/boards")) == (Kind.INVALID, "BAD_SKILLS")
+    assert refusal(lambda: lab.boards.templates.pull("flux", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_SKILLS")
 
 
 def test_an_unplugged_source_and_an_unoffered_word_are_not_found(lab):
-    assert refusal(lambda: lab.boards.preview("flux", "acme/other")) == (Kind.NOT_FOUND, "NO_SOURCE")
-    assert refusal(lambda: lab.boards.preview("nope", "acme/boards")) == (Kind.NOT_FOUND, "NO_BOARD")
+    assert refusal(lambda: lab.boards.templates.preview("flux", "acme/other")) == (Kind.NOT_FOUND, "NO_SOURCE")
+    assert refusal(lambda: lab.boards.templates.preview("nope", "acme/boards")) == (Kind.NOT_FOUND, "NO_BOARD")
 
 
 def test_a_pull_writes_the_file_byte_for_byte_at_an_emitted_id_with_the_whole_commit_in_its_line(lab):
-    shown = lab.boards.preview("flux", "acme/boards")
-    made = lab.boards.pull("flux", DIRECTOR, "acme/boards", shown.version)
+    shown = lab.boards.templates.preview("flux", "acme/boards")
+    made = lab.boards.templates.pull("flux", DIRECTOR, "acme/boards", shown.version)
     assert (made.word, made.state, made.source) == ("flux", "pulled", "acme/boards")
     assert (lab.folder / f"{made.board}.toml").read_bytes() == (lab.lib.copy("acme/boards") / "boards" / "flux.toml").read_bytes()
     assert lab.registry.known(made.board, "board")
     (line,) = tomllib.loads((lab.folder.parent / "library.toml").read_text())["board"]
     assert (line["name"], line["source"], line["path"]) == (made.board, "acme/boards", "boards/flux.toml")
     assert len(line["version"]) == 40 and line["version"].startswith(shown.version)
-    assert [(o.word, o.state, o.board) for o in lab.boards.offered() if o.word == "flux"] == [("flux", "pulled", made.board)]
+    assert [(o.word, o.state, o.board) for o in lab.boards.templates.offered() if o.word == "flux"] == [("flux", "pulled", made.board)]
 
 
 def test_a_pull_is_refused_to_a_session_twice_and_when_the_source_moved(lab, remote):
-    assert refusal(lambda: lab.boards.pull("flux", Caller("session", "s1"), "acme/boards")) == (Kind.REFUSED, "DIRECTOR")
-    shown = lab.boards.preview("flux", "acme/boards")
+    assert refusal(lambda: lab.boards.templates.pull("flux", Caller("session", "s1"), "acme/boards")) == (Kind.REFUSED, "DIRECTOR")
+    shown = lab.boards.templates.preview("flux", "acme/boards")
     (remote / "boards" / "flux.toml").write_text(FLOW + "\n# autre\n")
     committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
-    assert refusal(lambda: lab.boards.pull("flux", DIRECTOR, "acme/boards", shown.version)) == (Kind.REFUSED, "MOVED")
+    assert refusal(lambda: lab.boards.templates.pull("flux", DIRECTOR, "acme/boards", shown.version)) == (Kind.REFUSED, "MOVED")
     assert not any(lab.folder.glob("*.toml"))
-    lab.boards.pull("flux", DIRECTOR, "acme/boards", lab.boards.preview("flux", "acme/boards").version)
-    assert refusal(lambda: lab.boards.pull("flux", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "EXISTS")
+    lab.boards.templates.pull("flux", DIRECTOR, "acme/boards", lab.boards.templates.preview("flux", "acme/boards").version)
+    assert refusal(lambda: lab.boards.templates.pull("flux", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "EXISTS")
 
 
 def test_update_is_filled_only_when_the_boards_file_changed_in_its_source(lab, remote):
-    lab.boards.pull("flux", DIRECTOR, "acme/boards")
+    lab.boards.templates.pull("flux", DIRECTOR, "acme/boards")
     (remote / "boards" / "other.toml").write_text(FLOW)
     committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
-    assert [o.update for o in lab.boards.offered() if o.word == "flux"] == [""]
+    assert [o.update for o in lab.boards.templates.offered() if o.word == "flux"] == [""]
     (remote / "boards" / "flux.toml").write_text(FLOW + "\n# changé\n")
     committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
-    assert [o.update for o in lab.boards.offered() if o.word == "flux"] != [""]
+    assert [o.update for o in lab.boards.templates.offered() if o.word == "flux"] != [""]
 
 
 def written(lab) -> dict[str, bytes]:
@@ -262,14 +260,14 @@ def written(lab) -> dict[str, bytes]:
 
 
 def test_the_library_tree_pulls_a_state_recruit(lab):
-    p = lab.boards.preview("placee", "acme/boards")
+    p = lab.boards.templates.preview("placee", "acme/boards")
     developer = next(n for n in p.dependencies if n.word == "developer")
     assert developer.answer == "à tirer"
     assert developer.needed_by == ["states[0].recruits", "board.recruits"]
 
 
 def test_the_tree_shows_the_agent_to_pull_with_its_grants_then_its_skills_and_its_avatar(lab):
-    p = lab.boards.preview("equipe", "acme/boards")
+    p = lab.boards.templates.preview("equipe", "acme/boards")
     nodes = [(n.kind, n.word, n.answer) for n in p.dependencies]
     assert nodes == [
         ("agent", "ravel", "instance"),
@@ -304,7 +302,7 @@ def test_the_board_and_the_agent_screen_agree_on_a_skill_that_waits_for_a_source
         if n.name == "tdd"
     ]
     assert (tdd_on_agent.state, tdd_on_agent.sources) == ("to_plug", ["c/z"])
-    (tdd,) = [n for n in lab.boards.preview("equipe", "acme/boards").dependencies if n.word == "tdd"]
+    (tdd,) = [n for n in lab.boards.templates.preview("equipe", "acme/boards").dependencies if n.word == "tdd"]
     assert tdd.answer == "inconnu" and "c/z" in tdd.problem
 
 
@@ -322,7 +320,7 @@ def test_answers_tell_the_face_of_an_agent_to_pull_here_to_pull_or_unknown(lab, 
 
 def test_an_agent_the_instance_has_is_not_developed(lab):
     lab.assignments.create(FromTemplate(word="developer", source="acme/boards"), DIRECTOR)
-    p = lab.boards.preview("equipe", "acme/boards")
+    p = lab.boards.templates.preview("equipe", "acme/boards")
     assert [(n.kind, n.word, n.answer) for n in p.dependencies if n.word in ("developer", "manage-card", "tdd", "vivaldi.png")] == [
         ("agent", "developer", "instance")
     ]
@@ -330,7 +328,7 @@ def test_an_agent_the_instance_has_is_not_developed(lab):
 
 
 def test_the_skill_of_an_artifact_is_a_skill_node_needed_by_that_artifact(lab):
-    p = lab.boards.preview("equipe", "acme/boards")
+    p = lab.boards.templates.preview("equipe", "acme/boards")
     (planning,) = [n for n in p.dependencies if n.word == "planning"]
     assert (planning.kind, planning.needed_by) == ("skill", ["artifact:plan"])
 
@@ -340,20 +338,20 @@ def test_a_word_two_agents_of_the_instance_come_from_is_unknown_and_says_both(la
     for id in ("k7m2qx", "p3n8wd"):
         write_agent(agents, id, 'template = "card-handler"\n', persona='name = "Main"\n')
     lab.registry.adopt(["k7m2qx", "p3n8wd"], "agent")
-    (node,) = [n for n in lab.boards.preview("equipe", "acme/boards").dependencies if n.word == "card-handler"]
+    (node,) = [n for n in lab.boards.templates.preview("equipe", "acme/boards").dependencies if n.word == "card-handler"]
     assert node.answer == "inconnu" and "k7m2qx" in node.problem and "p3n8wd" in node.problem
 
 
 def test_the_id_of_another_instance_is_unknown_since_no_plugged_source_offers_it(lab):
-    (node,) = [n for n in lab.boards.preview("ailleurs", "acme/boards").dependencies if n.word == "nv44jn"]
+    (node,) = [n for n in lab.boards.templates.preview("ailleurs", "acme/boards").dependencies if n.word == "nv44jn"]
     assert (node.answer, node.needed_by) == ("inconnu", ["board.recruits"])
     assert "aucune source branchée" in node.problem
 
 
 def test_the_tree_writes_nothing(lab):
     before = written(lab)
-    lab.boards.preview("equipe", "acme/boards")
-    lab.boards.preview("ailleurs", "acme/boards")
+    lab.boards.templates.preview("equipe", "acme/boards")
+    lab.boards.templates.preview("ailleurs", "acme/boards")
     assert written(lab) == before
 
 
@@ -380,9 +378,9 @@ def recorded(lab, monkeypatch) -> list[str]:
 
 
 def test_a_pull_writes_the_tree_from_the_bottom_up_through_the_verbs_of_agent(lab, monkeypatch):
-    shown = lab.boards.preview("equipe", "acme/boards")
+    shown = lab.boards.templates.preview("equipe", "acme/boards")
     calls = recorded(lab, monkeypatch)
-    made = lab.boards.pull("equipe", DIRECTOR, "acme/boards", shown.version, versions(shown))
+    made = lab.boards.templates.pull("equipe", DIRECTOR, "acme/boards", shown.version, versions(shown))
     assert calls == ["skills", "avatars", "agent", "board"]
     root = lab.folder.parent
     lines = tomllib.loads((root / "library.toml").read_text())
@@ -396,7 +394,7 @@ def test_a_pull_writes_the_tree_from_the_bottom_up_through_the_verbs_of_agent(la
 
 
 def test_a_board_whose_post_a_source_offers_is_pulled_with_its_agent(lab):
-    made = lab.boards.pull("besoin", DIRECTOR, "acme/boards")
+    made = lab.boards.templates.pull("besoin", DIRECTOR, "acme/boards")
     assert made.state == "pulled"
     assert [a["path"] for a in tomllib.loads((lab.folder.parent / "library.toml").read_text())["agent"]] == ["agents/reviewer.toml"]
 
@@ -404,10 +402,10 @@ def test_a_board_whose_post_a_source_offers_is_pulled_with_its_agent(lab):
 def test_an_unknown_agent_is_refused_by_its_word_and_nothing_is_written(lab):
     before = written(lab)
     with pytest.raises(DomainError) as e:
-        lab.boards.pull("ailleurs", DIRECTOR, "acme/boards")
+        lab.boards.templates.pull("ailleurs", DIRECTOR, "acme/boards")
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "MISSING_AGENT") and "nv44jn" in e.value.why
     assert "tirez-les d'abord" not in e.value.why
-    assert refusal(lambda: lab.boards.pull("fantome", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "MISSING_AGENT")
+    assert refusal(lambda: lab.boards.templates.pull("fantome", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "MISSING_AGENT")
     assert written(lab) == before
 
 
@@ -417,7 +415,7 @@ def test_a_word_two_agents_come_from_is_refused_and_nothing_is_written(lab):
         write_agent(agents, id, 'template = "card-handler"\n', persona='name = "Main"\n')
     lab.registry.adopt(["k7m2qx", "p3n8wd"], "agent")
     before = written(lab)
-    assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_AGENT")
+    assert refusal(lambda: lab.boards.templates.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_AGENT")
     assert written(lab) == before
 
 
@@ -431,13 +429,13 @@ def test_an_agent_whose_source_moved_since_the_screen_is_refused_and_nothing_is_
     (remote / "boards" / "critique.toml").write_text(FLOW.replace('handler = "archivist"', 'handler = "critic"'))
     committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
-    shown = lab.boards.preview("critique", "acme/boards")
+    shown = lab.boards.templates.preview("critique", "acme/boards")
     assert [(n.word, n.source) for n in shown.dependencies if n.answer == "à tirer"] == [("critic", "acme/crew")]
     (crew / "agents" / "critic.toml").write_text(CRITIC + "# autre\n")
     committed(crew)
     lab.lib.refresh("acme/crew", DIRECTOR)
     before = written(lab)
-    assert refusal(lambda: lab.boards.pull("critique", DIRECTOR, "acme/boards", shown.version, versions(shown))) == (
+    assert refusal(lambda: lab.boards.templates.pull("critique", DIRECTOR, "acme/boards", shown.version, versions(shown))) == (
         Kind.REFUSED,
         "MOVED",
     )
@@ -449,7 +447,7 @@ def test_an_agent_that_cites_a_command_the_cli_lacks_is_refused_and_nothing_is_w
     committed(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
     before = written(lab)
-    assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_COMMAND")
+    assert refusal(lambda: lab.boards.templates.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.INVALID, "BAD_COMMAND")
     assert written(lab) == before
 
 
@@ -460,11 +458,11 @@ def test_a_pull_broken_at_the_board_writes_only_the_board_the_second_time(lab, m
     with monkeypatch.context() as m:
         m.setattr(BoardFiles, "write", broken)
         with pytest.raises(OSError, match="disque plein"):
-            lab.boards.pull("equipe", DIRECTOR, "acme/boards")
+            lab.boards.templates.pull("equipe", DIRECTOR, "acme/boards")
     after = written(lab)
     assert {"avatars/vivaldi.png"} <= set(after) and any(p.startswith("agents/") and p != "agents/ravel.toml" for p in after)
     calls = recorded(lab, monkeypatch)
-    made = lab.boards.pull("equipe", DIRECTOR, "acme/boards")
+    made = lab.boards.templates.pull("equipe", DIRECTOR, "acme/boards")
     assert calls == ["board"]
     now = written(lab)
     assert {p: b for p, b in now.items() if p.startswith(("agents/", "avatars/"))} == {
@@ -472,18 +470,18 @@ def test_a_pull_broken_at_the_board_writes_only_the_board_the_second_time(lab, m
     }
     lines = tomllib.loads(now["library.toml"].decode())
     assert [len(lines[k]) for k in ("skill", "agent", "board")] == [1, 1, 1] and lines["board"][0]["name"] == made.board
-    assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "EXISTS")
+    assert refusal(lambda: lab.boards.templates.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "EXISTS")
 
 
 def test_the_screen_reads_the_file_as_a_template_and_shows_its_slots(lab):
-    p = lab.boards.preview("produit", "acme/boards")
+    p = lab.boards.templates.preview("produit", "acme/boards")
     assert [(s.id, s.role, s.default) for s in p.slots] == [("produit", "le dépôt du produit", True)]
-    assert lab.boards.preview("flux", "acme/boards").slots == []
+    assert lab.boards.templates.preview("flux", "acme/boards").slots == []
 
 
 def test_a_pull_writes_the_repository_named_in_its_slot_and_the_board_works_there_by_default(lab):
-    shown = lab.boards.preview("produit", "acme/boards")
-    made = lab.boards.pull("produit", DIRECTOR, "acme/boards", shown.version, repositories={"produit": "acme/app"})
+    shown = lab.boards.templates.preview("produit", "acme/boards")
+    made = lab.boards.templates.pull("produit", DIRECTOR, "acme/boards", shown.version, repositories={"produit": "acme/app"})
     text = (lab.folder / f"{made.board}.toml").read_text()
     assert text == SLOTTED.replace('repository = ""', 'repository = "acme/app"')
     lab.boards.sync()
@@ -500,19 +498,19 @@ def test_a_pull_writes_the_repository_named_in_its_slot_and_the_board_works_ther
 def test_a_slot_left_empty_or_wrong_or_an_unknown_key_is_refused_and_nothing_is_written(lab, given, named):
     before = written(lab)
     with pytest.raises(DomainError) as e:
-        lab.boards.pull("produit", DIRECTOR, "acme/boards", repositories=given)
+        lab.boards.templates.pull("produit", DIRECTOR, "acme/boards", repositories=given)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "SLOT") and named in e.value.why
     assert written(lab) == before
 
 
 def test_a_slot_on_a_board_with_none_is_refused_and_a_board_with_none_pulls_on_the_product(lab):
     before = written(lab)
-    assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards", repositories={"produit": "acme/app"})) == (
+    assert refusal(lambda: lab.boards.templates.pull("equipe", DIRECTOR, "acme/boards", repositories={"produit": "acme/app"})) == (
         Kind.INVALID,
         "SLOT",
     )
     assert written(lab) == before
-    made = lab.boards.pull("equipe", DIRECTOR, "acme/boards")
+    made = lab.boards.templates.pull("equipe", DIRECTOR, "acme/boards")
     lab.boards.sync()
     assert [(r.repository, r.default) for r in lab.boards.repositories(made.board)] == [("acme/produit", True)]
 
@@ -520,13 +518,13 @@ def test_a_slot_on_a_board_with_none_is_refused_and_a_board_with_none_pulls_on_t
 def test_a_text_filled_that_no_longer_reads_is_refused_before_anything_is_written(lab):
     before = written(lab)
     with pytest.raises(DomainError) as e:  # the slot named as the other repository: twice the same
-        lab.boards.pull("produit", DIRECTOR, "acme/boards", repositories={"produit": "acme/docs"})
+        lab.boards.templates.pull("produit", DIRECTOR, "acme/boards", repositories={"produit": "acme/docs"})
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "DEFINITION") and "acme/docs est déclaré deux fois" in e.value.why
     assert written(lab) == before
 
 
 def test_the_screen_of_trust_lists_each_recipe_with_who_cites_it(lab):
-    p = lab.boards.preview("serveurs", "acme/boards")
+    p = lab.boards.templates.preview("serveurs", "acme/boards")
     [r] = p.recipes
     assert (r.id, r.label, r.argv, r.cwd, r.repository, r.ready) == (
         "apercu", "Aperçu de la console", ["pnpm", "dev", "--port", "{port}"], "web", "", 180,
@@ -546,7 +544,7 @@ def test_a_board_shows_its_recipes_in_its_files_order_with_the_types_that_cite_t
 
 
 def test_a_board_without_recipe_shows_none_on_its_screen(lab):
-    assert lab.boards.preview("flux", "acme/boards").recipes == []
+    assert lab.boards.templates.preview("flux", "acme/boards").recipes == []
 
 
 # What a board's view says of the tables the configuration page shows in full: its `[[test]]` steps, and its `[targets]`.

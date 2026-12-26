@@ -78,13 +78,13 @@ def test_the_handler_is_started_and_its_work_is_the_card_s(instance):
     assert detail.handler is not None and detail.handler.role == HANDLER_ROLE
     assert got.session and got.session == detail.handler.id
     assert "Ajoute un filtre" in w.sessions.get(got.session).messages[0].body
-    assert w.cards.timeline(str(got.card.id)).runs == 1  # the conversation is in the card's timeline, and so in its cost
-    assert w.cards.cost(str(got.card.id)).card == got.card.id
+    assert w.cards.trace.timeline(str(got.card.id)).runs == 1  # the conversation is in the card's timeline, and so in its cost
+    assert w.cards.trace.cost(str(got.card.id)).card == got.card.id
 
 
 def test_no_session_is_given_while_the_board_s_capacity_holds_the_handler_back(instance):
     w = instance
-    w.boards.set_capacity("own", SetCapacity(value=1))
+    w.boards.pace.set_capacity("own", SetCapacity(value=1))
     first = w.cards.create(NewRequest(text="Première"))
     second = w.cards.create(NewRequest(text="Seconde"))
     assert first.session and second.session == ""

@@ -88,7 +88,6 @@ import subprocess  # noqa: E402
 import pytest  # noqa: E402
 
 from debussy import git  # noqa: E402
-from debussy.agent.templates import Templates  # noqa: E402
 from debussy.ids import Ids  # noqa: E402
 
 RAVEL = """instructions = "Tu es Ravel. Lance `debussy card show --id 3`."
@@ -125,7 +124,7 @@ def remote(world, tmp_path):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     world.fonds(tmp_path / "rt", fetch)
-    world.assignments._templates = Templates(
+    world.play_templates(
         folder,
         Ids(world.ledger),
         runtime=tmp_path / "rt",

@@ -172,7 +172,7 @@ def test_the_usage_of_an_agents_skills_adds_up_over_its_sessions_and_says_never_
     world.sessions.sweep()
     two = world.assignments.tell(AssignmentTell(name="lead-2", text="go", birth=Birth(role="lead", owner="ticket:2")))
     world.agent.call(two.run, "Skill", "tdd", skill="tdd")
-    usage = {u.name: u for u in world.assignments.skill_usage("lead")}
+    usage = {u.name: u for u in world.assignments.trace.skill_usage("lead")}
     assert list(usage) == ["tdd", "pr", "verify"]  # installed first, in the file's order, then what was called without
     assert (usage["tdd"].calls, usage["tdd"].installed, usage["tdd"].in_catalogue, usage["tdd"].never_used) == (3, True, True, False)
     assert usage["tdd"].last_used.startswith("2026-")
@@ -181,7 +181,7 @@ def test_the_usage_of_an_agents_skills_adds_up_over_its_sessions_and_says_never_
 
 
 def test_an_agent_with_no_file_and_no_session_has_no_usage(world):
-    assert world.assignments.skill_usage("ravel") == []
+    assert world.assignments.trace.skill_usage("ravel") == []
 
 
 def test_a_launch_of_an_isolated_agent_writes_nothing_when_what_it_gives_has_not_changed(world, library, tmp_path):
@@ -213,7 +213,7 @@ def uncallable(world, library, text: str) -> dict[str, str]:
     if not library.sources():
         library.add("acme/skills", DIRECTOR)
         library.pull(["tdd", "pr"], DIRECTOR)
-    return {u.name: u.uncallable for u in world.assignments.skill_usage("lead")}
+    return {u.name: u.uncallable for u in world.assignments.trace.skill_usage("lead")}
 
 
 def test_a_skill_installed_on_an_agent_without_the_skill_tool_says_no_tool(world, library):
@@ -226,7 +226,7 @@ def test_a_callable_skill_and_one_called_without_being_installed_say_nothing(wor
     agent_file(world, 'allowed_tools = ["Read"]\n')
     one = world.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")))
     world.agent.call(one.run, "Skill", "verify", skill="verify")
-    assert {u.name: u.uncallable for u in world.assignments.skill_usage("lead")} == {"verify": ""}
+    assert {u.name: u.uncallable for u in world.assignments.trace.skill_usage("lead")} == {"verify": ""}
 
 
 def test_the_reason_reads_the_agent_s_file_of_today_not_what_an_assignment_kept(world, library):
@@ -234,18 +234,18 @@ def test_the_reason_reads_the_agent_s_file_of_today_not_what_an_assignment_kept(
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     world.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")))
-    assert world.assignments.skill_usage("lead")[0].uncallable == "no_tool"
+    assert world.assignments.trace.skill_usage("lead")[0].uncallable == "no_tool"
     agent_file(world, 'skills = ["tdd"]\nallowed_tools = ["Read", "Skill"]\n')
-    assert world.assignments.skill_usage("lead")[0].uncallable == ""
+    assert world.assignments.trace.skill_usage("lead")[0].uncallable == ""
 
 
 def test_an_agent_file_that_does_not_read_gives_no_reason(world, library):
     agent_file(world, 'skills = ["tdd"]\nallowed_tools = ["Read"]\n')
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
-    assert world.assignments._uncallable("lead") == {"tdd": "no_tool"}
+    assert world.assignments._skills.uncallable("lead") == {"tdd": "no_tool"}
     agent_file(world, "skills = [\n")
-    assert world.assignments._uncallable("lead") == {}
+    assert world.assignments._skills.uncallable("lead") == {}
 
 
 def lock(remote, name="tdd", head="disable-model-invocation: true"):
@@ -260,13 +260,13 @@ def pulled(world, library, remote, head="disable-model-invocation: true", skills
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     agent_file(world, skills)
-    return world.assignments._uncallable("lead")
+    return world.assignments._skills.uncallable("lead")
 
 
 @pytest.mark.parametrize("value", ["true", "True", '"true"', "'true'"])
 def test_a_skill_whose_head_says_disable_model_invocation_is_human_only(world, library, remote, value):
     assert pulled(world, library, remote, f"disable-model-invocation: {value}") == {"tdd": "human_only"}
-    assert world.assignments.skill_usage("lead")[0].uncallable == "human_only"
+    assert world.assignments.trace.skill_usage("lead")[0].uncallable == "human_only"
 
 
 @pytest.mark.parametrize("head", ["user-invocable: false", "disable-model-invocation: false", "disable-model-invocation: no"])
@@ -279,7 +279,7 @@ def test_the_lock_is_read_in_the_instance_s_copy_before_the_pulled_one(world, li
     library.own("tdd", DIRECTOR)
     skill = world.folder.parent / "skills" / "tdd" / "SKILL.md"
     skill.write_text(skill.read_text().replace("disable-model-invocation: true\n", ""))
-    assert world.assignments._uncallable("lead") == {}
+    assert world.assignments._skills.uncallable("lead") == {}
 
 
 def test_a_pulled_skill_is_read_at_its_version_when_the_runtime_has_no_folder(world, library, remote, tmp_path):
@@ -288,7 +288,7 @@ def test_a_pulled_skill_is_read_at_its_version_when_the_runtime_has_no_folder(wo
     lock(remote, head="user-invocable: true")  # the source moved on; the copy of the source is still checked out at the pin
     library.update("acme/skills", DIRECTOR)
     world.fetched.clear()
-    assert world.assignments._uncallable("lead") == {"tdd": "human_only"}
+    assert world.assignments._skills.uncallable("lead") == {"tdd": "human_only"}
     assert world.fetched == [] and not (tmp_path / "rt" / "library" / "pulled").exists()
 
 
@@ -297,7 +297,7 @@ def test_nothing_readable_gives_no_reason_and_downloads_nothing(world, library, 
     shutil.rmtree(tmp_path / "rt" / "library" / "pulled")
     shutil.rmtree(tmp_path / "rt" / "library" / "sources")
     world.fetched.clear()
-    assert world.assignments._uncallable("lead") == {}
+    assert world.assignments._skills.uncallable("lead") == {}
     assert world.fetched == []
 
 
@@ -363,7 +363,7 @@ def test_installing_touches_no_tool_when_none_is_written_or_the_file_has_skill_a
 def test_installing_adds_no_skill_tool_the_agent_or_the_instance_forbids_and_still_says_no_tool(world, library, remote):
     done = installing(world, library, remote, ["pr"], tools='allowed_tools = ["Read"]\ndisallowed_tools = ["Skill"]\n')
     assert tools_of(world) == ["Read"] and done.uncallable == {"pr": "no_tool"}
-    world.assignments._denied = ("Skill",)
+    world.assignments._skills._denied = ("Skill",)
     done = installing(world, library, remote, ["pr"])
     assert tools_of(world) == ["Read"] and done.uncallable == {"pr": "no_tool"}
 
@@ -378,7 +378,7 @@ def test_making_a_pulled_skill_callable_adopts_it_and_removes_the_one_line_of_it
     library.unlock("tdd", DIRECTOR)
     assert skill.read_text() == "---\nname: tdd\ndescription: d\nuser-invocable: false\n---\nBody\n"
     assert (skill.parent / "notes.md").read_text() == "more"
-    assert by_name(library)["tdd"].state == "own" and world.assignments._uncallable("lead") == {}
+    assert by_name(library)["tdd"].state == "own" and world.assignments._skills.uncallable("lead") == {}
 
 
 def test_making_callable_leaves_a_body_that_cites_the_line_and_a_skill_already_the_instance_s(world, library, remote):

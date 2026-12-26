@@ -57,10 +57,10 @@ def test_the_polled_reads_of_agent_keep_their_count(world):
     named = [key(world, n) for n in ("n0", "n1", "top0")]
     counted = {
         "owned_by": len(queries(world, lambda: world.assignments.owned_by(owners))),
-        "reach": len(queries(world, lambda: world.assignments.reach([TICKET], 8))),
-        "session_ids": len(queries(world, lambda: world.assignments.session_ids([TICKET], 8))),
-        "roots": len(queries(world, lambda: world.assignments.roots(sessions))),
-        "labels": len(queries(world, lambda: world.assignments.labels(named))),
+        "reach": len(queries(world, lambda: world.assignments.chains.reach([TICKET], 8))),
+        "session_ids": len(queries(world, lambda: world.assignments.chains.session_ids([TICKET], 8))),
+        "roots": len(queries(world, lambda: world.assignments.chains.roots(sessions))),
+        "labels": len(queries(world, lambda: world.assignments.chains.labels(named))),
         "list": len(queries(world, lambda: world.assignments.list(owner=TICKET))),
         "get": len(queries(world, lambda: world.assignments.get("n0"))),
     }
@@ -96,13 +96,13 @@ def test_a_list_of_assignments_and_an_agents_page_name_on_one_stat_of_each_file(
     world.assignments.agent_names(["lead"])
     with statted(root) as once:
         world.assignments.agent_names(["lead"])
-    reads = (world.assignments.list, lambda: world.assignments.agent("lead"), lambda: world.assignments.agent_assignments("lead"))
+    reads = (world.assignments.list, lambda: world.assignments.agent("lead"), lambda: world.assignments.trace.assignments("lead"))
     for read in reads:
         with statted(root) as seen:
             read()
         assert once and seen == once
     with statted(world.folder.parent) as seen:
-        world.assignments.agent_assignments("lead")  # one that an assignment plays is known: its file alone is asked for its name
+        world.assignments.trace.assignments("lead")  # one that an assignment plays is known: its file alone is asked for its name
     assert seen.count(str(world.folder.parent / "agents" / "lead.toml")) == 1
 
 

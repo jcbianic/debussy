@@ -141,6 +141,11 @@ class Listed:
         return self.sessions > 0 and self.live == 0
 
 
+def own(a: Listed) -> str:
+    """The owner its sessions are given: the agent itself."""
+    return f"assignment:{a.entry.id}"
+
+
 def target(name: str, found: Listed | None, owner: Owner | None) -> Listed | None:
     """The agent a `tell` speaks to: `found` (by name or key), or None for an agent to be born. Without a birth (`owner` None) the agent
     must exist, archived or not (a message wakes it). With one, the agent of that name not archived is told if it is that owner's, in
@@ -219,7 +224,7 @@ class WorksFor(NamedTuple):
 
 
 class Beneath(NamedTuple):
-    """An assignment reached below an owner (`root`, as the caller wrote it), as `Assignments.reach` reads it: only what it shows."""
+    """An assignment reached below an owner (`root`, as the caller wrote it), as `Chains.reach` reads it: only what it shows."""
 
     root: str
     depth: int

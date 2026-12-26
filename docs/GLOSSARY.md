@@ -360,6 +360,11 @@ What an agent leaves by working: its assignments, the delegations below them, th
 agent module (ADR 0116). French: *trace d'un agent*.
 _Avoid_: History, log, usage
 
+**Card trace**:
+What a card shows of the work done on it: who worked on it and with what, the time it took and what it cost, read from its journal and from
+the sessions of its agents. Its **timeline** and its **relations** are parts of it. French: *trace d'une carte*.
+_Avoid_: History, log, usage
+
 **Documents**:
 The Markdown files an agent keeps (`owns`, ADR 0068), read and edited from its page, in a module beside the agent's. The module knows the
 keeper as an opaque key and the agent as nothing else: the agent says what it keeps, the Product's clone is given by the composition root.
@@ -755,6 +760,11 @@ A card asked of the instance from a place (a board, an agent, a card), born on i
 a post's board (ADR 0101, 0051). A **learning card** is one, asked of an agent to learn from its assignments. French: *demande
 d'évolution*, *carte d'apprentissage*.
 _Avoid_: Demand, ticket, task, proposal
+
+**Pace** (of a board):
+How much of a board's work goes on at once on this machine: its **capacity** and its states', its **pauses** and its states', its share of
+the queue. The ledger keeps it, never the board's file; a **preset** sets part of it at once. French: *allure*.
+_Avoid_: Limits; the **pacing** (the quota's)
 
 **Preset**:
 A named set of a board's pace settings (its capacity, its states' capacities and pauses), declared in its file and applied at once

@@ -1,6 +1,6 @@
 """learning: an agent learns from its assignments when the Director asks it, and only then (ADR 0042, D8, amended). What
 the Director's request gives whoever it opens is the brief: the agent, its file now, the assignments chosen and what they were.
-Pure: the service reads the files and the ledger.
+Pure: `AgentTrace` reads the files and the ledger.
 
     chosen(held, among, last, now)     the assignments it reads, among the agent's (`held`, newest first), each with its version
     brief(id, name, file, chosen, …)   what it is told first: the agent, its file now, the assignments chosen and what they were

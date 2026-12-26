@@ -1,5 +1,5 @@
 """The catalogue of the instance's MCP connectors (ADR 0098): the pure rule `model.catalogue`, then through
-`Assignments.connectors()` and `connector(name)` on an instance with `mcp.toml` and `.env.local`. No value of a variable leaves."""
+`Assignments.connectors.catalogue()` and `page(name)` on an instance with `mcp.toml` and `.env.local`. No value of a variable leaves."""
 
 import pytest
 
@@ -121,7 +121,7 @@ def instance(world):
 
 
 def test_a_variable_present_one_empty_and_one_missing_say_present_absent_absent(instance):
-    c = instance.connectors()
+    c = instance.connectors.catalogue()
     by = {e.server: e for e in c.entries}
     assert [(v.name, v.present) for v in by["github"].variables] == [("GITHUB_TOKEN", True)]
     assert [(v.name, v.present) for v in by["notes"].variables] == [("NOTES_KEY", False), ("NOTES_EMPTY", False)]
@@ -131,34 +131,34 @@ def test_a_variable_present_one_empty_and_one_missing_say_present_absent_absent(
 
 
 def test_no_view_carries_the_value_of_a_variable(instance):
-    assert SECRET not in instance.connectors().model_dump_json()
-    assert SECRET not in instance.connector("github").model_dump_json()
+    assert SECRET not in instance.connectors.catalogue().model_dump_json()
+    assert SECRET not in instance.connectors.page("github").model_dump_json()
 
 
 def test_a_server_page_has_the_definition_and_a_line_per_agent(instance):
-    p = instance.connector("github")
+    p = instance.connectors.page("github")
     assert (p.entry.server, p.command, p.args) == ("github", "npx", [])
     assert [(u.agent, u.mode, u.state) for u in p.entry.uses] == [("lead", "strict", "connected")]
     assert p.entry.uses[0].agent_name
 
 
 def test_the_seen_section_lists_only_what_a_run_called_that_the_instance_does_not_hold(instance, world):
-    assert instance.connectors().seen == []  # lead's run saw Gmail without being given it, and called nothing of it
+    assert instance.connectors.catalogue().seen == []  # lead's run saw Gmail without being given it, and called nothing of it
     instance.tell(AssignmentTell(name="lead-9", text="Encore.", birth=LEAD))
     run = world.agent.launches[-1][0].run
     world.agent.init(run, servers=(("github", "connected"), ("claude.ai Gmail", "connected")))
     world.agent.call(run, "mcp__claude_ai_Gmail__search", "", ok=True)
     world.agent.finish(run, result="ok")
     world.sessions.sweep()
-    assert [(s.server, s.ok) for s in instance.connectors().seen] == [("claude_ai_Gmail", 1)]
+    assert [(s.server, s.ok) for s in instance.connectors.catalogue().seen] == [("claude_ai_Gmail", 1)]
 
 
 def test_an_unknown_server_is_not_found_and_a_bad_name_invalid(instance):
     with pytest.raises(DomainError) as e:
-        instance.connector("nope")
+        instance.connectors.page("nope")
     assert (e.value.kind, e.value.code) == ("not_found", "NO_SERVER")
     with pytest.raises(DomainError) as e:
-        instance.connector("a b")
+        instance.connectors.page("a b")
     assert (e.value.kind, e.value.code) == ("invalid", "SERVER")
 
 
@@ -173,23 +173,23 @@ def a_run_calling(world, instance, name, *tools):
 
 
 def test_a_server_page_says_its_tools_with_the_agents_that_called_them_and_where_the_detail_starts(instance, world):
-    assert instance.connector("github").usage.tools == []
+    assert instance.connectors.page("github").usage.tools == []
     a_run_calling(world, instance, "lead-8", ("list_pull_requests", True), ("list_pull_requests", True), ("create_pull_request", False))
-    u = instance.connector("github").usage
+    u = instance.connectors.page("github").usage
     got = {t.tool: (t.ok, t.ko, [(a.id, a.name) for a in t.agents]) for t in u.tools}
     assert got["list_pull_requests"][:2] == (2, 0) and got["create_pull_request"][:2] == (0, 1)
     assert got["list_pull_requests"][2][0][0] == "lead" and got["list_pull_requests"][2][0][1]
     assert u.since and len(u.days) == 30 and u.days[-1].ok == 2
-    page = instance.connector("github")
+    page = instance.connectors.page("github")
     assert (page.entry.ok, page.entry.ko) == (sum(x.ok for x in u.days), sum(x.ko for x in u.days)) == (2, 1)
-    assert SECRET not in instance.connector("github").model_dump_json()
+    assert SECRET not in instance.connectors.page("github").model_dump_json()
 
 
 @pytest.mark.proves("352:C5")
 def test_a_remote_server_says_its_kind_and_its_url_and_never_a_value(instance):
-    by = {e.server: e for e in instance.connectors().entries}
+    by = {e.server: e for e in instance.connectors.catalogue().entries}
     assert (by["github"].kind, by["ghost"].kind) == ("local", "")
-    page = instance.connector("notion")
+    page = instance.connectors.page("notion")
     assert (page.entry.kind, page.url, page.transport) == ("remote", "https://mcp.example.com/mcp", "http")
     assert page.headers == {"Authorization": "Bearer ${NOTION_TOKEN}"}  # the template, never the value
-    assert SECRET not in page.model_dump_json() and SECRET not in instance.connectors().model_dump_json()
+    assert SECRET not in page.model_dump_json() and SECRET not in instance.connectors.catalogue().model_dump_json()

@@ -1,6 +1,6 @@
 """boxes: what a card says of the boxes of a dag it holds (ADR 0025, D2 quater): their states from its deposits and its answers, what may be
 sent and rewritten, how a box sent is followed, and the one message the handler is told. Pure: the journal's lines are read by
-`journal.py`, which hands in what they say; `service.py` writes. The rule of a box's state is the module Artefact's (`dag_states`); this is
+`journal.py`, which hands in what they say; `Writing` writes. The rule of a box's state is the module Artefact's (`dag_states`); this is
 what the card does with it.
 
 A dag is deposited again whole, and its answers are the card's: an answer is written on the place of the deposit it was given on, and

@@ -180,40 +180,40 @@ def ids(links):
 
 def test_a_failed_server_names_its_agents_and_goes_with_a_connected_run(world):
     _, a = team(world, {"lead": 'mcp = ["github"]\n', "scout": 'mcp = ["github"]\n'}, '[github]\ncommand = "npx"\n')
-    assert a.connector_troubles().failed == []
+    assert a.connectors.troubles().failed == []
     run_of(world, a, "lead", (("github", "needs-auth"),))
-    (t,) = a.connector_troubles().failed
+    (t,) = a.connectors.troubles().failed
     assert (t.server, t.status, t.kind, ids(t.agents)) == ("github", "needs-auth", "local", ["lead"])
     run_of(world, a, "scout", (("github", "failed"),))
-    (t,) = a.connector_troubles().failed
+    (t,) = a.connectors.troubles().failed
     assert ids(t.agents) == ["lead", "scout"]
     run_of(world, a, "lead", (("github", "connected"),), "Encore.")
     run_of(world, a, "scout", (("github", "connected"),), "Encore.")
-    assert a.connector_troubles().failed == []
+    assert a.connectors.troubles().failed == []
 
 
 def test_an_undefined_server_goes_when_it_is_defined(world):
     root, a = team(world, {"lead": 'mcp = ["github", "ghost"]\n'}, '[github]\ncommand = "npx"\n')
-    t = a.connector_troubles()
+    t = a.connectors.troubles()
     assert [(x.server, x.status, ids(x.agents)) for x in t.undefined] == [("ghost", "undefined", ["lead"])]
     assert t.unreadable == ""
     (root / "mcp.toml").write_text('[github]\ncommand = "npx"\n[ghost]\ncommand = "x"\n')
-    assert a.connector_troubles().undefined == []
+    assert a.connectors.troubles().undefined == []
 
 
 def test_an_unreadable_file_leaves_every_named_server_undefined_and_says_why(world):
     _, a = team(world, {"lead": 'mcp = ["github"]\n'}, "[github\n")
-    t = a.connector_troubles()
+    t = a.connectors.troubles()
     assert [x.server for x in t.undefined] == ["github"] and t.unreadable.startswith("mcp.toml")
 
 
 def test_a_leak_goes_with_a_clean_strict_run(world):
     _, a = team(world, {"lead": 'mcp = ["github"]\n'}, '[github]\ncommand = "npx"\n')
     run_of(world, a, "lead", (("github", "connected"), ("claude.ai Gmail", "connected")))
-    (t,) = a.connector_troubles().undeclared
+    (t,) = a.connectors.troubles().undeclared
     assert (t.server, ids(t.agents)) == ("claude_ai_Gmail", ["lead"])
     run_of(world, a, "lead", (("github", "connected"),), "Encore.")
-    assert a.connector_troubles().undeclared == []
+    assert a.connectors.troubles().undeclared == []
 
 
 @pytest.mark.proves("352:C1")
@@ -221,8 +221,8 @@ def test_an_account_connector_nobody_defines_or_names_is_no_failure_but_stays_se
     _, a = team(world, {"lead": "", "scout": ""}, '[github]\ncommand = "npx"\n')
     run_of(world, a, "lead", (("claude.ai Gmail", "needs-auth"), ("claude.ai Notion", "failed")))
     run_of(world, a, "scout", (("claude.ai Gmail", "needs-auth"),))
-    assert a.connector_troubles().failed == []
-    found = a.connectors()
+    assert a.connectors.troubles().failed == []
+    found = a.connectors.catalogue()
     seen_ = {s.server: s for s in found.seen}
     assert {k: v.failed for k, v in seen_.items()} == {"claude_ai_Gmail": True, "claude_ai_Notion": True}
 
@@ -231,15 +231,15 @@ def test_an_account_connector_nobody_defines_or_names_is_no_failure_but_stays_se
 def test_a_defined_server_seen_failing_only_by_a_no_key_agent_is_a_failure(world):
     _, a = team(world, {"open": ""}, '[github]\ncommand = "npx"\n')
     run_of(world, a, "open", (("github", "failed"),))
-    (t,) = a.connector_troubles().failed
+    (t,) = a.connectors.troubles().failed
     assert (t.server, ids(t.agents)) == ("github", ["open"])
 
 
 def test_agents_with_no_key_are_counted_and_the_key_lowers_the_count(world):
     root, a = team(world, {"lead": "", "scout": "", "poet": 'harness = "vibe"\n', "tight": "mcp = []\n"})
-    assert ids(a.connector_troubles().unrestricted) == ["lead", "scout"]
+    assert ids(a.connectors.troubles().unrestricted) == ["lead", "scout"]
     (root / "agents" / "scout.toml").write_text("mcp = []\n")
-    assert ids(a.connector_troubles().unrestricted) == ["lead"]
+    assert ids(a.connectors.troubles().unrestricted) == ["lead"]
 
 
 @pytest.mark.proves("393:C7")
@@ -250,7 +250,7 @@ def test_an_agent_the_attention_names_carries_the_title_its_file_writes_and_none
         '[github]\ncommand = "npx"\n',
     )
     run_of(world, a, "lead", (("github", "failed"),))
-    t = a.connector_troubles()
+    t = a.connectors.troubles()
     (f,) = t.failed
     assert [(x.id, x.title, x.description) for x in f.agents] == [("lead", "Cheffe", "Mène.")]
     assert [(x.id, x.title, x.description) for x in t.unrestricted] == [("open", "", ""), ("plain", "Libre", "")]
@@ -258,12 +258,12 @@ def test_an_agent_the_attention_names_carries_the_title_its_file_writes_and_none
 
 def test_vibe_has_no_trouble(world):
     _, a = team(world, {"poet": 'harness = "vibe"\nmcp = ["ghost"]\n'}, "")
-    t = a.connector_troubles()
+    t = a.connectors.troubles()
     assert (t.failed, t.undeclared, t.undefined, t.unrestricted) == ([], [], [], [])
 
 
 def test_a_mixed_instance_is_told_whole(world):
-    """Characterisation: the whole `connector_troubles()` of a ledger that mixes every kind, frozen before the attention became a
+    """Characterisation: the whole `connectors.troubles()` of a ledger that mixes every kind, frozen before the attention became a
     projection of the catalogue."""
     _, a = team(
         world,
@@ -279,7 +279,7 @@ def test_a_mixed_instance_is_told_whole(world):
     run_of(world, a, "lead", (("github", "needs-auth"), ("claude.ai Gmail", "connected")))
     run_of(world, a, "scout", (("github", "failed"), ("linear", "failed")))
     run_of(world, a, "open", (("github", "failed"),))
-    assert a.connector_troubles().model_dump() == {
+    assert a.connectors.troubles().model_dump() == {
         "failed": [
             {
                 "server": "github",
@@ -320,7 +320,7 @@ def test_a_mixed_instance_is_told_whole(world):
 def test_an_unreadable_file_is_told_whole(world):
     """Characterisation: the same, with `mcp.toml` unreadable."""
     _, a = team(world, {"lead": 'mcp = ["github"]\n', "open": "", "poet": 'harness = "vibe"\n'}, "[github\n")
-    assert a.connector_troubles().model_dump() == {
+    assert a.connectors.troubles().model_dump() == {
         "failed": [],
         "undeclared": [],
         "undefined": [
@@ -339,11 +339,11 @@ def test_an_unreadable_file_is_told_whole(world):
 
 def test_an_absent_variable_is_no_trouble_of_the_attention(world):
     root, a = team(world, {"lead": 'mcp = ["github"]\n'}, '[github]\ncommand = "npx"\nenv = ["GITHUB_TOKEN"]\n')
-    before = a.connector_troubles().model_dump()
+    before = a.connectors.troubles().model_dump()
     assert not (root / ".env.local").exists()
     assert (before["failed"], before["undefined"]) == ([], [])
     (root / ".env.local").write_text("GITHUB_TOKEN=x\n")
-    assert a.connector_troubles().model_dump() == before
+    assert a.connectors.troubles().model_dump() == before
 
 
 # what an agent without a key loses when a key is written: the plan of the passage to strict
@@ -409,17 +409,17 @@ def test_the_mode_of_a_key_is_the_brick_s_word_in_every_view(world):
 def test_a_url_table_changed_since_its_login_fails_as_a_remote_one_the_next_run(world):
     root, a = team(world, {"lead": 'mcp = ["notion"]\n'}, '[notion]\nurl = "https://mcp.notion.com/mcp"\n')
     run_of(world, a, "lead", (("notion", "connected"),))
-    assert a.connector_troubles().failed == []
+    assert a.connectors.troubles().failed == []
     (root / "mcp.toml").write_text('[notion]\nurl = "https://mcp.notion.com/other"\n')  # the token is keyed by the url (ADR 0098, M2b)
     run_of(world, a, "lead", (("notion", "needs-auth"),), "Encore.")
-    (t,) = a.connector_troubles().failed
+    (t,) = a.connectors.troubles().failed
     assert (t.server, t.status, t.kind, t.connectable) == ("notion", "needs-auth", "remote", True)
-    assert [e.connectable for e in a.connectors().entries if e.server == "notion"] == [True]
+    assert [e.connectable for e in a.connectors.catalogue().entries if e.server == "notion"] == [True]
 
 
 def test_the_connectors_of_the_account_are_named_even_when_no_run_called_them(world):
     _, a = team(world, {"lead": ""}, '[github]\ncommand = "npx"\n')
     run_of(world, a, "lead", (("claude.ai Gmail", "connected"), ("github", "connected")))
-    [gmail] = a.connectors().seen  # neither defined nor called: the account's all the same, github being the instance's
+    [gmail] = a.connectors.catalogue().seen  # neither defined nor called: the account's all the same, github being the instance's
     assert (gmail.server, gmail.source, gmail.ok, gmail.failed, ids(gmail.agents)) == ("claude_ai_Gmail", "claude.ai", 0, False, ["lead"])
     assert a.agent(gmail.agents[0].id).connectors.idle == ["claude_ai_Gmail", "github"]

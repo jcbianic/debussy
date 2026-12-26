@@ -243,7 +243,7 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
         '[[repositories]]\nid = "app"\nrepository = "acme/b"\ndefault = true\n[[recipes]]\nid = "serve"\nrun = "true"\n'
         '[lots]\nsteward = "card-handler"\n',  # a lot's conversations: the post's agent is read
     )
-    world.boards.lot("b", SetLot(name="1.0"))
+    world.boards.lots.set("b", SetLot(name="1.0"))
     world.clone("b")
     subprocess.run(
         ["git", "init", "-q", str(demo_folder)], check=True
@@ -349,7 +349,7 @@ def test_what_a_kept_answer_looks_at_the_mark_looks_at_too(tmp_path, monkeypatch
     monkeypatch.setattr(door, "SCRYPT", (2**4, 8, 1))
     s.directors.found("alice", "Alice", "un mot de passe assez long")
     card = d.cards.create(NewCard(title="Un tableau", board="bd00zz"), alice)
-    d.boards.lot("bd00zz", SetLot(name="1.0"))
+    d.boards.lots.set("bd00zz", SetLot(name="1.0"))
     d.assignments.tell(AssignmentTell(name="talk-1", text="salut", birth=Birth(role="b158ev", owner="director", thread="talk")), alice)
     ids = {
         "agents": "b158ev",
@@ -410,7 +410,7 @@ def test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_n
     )  # a gesture makes the draft's worktree: a read does not
     d = r.world.debussy_for(r.settings)
     write_agent(r.root / "agents", "x")  # an agent, so that its page can be
-    r.world.boards.lot("x", SetLot(name="1.0"))
+    r.world.boards.lots.set("x", SetLot(name="1.0"))
     lot = "/boards/x/lots/1.0/conversations"  # a lot's conversations name the post's agent from the same files
     marked = [*(url.format("x") for url in MARKED), lot]
     with TestClient(create_app(d, sweep_every=0, update_every=0, watch_every=0)) as client:

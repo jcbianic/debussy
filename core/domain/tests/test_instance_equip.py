@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from conftest import cloned, committed
-from debussy.agent.templates import Templates
 from debussy.ids import Ids
 from debussy.instance.scaffold import init
 from debussy.kernel.caller import DIRECTOR, engine
@@ -46,7 +45,7 @@ def keeper(world, tmp_path, remote):
 
     world.library.file = here / "library.toml"
     world.fonds(tmp_path / "rt", fetch)
-    world.assignments._templates = Templates(
+    world.play_templates(
         here / "agents",
         Ids(world.ledger),
         runtime=tmp_path / "rt",

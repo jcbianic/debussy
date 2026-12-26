@@ -22,7 +22,7 @@ def born(world, role, owner, thread, name):
 
 def said(world, owners):
     """The label of what each of these owners holds, by owner."""
-    return {o: c.label for o, c in world.assignments.labels(owners).items()}
+    return {o: c.label for o, c in world.assignments.chains.labels(owners).items()}
 
 
 def test_a_stage_steward_reads_its_agent_what_it_holds_and_its_board(world):
@@ -107,7 +107,7 @@ def test_a_delegation_says_the_card_it_works_for_whatever_the_depth_and_who_aske
         deep.id: f"Satie · #{n} Panier",
     }
     key = world.assignments.get("deep").assignment.key
-    assert world.assignments.labels([key]) == {key: Called(f"Satie · #{n} Panier", "Satie", "Rameau", f"card:{n}", "Panier")}
+    assert world.assignments.chains.labels([key]) == {key: Called(f"Satie · #{n} Panier", "Satie", "Rameau", f"card:{n}", "Panier")}
     shown = {s.name: (s.for_name, s.place, s.place_name) for s in world.sessions.find(archived=None)}
     assert shown["top"] == ("", f"card:{n}", "Panier") and shown["deep"] == ("Rameau", f"card:{n}", "Panier")
     assert {s.name for s in world.sessions.list(query="panier", archived=None).sessions} == {
@@ -133,7 +133,7 @@ def test_a_stage_stewards_mission_carries_the_label_of_the_state_it_keeps(world)
     assert found == {"kept": ("Boutique", "Atterrissage"), "gone": ("Boutique", "")}
 
 
-# Non-regression of `Assignments.labels`: the same dictionary whatever the way the missions are read.
+# Non-regression of `Chains.labels`: the same dictionary whatever the way the missions are read.
 
 
 def test_labels_leaves_out_what_is_not_a_known_mission(world):
@@ -154,13 +154,13 @@ def test_labels_gives_one_entry_for_a_repeated_owner_and_says_where_a_mission_si
     born(world, verdi, f"board:{board.id}", "steward", "steward-lp")
     keys = [world.assignments.get(n).assignment.key for n in ("stage-lp-landing", "steward-lp")]
     asked: list[list[str]] = []
-    real = world.assignments._places
+    real = world.assignments.chains._places
 
     def spy(owners):
         asked.append(list(owners))
         return real(owners)
 
-    monkeypatch.setattr(world.assignments, "_places", spy)
+    monkeypatch.setattr(world.assignments.chains, "_places", spy)
     got = said(world, [keys[0], keys[1], keys[0]])
     assert got == {keys[0]: "Verdi · steward d'étape landing · Debussy", keys[1]: "Verdi · steward · Debussy"}
     assert len(asked) == 1
@@ -203,13 +203,13 @@ def test_labels_asked_from_within_its_own_calculation_answers_nothing(world, mon
     born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lr-landing")
     key = world.assignments.get("stage-lr-landing").assignment.key
     inner: list[dict[str, str]] = []
-    real = world.assignments._places
+    real = world.assignments.chains._places
 
     def reentrant(owners):
         inner.append(said(world, [key]))
         return real(owners)
 
-    monkeypatch.setattr(world.assignments, "_places", reentrant)
+    monkeypatch.setattr(world.assignments.chains, "_places", reentrant)
     assert said(world, [key]) == {key: "Verdi · steward d'étape landing · Debussy"}
     assert inner == [{}]
 
@@ -247,7 +247,7 @@ def test_the_players_of_sessions_are_the_agents_that_play_them_and_where_they_wo
     world.sessions.tell(Tell(name="demo", text="bonjour", start=Start(cwd=".")), DIRECTOR)
     demo = world.sessions.get("demo").session
     world.sessions.archive(top.id, DIRECTOR)
-    found = world.assignments.players([top.id, sub.id, demo.id, "no-such-session"], placed=True)
+    found = world.assignments.chains.players([top.id, sub.id, demo.id, "no-such-session"], placed=True)
     assert {id: (p.persona.name, p.place, p.place_name) for id, p in found.items()} == {
         top.id: ("Verdi", f"card:{n}", "Panier"),
         sub.id: ("Rameau", f"card:{n}", "Panier"),

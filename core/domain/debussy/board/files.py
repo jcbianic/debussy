@@ -8,29 +8,12 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from debussy.kernel.errors import invalid
-from debussy.library import Declared, Upstream
 
 FOLDER = "boards"
 SUFFIX = ".toml"
-SOURCE = "boards"
-LIMIT = 256 * 1024
-WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
-
-
-def declared(up: Upstream) -> Declared:
-    """The kind `board` declared on `up`: what a source offers of it is counted there, whoever asks (copied, never pinned in place)."""
-    return up.declare(
-        "board",
-        check=lambda name: name,  # a line names the board by its emitted id, not a word
-        only="seul le Directeur tire un board dans l'instance (ADR 0093, D5)",
-        files=(SOURCE, WORD),
-        looks_for="board (boards/)",
-        limit=LIMIT,
-    )
 
 
 class BoardFiles:

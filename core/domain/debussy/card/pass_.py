@@ -1,24 +1,27 @@
 """The engine's pass, in the brick Card: what a pass reads of the ledger and the board's rules to decide who works, who waits and what
-is due: the board's line (`Pass.line`: its capacity held against its cards; `turns`, `lines`, pure), a card's handler started (`start`) and how it is addressed (`handler`,
-`address`, `repositories_brief`). `Cards` owns the verbs and the order of the pass (`Cards.sweep`) and asks this for each step. Not exported by the brick: `Cards` alone uses it.
+is due: the board's line (`Pass.line`: its capacity held against its cards), a card's handler started (`start`), how it is addressed (`handler`,
+`address`), whether it is at work (`at_work`) and what it is told (`tells`, `tell_handler`). It stands above `Activity`, which
+says what may be due to each card (`due`), what the cards do (`activity`) and who has a place (`turns`, `lines`). Not exported by the brick: `Cards`
+and the interfaces it holds alone use it.
 Its decisions read the ledger alone, but for refusals (the pause): `run` runs again only once the ledger's mark moved (`Settled`, ADR 0087 D7)."""
 
 from __future__ import annotations
 
 import builtins
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, Reach, Tuning
+from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth, Tuning
 from debussy.card import journal as j
 from debussy.card import model as d
+from debussy.card.activity import Activity
 from debussy.card.board import Board as Boards
 from debussy.card.board import Posting, Rules
-from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, followed, orphaned, owing, reunited, woken
+from debussy.card.model import MAX_DELEGATION_DEPTH, CardEntry, Summons, Wake, announced, followed, orphaned, owing, reunited, woken
 from debussy.card.store import CardStore
 from debussy.card.views import Released
-from debussy.cycle import Cycles, Facts
+from debussy.cycle import Blocker, Cycles
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
@@ -27,7 +30,6 @@ from debussy.kernel.sqlite import Settled
 from debussy.session import Attachment, Told
 from debussy.worksite import Worksites
 
-MAX_DELEGATION_DEPTH = 8
 ASIDE = "carte en pause : ce message est gardé et sera dit à son handler à la reprise"
 
 
@@ -39,22 +41,21 @@ class Pass:
         agents: Assignments,
         boards: Boards,
         journals: Journal,
+        activity: Activity,
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        mothers: Callable[[str, Cycles], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]], tuple[int, ...]]]],
-        owing: Callable[[str, Cycles, Sequence[CardEntry]], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, int]]]]],
         clock: Callable[[], str],
         media: Path,
         worksite: Worksites,
         mark: Callable[[], str],
     ):
         """`mark`: where the ledger stands (`Ledger.mark`), what `run` reads to run again only once it moved; `wake`: whom a card
-        entering a state of a board is told to, if anyone (the composition root's);
-        `mothers`: the live parent or blocked cards of a board, each with the gates open now that read its linked cards and the blockers it lost."""
+        entering a state of a board is told to, if anyone (the composition root's); `activity`: what is due to the cards and what they are
+        doing, the same instance as the pages'."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake = journals, cycle_for, wake
-        self._mothers, self._owing = mothers, owing
+        self._activity = activity
         self._clock = clock
         self._media = Media(media)
         self._worksite = worksite
@@ -84,73 +85,17 @@ class Pass:
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
             aside = self._store.paused(c.id for c in live)
-        reach = self._agents.reach([f"card:{c.id}" for c in live], MAX_DELEGATION_DEPTH, labelled=False)  # who works: no label shown
-        turns = self.turns(
-            self._boards.capacity(board), self._boards.paused(board), cycles, live, reach, aside, {o: x.below() for o, x in reach.items()}
+        reach = self._agents.chains.reach([f"card:{c.id}" for c in live], MAX_DELEGATION_DEPTH, labelled=False)  # who works: no label shown
+        turns = self._activity.turns(
+            self._boards.pace.capacity(board),
+            self._boards.pace.paused(board),
+            cycles,
+            live,
+            reach,
+            aside,
+            {o: x.below() for o, x in reach.items()},
         )
         return turns, {c.id: c for c in live}
-
-    @staticmethod
-    def turns(
-        capacity: int,
-        paused: bool,
-        cycles: Cycles,
-        cards: Sequence[CardEntry],
-        assignments: Mapping[str, Reach],
-        aside: Iterable[int] = (),
-        below: Mapping[str, Sequence[Lent]] = {},
-    ) -> d.Turns:
-        """`capacity` held against `cards` (`assignments`: those each card owns, by owner), a `paused` board giving no place: a card at an
-        end state, put `aside` by the Director (it neither works nor waits: ADR 0059) or whose type gives no handler holds no place; one whose handler has a session works (or has a sub-session with
-        a message waiting) or has a delegation at work (`below`: the sessions of the delegations under each card, owned by assignments, in no
-        session's tree); the others wait, the oldest first."""
-        ends = {s.id for s in cycles.cards.states if s.end}
-        gives: dict[str, bool] = {}
-        away = set(aside)
-        active: list[int] = []
-        waiting: list[int] = []
-        for c in sorted(cards, key=lambda c: c.id):
-            if (
-                c.state in ends
-                or c.id in away
-                or not gives.setdefault(c.type, cycles.cards.type_of(Facts(type=c.type)).handler is not None)
-            ):
-                continue
-            if (current := assignments[f"card:{c.id}"].current()) is None:
-                waiting.append(c.id)
-            elif current.busy or current.pending or any(s.busy for s in below.get(f"card:{c.id}", ())):
-                active.append(c.id)
-        return d.Turns(capacity, tuple(active), tuple(waiting), paused)
-
-    @staticmethod
-    def lines(
-        capacities: Mapping[str, int],
-        pauses: Mapping[str, str],
-        cards: Sequence[CardEntry],
-        aside: Iterable[int] = (),
-        resumed: Mapping[int, str] | None = None,
-    ) -> dict[str, d.StateLine]:
-        """The board's capacities and pauses for its states held against `cards` (those not archived): who has a place at each state
-        that has a limit or is paused, who is in line. A card put aside (`aside`) is in no line; one resumed enters its line at the
-        time of its resumption (`resumed`, by card), never ahead of those that took its place (ADR 0059, D5)."""
-        away, back = set(aside), resumed or {}
-        return {
-            s: d.lined(
-                capacities.get(s, 0),
-                [(c.id, max(c.state_at, back.get(c.id, ""))) for c in cards if c.state == s and c.id not in away],
-                pauses.get(s, ""),
-            )
-            for s in {*capacities, *pauses}
-        }
-
-    def resumptions(self, cards: Iterable[CardEntry]) -> dict[int, str]:
-        """When each of `cards` was last resumed, if ever: read from its journal, under the lock."""
-        owners = {d.owner(c.id): c.id for c in cards}
-        if not owners:
-            return {}
-        with self._lock:
-            last = self._journals.last(list(owners), ("resumed",))
-        return {owners[o]: e.at for o, e in last.items()}
 
     def workplace(self, c: CardEntry) -> tuple[str, str, str]:
         """Where the card's handler works and what it is told of its board's repositories, read with the lock released (ADR 0075, D3,
@@ -244,6 +189,13 @@ class Pass:
         """The card's handler: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""
         return self._agents.owned_by([f"card:{card}"])[f"card:{card}"].assignment()
 
+    def at_work(self, c: CardEntry) -> bool:
+        """Whether the card's handler or one of its delegations is at work (a session that waits for a place is not): what the relief and the merge of a
+        pull request both refuse. The one place that says it."""
+        handler = self.handler(c.id)
+        below = self._agents.chains.reach([f"card:{c.id}"], MAX_DELEGATION_DEPTH)[f"card:{c.id}"].below()
+        return bool(handler and handler.working) or any(s.busy for s in below)
+
     def run(self) -> Released:
         """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
         where the board has a place, each as the handler its rules give it (a refusal, the pause, leaves the card in line for the
@@ -276,7 +228,7 @@ class Pass:
     def announce(self, board: str, caller: Caller) -> None:
         """Each card in line at a state of the board is told once, by its handler's messages, its rank and who holds the place; one
         that has been told it waits and has a place now is told it is its turn. Idempotent: the pass and a move ask it."""
-        capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
+        capacities, pauses = self._boards.pace.state_capacity(board), self._boards.pace.state_pause(board)
         with self._lock:
             told = self._store.told_on("line", board)
             left = {s: 0 for s, _ in told.values()}  # a state whose limit or pause was lifted still owes its cards in line their turn
@@ -285,7 +237,7 @@ class Pass:
                 return
             live = self._store.listed(board=board, state={*both, *pauses})  # the cards of the lines alone, not the board's
             aside = self._store.paused(c.id for c in live)  # told nothing: a later pass tells it once it resumes
-        lines = self.lines(both, pauses, live, aside, self.resumptions(live))
+        lines = self._activity.lines(both, pauses, live, aside, self._activity.resumptions(live))
         self.deliver(announced({c.id: c for c in live}, lines, told, aside), caller)
 
     def deliver(self, summons: Sequence[Summons], caller: Caller) -> None:
@@ -348,6 +300,45 @@ class Pass:
         with self._lock:
             return self._store.sub_links(board)
 
+    def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]], tuple[int, ...]]]:
+        """The live cards of the board (not at an end) with a sub-card not archived or a card that blocks them, each with the gates open now
+        that read those (`CycleRules.reunion`); a gate that reads no sub-card only when the blockers opened it (`_opened`), and the blockers
+        it has lost (`CycleRules.lost`). What each says is `Activity.due`'s: a card that did not move is not read again."""
+        ends = [s.id for s in cycles.cards.states if s.end]
+        with self._lock:
+            live = self._store.listed(board=board, outside=ends, ids=self._store.linked(board))
+        due = self._activity.due(cycles, live) if live else {}
+        out = []
+        for c in live:
+            read = due[c.id]
+            gates = [
+                (s + link, label, what)
+                for s, label, what, named in read.gates
+                if (link := self._opened(c, read.linked.blockers, named, cycles)) is not None
+            ]
+            if gates or read.lost:
+                out.append((c, gates, read.lost))
+        return out
+
+    def _opened(self, c: CardEntry, blockers: Sequence[Blocker], named: Sequence[str], cycles: Cycles) -> str | None:
+        """Whether an open gate of `c` is to be told (None: not): always for one that reads its sub-cards (`named` empty), else only when
+        the cards that block it arrived after its last own line (`arrived_since`). What it answers marks the gate told: the line of the last
+        link posed on the card, at its birth or later (`""` without one), so a gate a later link closed again is told again."""
+        if not named:
+            return ""
+        owner = d.owner(c.id)
+        with self._lock:
+            own = self._journals.of_each([owner], ("state", "decision", "reply", "artifact", "block"))[owner]
+            theirs = self._journals.of_each([d.owner(b.number) for b in blockers], ("state",))
+
+        def lifts(x: str) -> Callable[[str], bool]:
+            return lambda state: x in cycles.cards.blockers([(0, state, False)])[0].reached
+
+        if not any(d.arrived_since(own, theirs.values(), lifts(x)) for x in named):
+            return None
+        link = max((e.id or 0 for e in own if e.kind == "block" and e.data.get("on") == "yes"), default=0)
+        return f"+{link}" if link else ""
+
     def untold(self, mother: CardEntry) -> None:
         """The gates of `mother` that read its sub-cards are no more said told: with a new one, each is news when it opens again. Those
         the cards that block it open alone stay said (card 641). In the caller's transaction."""
@@ -374,6 +365,23 @@ class Pass:
             aside = self._store.paused(c.id for c, _ in found)
         self.deliver(owing(found, told, aside), caller)
 
+    def _owing(
+        self, board: str, cycles: Cycles, cards: Sequence[CardEntry]
+    ) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, int]]]]:
+        """The cards among `cards` that owe a piece (`CycleRules.owed`), are not put aside nor told it already at its key (`owed_key`), and
+        are at rest (`idle`, by the one reading of activity), each with what it owes: what a handler at rest is told once (card 461). What
+        is owed reads the journal and the deposits alone (`Activity.due`: of the cards that moved), so it is read first for every card; the
+        activity, for the cards left (at rest: none). A piece never deposited (line 0) is not told: nothing of the journal made it stale, and a
+        card that never started would be woken beyond its board's capacity."""
+        owes = {n: [*x.owed] for n, x in self._activity.due(cycles, cards).items() if x.owed}
+        if not owes:
+            return []
+        with self._lock:
+            told, aside = self._store.told("owed", owes), self._store.paused(owes)
+        fresh = [c for c in cards if c.id in owes and c.id not in aside and told.get(c.id) != d.owed_key(c, owes[c.id])]
+        doing = self._activity.activity(board, cycles, fresh).activity if fresh else {}
+        return [(c, owes[c.id]) for c in fresh if doing[c.id].word == "idle"]
+
     def tell_handler(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
         """`text` told to the card's handler as it is, adding nothing, unless it is the caller or there is none: what the
         telling came to (`Told.outcome`, empty: not told) and why (a refusal, a hold). The journal stays the truth."""
@@ -388,6 +396,11 @@ class Pass:
             self._settled.refused()  # the pause, an agent's file that does not read: the pass tells it again
             return "", err.why
         return told.outcome, told.why
+
+    def tells(self, c: CardEntry, text: str, caller: Caller) -> None:
+        """What follows a change, told to the card's handler; nothing to say, nothing told."""
+        if text:
+            self.tell_handler(c, text, caller)
 
     def tell_asker(self, c: CardEntry, route: d.Route, text: str, caller: Caller) -> tuple[str, str]:
         """`text` told to whom `route` names, as `tell_handler` tells the handler (what it came to, and why not): the stage steward of

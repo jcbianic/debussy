@@ -1,4 +1,4 @@
-"""What a session of an agent costs, through `Assignments.costs`: a session alone, counted whole on the day it started, in a window
+"""What a session of an agent costs, through `AgentTrace.costs`: a session alone, counted whole on the day it started, in a window
 of days, of the assignments of one version; and the pure distribution and series under it."""
 
 import pytest
@@ -70,7 +70,7 @@ def declare(world, text):
 
 def costs(world, **window: str | int) -> AgentCosts:
     world.at = "2026-11-12T10:00:00Z"
-    got: AgentCosts = world.assignments.costs("lead", **window)
+    got: AgentCosts = world.assignments.trace.costs("lead", **window)
     return got
 
 
@@ -156,7 +156,7 @@ def test_an_agent_the_sessions_of_which_started_nothing_in_the_window_reads_zero
     assert (got.sessions.count, got.sessions.mean_usd, got.sessions.histogram, got.series) == (0, 0.0, [], [])
     for id in ("nobody", "Bad Id"):
         with pytest.raises(DomainError) as e:
-            world.assignments.costs(id)
+            world.assignments.trace.costs(id)
         assert e.value.kind in ("not_found", "invalid")
 
 

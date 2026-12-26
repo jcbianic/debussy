@@ -74,7 +74,7 @@ def test_a_card_told_it_waits_is_told_its_turn_once_it_has_a_place():
 
 def test_a_summons_is_proved_only_once_told_and_the_next_pass_tells_what_the_pause_refused(world):
     world.define("land", LANDING)
-    world.boards.set_capacity("land", SetCapacity(value=1, state="landing"))
+    world.boards.pace.set_capacity("land", SetCapacity(value=1, state="landing"))
     a, b = (world.cards.create(NewCard(title="Une carte", board="land")).id for _ in range(2))
     world.cards.set(str(a), Change.to_state("landing"))
     world.paused = True

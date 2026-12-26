@@ -184,7 +184,7 @@ def test_a_delegation_s_job_is_on_its_card_and_another_card_s_is_not(jobs):
 
 
 def job_rows(w, c):
-    return [r for p in w.cards.timeline(c).phases for r in p.rows if r.kind == "job"]
+    return [r for p in w.cards.trace.timeline(c).phases for r in p.rows if r.kind == "job"]
 
 
 def test_the_timeline_keeps_a_job_that_ended(jobs):
@@ -198,7 +198,7 @@ def test_the_timeline_keeps_a_job_that_ended(jobs):
     (row,) = job_rows(jobs, c)
     assert (row.job, row.status, row.code, row.open, row.friction, row.long_queue) == (asked.id, "failed", 1, False, True, False)
     assert row.at == asked.requested_at
-    assert jobs.cards.timeline(c).friction[0].kind == "job_failed"
+    assert jobs.cards.trace.timeline(c).friction[0].kind == "job_failed"
     assert FAULTS == []  # the history was read with the ledger's lock released
 
 
@@ -235,7 +235,7 @@ def test_placing_ten_jobs_of_sub_sessions_reads_the_ledger_no_more_than_placing_
         jobs.sessions.tell(Tell(name=f"aide-{n}", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
         owners.append(mine_of(jobs, f"aide-{n}"))
     first = jobs.queue.submit(["debussy", "test"], "/w", owners[0])
-    jobs.cards.get(c)  # what is judged of the card is kept from its first read (`Reading`): both reads below find it so
+    jobs.cards.get(c)  # what is judged of the card is kept from its first read (`Activity`): both reads below find it so
     with jobs.ledger.metered() as one:
         assert [j.id for j in jobs.cards.get(c).activity.jobs] == [first.id]
     rest = [jobs.queue.submit(["debussy", "test"], "/w", o).id for o in owners[1:]]

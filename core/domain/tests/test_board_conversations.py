@@ -24,7 +24,7 @@ def test_a_working_board_gives_its_steward_s_and_its_recruits_conversations_with
     world.define("b", team("Deux"))
     world.define("c", team("Trois"))
     steward(world, "b")
-    world.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
+    world.boards.recruits.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     steward(world, "c")
     found = world.boards.conversations()
     assert sorted((c.kind, c.board, c.board_name, c.assignment.thread) for c in found) == [

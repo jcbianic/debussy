@@ -1,4 +1,4 @@
-"""What a card cost and how that splits (`Cards.cost`): by who worked, by model and by phase, each adding up to one total; the
+"""What a card cost and how that splits (`Cards.trace.cost`): by who worked, by model and by phase, each adding up to one total; the
 delegations below its handler one line per agent delegated to; what belongs to no card never imputed to it. Through the
 interface, on an in-memory ledger; the handler is the session `card-<n>`, the delegations are made up on its assignment."""
 
@@ -76,7 +76,7 @@ def card(world):
 
 
 def test_a_card_splits_its_cost_by_who_worked_one_line_per_agent_delegated_to(world, card):
-    got = world.cards.cost(str(card))
+    got = world.cards.trace.cost(str(card))
     assert [(p.part, p.agent, p.count, p.cost_usd) for p in got.parts] == [
         ("handler", "card-handler", 1, 4.0),
         ("delegation", "ravel", 1, 1.0),
@@ -86,16 +86,16 @@ def test_a_card_splits_its_cost_by_who_worked_one_line_per_agent_delegated_to(wo
 
 
 def test_the_three_splits_add_up_to_the_total_and_the_handlers_share_is_the_cards_activity(world, card):
-    got = world.cards.cost(str(card))
+    got = world.cards.trace.cost(str(card))
     assert sum(m.cost_usd for m in got.models) == pytest.approx(got.total_usd)
     assert sum(f.cost_usd for f in got.families) == pytest.approx(got.total_usd)
     assert sum(p.cost_usd for p in got.phases) == pytest.approx(got.total_usd)
     assert got.parts[0].cost_usd == 4.0  # the handler's share: the activity's cost is the card's, delegations in
-    assert world.cards.timeline(str(card)).cost_usd == pytest.approx(got.total_usd)
+    assert world.cards.trace.timeline(str(card)).cost_usd == pytest.approx(got.total_usd)
 
 
 def test_by_model_the_served_one_first_then_the_asked_for_estimated_and_grouped_in_families(world, card):
-    got = world.cards.cost(str(card))
+    got = world.cards.trace.cost(str(card))
     assert [(m.model, m.family, m.cost_usd, m.estimated) for m in got.models] == [
         ("claude-opus-5-5", "opus", 3.0, False),
         ("sonnet", "sonnet", 1.75, True),  # the delegations' runs said nothing: the model their sessions asked for stands in
@@ -106,8 +106,8 @@ def test_by_model_the_served_one_first_then_the_asked_for_estimated_and_grouped_
 
 def test_by_phase_it_reads_the_timeline_it_does_not_compute_it_again(world, card):
     world.at = "2026-11-08T10:30:00Z"
-    got = world.cards.cost(str(card))
-    told = world.cards.timeline(str(card))
+    got = world.cards.trace.cost(str(card))
+    told = world.cards.trace.timeline(str(card))
     assert [(p.state, p.label, p.cost_usd) for p in got.phases] == [(p.state, p.label, p.cost_usd) for p in told.phases]
 
 
@@ -118,15 +118,15 @@ def test_what_is_owned_by_another_card_or_by_no_card_is_never_imputed(world, car
     free = world.sessions.tell(Tell(name="libre", text="x", start=Start(cwd="/w")))
     world.agent.finish(free.run, cost=7.0)
     world.sessions.sweep()
-    assert world.cards.cost("1").total_usd == pytest.approx(5.75)
-    assert world.cards.cost("2").total_usd == pytest.approx(9.0)
+    assert world.cards.trace.cost("1").total_usd == pytest.approx(5.75)
+    assert world.cards.trace.cost("2").total_usd == pytest.approx(9.0)
 
 
 def test_a_session_given_to_the_card_by_hand_is_a_part_of_its_own(world, card):
     helper = world.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"card:{card}", cwd="/w")))
     world.agent.finish(helper.run, cost=2.0)
     world.sessions.sweep()
-    got = world.cards.cost(str(card))
+    got = world.cards.trace.cost(str(card))
     assert [(p.part, p.agent, p.count, p.cost_usd) for p in got.parts][-1] == ("direct", "", 1, 2.0)
     assert got.total_usd == pytest.approx(7.75)
     assert sum(m.cost_usd for m in got.models) == pytest.approx(got.total_usd)
@@ -135,10 +135,10 @@ def test_a_session_given_to_the_card_by_hand_is_a_part_of_its_own(world, card):
 def test_a_card_with_no_cost_says_zeros(world):
     world.define("costs", BOARD)
     world.cards.create(NewCard(title="Une carte", board="costs"))
-    got = world.cards.cost("1")
+    got = world.cards.trace.cost("1")
     assert got.total_usd == 0 and [(p.part, p.cost_usd) for p in got.parts] == [("handler", 0.0)]
     assert got.models == [] and got.families == []
-    assert world.cards.cost("1").card == 1
+    assert world.cards.trace.cost("1").card == 1
 
 
 def test_runs_that_say_the_cumulative_are_added_once_by_the_card_its_parts_models_and_phases(world):
@@ -160,7 +160,7 @@ def test_runs_that_say_the_cumulative_are_added_once_by_the_card_its_parts_model
     again = world.assignments.tell(AssignmentTell(name="rev", text="encore"))
     world.agent.finish(again.run, cost=0.4)
     world.sessions.sweep()
-    got = world.cards.cost(str(n))
+    got = world.cards.trace.cost(str(n))
     assert [(p.part, p.agent, p.count, p.cost_usd) for p in got.parts] == [
         ("handler", "card-handler", 1, 3.0),
         ("delegation", "ravel", 1, 1.0),
@@ -176,7 +176,7 @@ def test_a_card_costs_the_same_in_its_activity_its_stats_and_its_cost(world, car
     helper = world.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"card:{card}", cwd="/w")))
     world.agent.finish(helper.run, cost=2.0)
     world.sessions.sweep()
-    total = world.cards.cost(str(card)).total_usd  # the handler 4, a delegation 1.75, a session by hand 2
+    total = world.cards.trace.cost(str(card)).total_usd  # the handler 4, a delegation 1.75, a session by hand 2
     assert total == pytest.approx(7.75)
     assert world.cards.get(str(card)).activity.cost_usd == pytest.approx(total)
     assert world.cards.reads.on_board("costs").columns[0].states[0].cards[0].activity.cost_usd == pytest.approx(total)
@@ -200,17 +200,17 @@ def mother(world, card):
 
 
 def test_a_mother_costs_its_sub_cards_too(world, mother):
-    got = world.cards.cost(str(mother))
+    got = world.cards.trace.cost(str(mother))
     assert [(p.part, p.agent, p.count, p.cost_usd) for p in got.parts][-1] == ("sub-cards", "", 2, 3.5)
     assert got.total_usd == pytest.approx(9.25)
     assert world.cards.get(str(mother)).activity.cost_usd == pytest.approx(9.25)
-    assert world.cards.cost("2").total_usd == pytest.approx(1.0)
+    assert world.cards.trace.cost("2").total_usd == pytest.approx(1.0)
     assert world.cards.get("2").activity.cost_usd == pytest.approx(1.0)
-    assert world.cards.timeline(str(mother)).cost_usd == pytest.approx(5.75)  # its own work: not aligned with its cost
+    assert world.cards.trace.timeline(str(mother)).cost_usd == pytest.approx(5.75)  # its own work: not aligned with its cost
 
 
 def test_a_mother_s_parts_models_and_families_add_up_to_its_total(world, mother):
-    got = world.cards.cost(str(mother))
+    got = world.cards.trace.cost(str(mother))
     assert sum(p.cost_usd for p in got.parts) == pytest.approx(got.total_usd)
     assert sum(m.cost_usd for m in got.models) == pytest.approx(got.total_usd)
     assert sum(f.cost_usd for f in got.families) == pytest.approx(got.total_usd)

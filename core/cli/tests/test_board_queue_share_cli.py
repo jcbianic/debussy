@@ -9,7 +9,7 @@ def test_the_share_is_read_set_lifted_and_said_as_json(world, cli):
     world.add_board("alpha", "todo", "shipped")
     assert cli("board", "queue-share", "--id", "alpha").output.strip() == "queue share alpha: none (only the instance's cap)"
     assert cli("board", "queue-share", "--id", "alpha", "--value", "2").output.strip() == "queue share alpha: 2 job(s) at once"
-    assert world.boards.queue_share("alpha") == 2
+    assert world.boards.pace.queue_share("alpha") == 2
     assert json.loads(cli("board", "queue-share", "--id", "alpha", "--json").output) == {"board": "alpha", "share": 2}
     assert (
         cli("board", "queue-share", "--id", "alpha", "--value", "0").output.strip() == "queue share alpha: none (only the instance's cap)"
@@ -25,4 +25,4 @@ def test_refusals_have_their_exit_codes(world, cli):
     r = cli("board", "queue-share", "--id", "alpha", "--value", "1", env=env)
     assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
     assert cli("board", "queue-share", "--id", "alpha", env=env).exit_code == 0
-    assert world.boards.queue_share("alpha") == 0
+    assert world.boards.pace.queue_share("alpha") == 0

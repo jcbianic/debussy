@@ -1,7 +1,7 @@
 """`Cards` and the lines of a journal that wait for an answer: a kind its type declares may answer another
 (`answers`); a line of the answered kind waits until a line of an answering kind names it by its place in the journal (`to`). It counts
 among what awaits the Director when he may write the answer, and makes the card `awaits`; the answer is told to the handler like
-any line. Distinct from a questionnaire's answers (`Cards.answer`, ADR 0025). Through the interface, on an in-memory ledger shared with
+any line. Distinct from a questionnaire's answers (`Answer`, ADR 0025). Through the interface, on an in-memory ledger shared with
 `Sessions` and `Boards`."""
 
 import pytest

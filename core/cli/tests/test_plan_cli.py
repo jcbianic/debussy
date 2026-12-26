@@ -49,7 +49,7 @@ def test_issues_are_listed_taken_and_an_intake_is_placed_in_a_horizon(world, cli
     from debussy.git import Issue
 
     world.define("p", '[board]\nname = "Produit"\n\n[[types]]\nid = "idea"\n\n[[states]]\nid = "framing"\n')
-    world.boards.group("p", GroupIssues(id="backlog"))
+    world.boards.issue_groups.set("p", GroupIssues(id="backlog"))
     world.on_github["acme/produit"] = [Issue(12, "Le tableau", "https://x/12")]
     assert cli("plan", "issues").output.splitlines() == ["issues (1)", "  acme/produit#12  p/backlog  Le tableau"]
     assert world.fresh_asked == []

@@ -266,7 +266,7 @@ def test_the_default_board_shelves_a_notion_page_under_links_and_nothing_under_t
     a = world.cards.deposits.deposit(c, "link", caller=HANDLER, url=page, title="Feuille de route")[0]
     held = shelf()
     assert held[("Références", "link")].count == 1 and held[("Livraison", "pr")].count == 0
-    assert [(x.id, x.kind) for x in world.cards.links(c).links] == [(a.id, "notion")]
+    assert [(x.id, x.kind) for x in world.cards.diffs.links(c).links] == [(a.id, "notion")]
 
 
 def test_the_brief_of_the_default_work_type_says_the_links_type_and_where_a_reference_goes():

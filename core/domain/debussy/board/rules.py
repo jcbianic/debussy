@@ -31,7 +31,7 @@ def ranked(board: Iterable[str], instance: Iterable[str], declared: Collection[s
 
 @dataclass(frozen=True)
 class StewardPost:
-    """A steward a board declares, read without drawing (`Posts.stewards`): the guard's (`state` empty) or a state's stage steward. Card reads
+    """A steward a board declares, read without drawing (`Posts._stewards`): the guard's (`state` empty) or a state's stage steward. Card reads
     it through its own protocol (`card.model.Declared`), so Board's interface does not grow."""
 
     state: str
@@ -98,7 +98,7 @@ class Posts:
             relieve_after=s.steward_relieve_after,
         )
 
-    def stewards(self) -> list[StewardPost]:
+    def _stewards(self) -> list[StewardPost]:
         """The stewards the board declares, read without drawing an agent or reading a prompt: the guard (`[watch]`) if it has one, then
         each state of the cycle that has a stage steward, or, at a final state that names none, the instance's archivist (as `stage`
         has it). A post's brief is the file's own (`Post.brief`)."""

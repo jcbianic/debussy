@@ -41,9 +41,9 @@ def test_the_removal_says_what_goes_with_the_board_and_removes_nothing(flux):
 
 
 def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_other_board(flux, world):
-    world.boards.set_capacity("flux", SetCapacity(value=2))
+    world.boards.pace.set_capacity("flux", SetCapacity(value=2))
     world.boards.designate("flux", "/somewhere/clone")
-    with world.ledger.lock, world.ledger.transaction():  # a routine switched off, as `switch_routine` writes it (the board declares none)
+    with world.ledger.lock, world.ledger.transaction():  # a routine switched off, as `routines.switch` writes it (the board declares none)
         world.ledger.db.execute(
             "INSERT INTO board_routine_switch (board, routine, since) VALUES ('flux', 'nuit', 't'), ('other', 'nuit', 't')"
         )

@@ -56,7 +56,7 @@ def new(w, board="cap"):
 
 
 def capacity(w, n, board="cap"):
-    w.boards.set_capacity(board, SetCapacity(value=n))
+    w.boards.pace.set_capacity(board, SetCapacity(value=n))
 
 
 def turns(w, board="cap"):
@@ -191,7 +191,7 @@ def test_a_paused_board_starts_nobody_and_queues_every_card_that_waits(capacity)
 
 
 def halt(w, paused=True, board="cap"):
-    w.boards.set_pause(board, SetPause(paused=paused))
+    w.boards.pace.set_pause(board, SetPause(paused=paused))
 
 
 @pytest.mark.parametrize("limit", [0, 3])
@@ -210,7 +210,7 @@ def test_a_paused_board_holds_back_the_new_cards_and_the_pass_starts_them_in_ord
         (limit, [working, first, second], []),
         False,
     )
-    assert cap.boards.capacity("cap") == limit
+    assert cap.boards.pace.capacity("cap") == limit
 
 
 def test_the_cards_at_work_finish_while_the_board_is_paused_and_their_places_still_count(cap):

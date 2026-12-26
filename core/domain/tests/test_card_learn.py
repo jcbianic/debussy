@@ -1,5 +1,5 @@
 """`Cards.create(Learn(…))`: an agent learns when the Director asks it, and the learning is a card of the instance's own board (ADR 0042, D8, amended
-by card 168): born at the board's first type, its brief what `Assignments.learning_brief` says, its handler started, the agent it makes
+by card 168): born at the board's first type, its brief what `AgentTrace.learning_brief` says, its handler started, the agent it makes
 learn kept apart (`cards.learns`). Through the interface, on the world's ledger (a FakeAgent runs nothing); no assignment `hr` is born."""
 
 import pytest
@@ -58,7 +58,7 @@ def learnable(world):
 
 def test_a_learning_is_a_card_of_the_instance_s_own_board_asked_by_the_director(learnable):
     w = learnable
-    brief = w.assignments.learning_brief("lead", Learning(among="all"))
+    brief = w.assignments.trace.learning_brief("lead", Learning(among="all"))
     card = w.cards.create(Learn("lead", Learning(among="all")))
     assert (card.board, card.board_name, card.type, card.state) == ("own", "Auto-amélioration", "work", "framing")
     assert (card.requester, card.title, card.brief) == ("director", "Apprendre : Ravel", brief)

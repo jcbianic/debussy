@@ -52,7 +52,7 @@ def declare_agent(repo):
     [
         ("edit", lambda b: b.edit("x", BOARD.format(name="Deux"), DIRECTOR)),
         ("describe", lambda b: b.describe("x", Describe(name="Trois"), DIRECTOR)),
-        ("recruit", lambda b: b.recruit("x", NewRecruit(agent="ravel"), DIRECTOR)),
+        ("recruit", lambda b: b.recruits.recruit("x", NewRecruit(agent="ravel"), DIRECTOR)),
         ("delete", lambda b: b.delete("x", DIRECTOR)),
     ],
 )
@@ -68,8 +68,8 @@ def test_each_verb_that_writes_a_board_leaves_the_root_alone_and_commits_its_ges
 def test_a_board_dismissed_after_it_was_recruited_is_a_second_gesture(drafted_repo):
     r = drafted_repo
     declare_agent(r)
-    r.world.boards.recruit("x", NewRecruit(agent="ravel"), DIRECTOR)
-    r.world.boards.dismiss("x", "ravel", DIRECTOR)
+    r.world.boards.recruits.recruit("x", NewRecruit(agent="ravel"), DIRECTOR)
+    r.world.boards.recruits.dismiss("x", "ravel", DIRECTOR)
     assert git(r.root, "status", "--porcelain") == "" and r.drafted() == ["board recruit x", "board dismiss x"]
 
 

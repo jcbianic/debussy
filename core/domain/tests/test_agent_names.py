@@ -7,7 +7,6 @@ import pytest
 
 from conftest import cloned, committed, statted, touching, write_agent
 from debussy.agent import AgentEdit, FromTemplate, NewAgent
-from debussy.agent.templates import Templates
 from debussy.ids import Ids
 from debussy.kernel.caller import DIRECTOR
 
@@ -112,7 +111,7 @@ def instance(world, tmp_path, remote):
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     world.fonds(tmp_path / "rt", fetch)
-    world.assignments._templates = Templates(agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, faces=set)
+    world.play_templates(agents, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, faces=set)
     world.library.skills.add("acme/templates", DIRECTOR)
     world.assignments.cited({"agent": []})
     return world

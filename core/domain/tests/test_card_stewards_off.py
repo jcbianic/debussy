@@ -62,7 +62,7 @@ def stop(w):
 
 
 def post(w, key):
-    return next(m for m in w.boards.stewards("veille").stewards if m.id == key)
+    return next(m for m in w.boards.stewards.on_board("veille").stewards if m.id == key)
 
 
 def names(w):
@@ -71,14 +71,14 @@ def names(w):
 
 def test_a_watch_switched_off_tells_no_one_and_tells_once_back_on(world):
     c = stop(world)
-    out = world.boards.switch_steward("veille", "watch", False)
+    out = world.boards.stewards.switch("veille", "watch", False)
     assert next(m for m in out.stewards if m.id == "watch").status == "off"
     world.at = moved(T0, 16 * 60)
     world.sweep()
     w = post(world, "watch")
     assert not any(n.startswith("task-") for n in names(world))
     assert (w.status, w.off_since) == ("off", T0) and w.cards[0].card == int(c) and not w.cards[0].told  # still stalled, still due
-    world.boards.switch_steward("veille", "watch", True)
+    world.boards.stewards.switch("veille", "watch", True)
     world.sweep()
     assert post(world, "watch").cards[0].told and "task-veille-1" in names(world)
     sessions = world.sessions.list().total
@@ -88,12 +88,12 @@ def test_a_watch_switched_off_tells_no_one_and_tells_once_back_on(world):
 
 def test_a_stage_steward_switched_off_is_told_once_back_on(world):
     c = world.cards.create(NewCard(title="Une", board="veille")).id
-    world.boards.switch_steward("veille", "stage:landing", False)
+    world.boards.stewards.switch("veille", "stage:landing", False)
     world.cards.set(str(c), Change.to_state("landing"))
     world.sweep()
     assert "stage-veille-landing" not in names(world) and post(world, "stage:landing").status == "off"
     assert post(world, "watch").status == "unborn"
-    world.boards.switch_steward("veille", "stage:landing", True)
+    world.boards.stewards.switch("veille", "stage:landing", True)
     world.sweep()
     assert "stage-veille-landing" in names(world) and post(world, "stage:landing").cards[0].told
     world.sweep()
@@ -105,11 +105,11 @@ def test_the_archivist_of_a_final_state_switched_off_waits(world):
     (world.folder.parent / "agents" / "nadia.toml").write_text('instructions = "Tu archives."\n')
     world.archive = Archive(agent="nadia", after=0)
     c = world.cards.create(NewCard(title="Une", board="veille")).id
-    world.boards.switch_steward("veille", "stage:done", False)
+    world.boards.stewards.switch("veille", "stage:done", False)
     world.cards.set(str(c), Change.to_state("done"))
     world.sweep()
     assert "stage-veille-done" not in names(world) and not post(world, "stage:done").cards[0].told
-    world.boards.switch_steward("veille", "stage:done", True)
+    world.boards.stewards.switch("veille", "stage:done", True)
     world.sweep()
     assert "stage-veille-done" in names(world) and post(world, "stage:done").cards[0].told
 
@@ -119,7 +119,7 @@ def test_a_kept_card_that_ends_while_off_frees_its_place(world):
     world.at = moved(T0, 16 * 60)
     world.sweep()
     assert post(world, "watch").cards[0].kept_by == "task-veille-1"
-    world.boards.switch_steward("veille", "watch", False)
+    world.boards.stewards.switch("veille", "watch", False)
     world.cards.set(c, Change.to_state("done"))
     world.sweep()
     assert world.cards.get(c).activity.kept_by == ""
@@ -138,17 +138,17 @@ def test_the_switch_survives_a_reopened_ledger(tmp_path):
 def test_an_undeclared_post_is_not_found(world):
     for post_ in ("nowhere", "stage:nope", "stage:", "routine:x"):
         with pytest.raises(DomainError) as e:
-            world.boards.switch_steward("veille", post_, False)
+            world.boards.stewards.switch("veille", post_, False)
         assert e.value.kind == Kind.NOT_FOUND
     with pytest.raises(DomainError):
-        world.boards.switch_steward("nowhere", "watch", False)
+        world.boards.stewards.switch("nowhere", "watch", False)
 
 
 def test_switching_off_twice_keeps_the_first_time(world):
-    world.boards.switch_steward("veille", "watch", False)
+    world.boards.stewards.switch("veille", "watch", False)
     world.at = moved(T0, 3600)
-    out = world.boards.switch_steward("veille", "watch", False)
+    out = world.boards.stewards.switch("veille", "watch", False)
     assert next(m for m in out.stewards if m.id == "watch").off_since == T0
-    out = world.boards.switch_steward("veille", "watch", True)
+    out = world.boards.stewards.switch("veille", "watch", True)
     assert next(m for m in out.stewards if m.id == "watch").status == "unborn"
     assert next(m for m in out.stewards if m.id == "watch").off_since == ""

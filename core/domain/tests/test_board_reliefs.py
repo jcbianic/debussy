@@ -1,4 +1,4 @@
-"""The reliefs of a stage steward and their cards (card 186, T3): `Boards.stewards` says, for the stage steward of a state, each relief
+"""The reliefs of a stage steward and their cards (card 186, T3): `Boards.stewards.on_board` says, for the stage steward of a state, each relief
 (the most recent first) and under it the cards it had in hand, archived ones too: a card is under the relief a `staged` line says
 received its notice, and under each relief born while it stayed in the state. Through the interface, on an in-memory ledger."""
 
@@ -37,11 +37,11 @@ def tempo(world):
 
 
 def new(w):
-    return str(w.cards.create(NewCard(title=f"Carte {len(w.boards.stewards('tempo').stewards)}", board="tempo")).id)
+    return str(w.cards.create(NewCard(title=f"Carte {len(w.boards.stewards.on_board('tempo').stewards)}", board="tempo")).id)
 
 
 def stage(w):
-    return next(m for m in w.boards.stewards("tempo").stewards if m.id == "stage:staging")
+    return next(m for m in w.boards.stewards.on_board("tempo").stewards if m.id == "stage:staging")
 
 
 def shape(m):
@@ -56,7 +56,7 @@ def relieve(w):
     if run.status in ("starting", "running"):
         w.agent.finish(run.id, result="Fait.")
         w.sessions.sweep()
-    w.boards.relieve_steward("tempo", "stage:staging", "x")
+    w.boards.stewards.relieve("tempo", "stage:staging", "x")
 
 
 def test_each_card_is_under_the_relief_that_was_told_it_and_under_no_other(tempo):
@@ -143,7 +143,7 @@ def test_an_unborn_steward_has_no_relief_and_a_first_one_has_one(tempo):
 def test_the_guard_has_no_reliefs(world):
     world.define("veille", TEMPO + '\n[watch]\nsteward = "gardien"\nstalled = "15m"\n')
     new_ = world.cards.create(NewCard(title="x", board="veille"))
-    assert new_ and all(m.reliefs == [] for m in world.boards.stewards("veille").stewards if m.kind == "task")
+    assert new_ and all(m.reliefs == [] for m in world.boards.stewards.on_board("veille").stewards if m.kind == "task")
 
 
 class A:

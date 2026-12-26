@@ -1,4 +1,4 @@
-"""How many runs it takes an agent to solve a task, through `Assignments.costs`: the runs of a whole assignment, from its first message
+"""How many runs it takes an agent to solve a task, through `AgentTrace.costs`: the runs of a whole assignment, from its first message
 to its end, over the assignments that ended; the work under way is counted, never measured."""
 
 from debussy.agent import AgentCosts, Assignments, AssignmentTell, Birth, OwnerWork, PostWork
@@ -42,7 +42,7 @@ def tried(world, n, day, runs, role="lead"):
 
 def read(world, **window: str | int) -> AgentCosts:
     world.at = "2026-11-12T10:00:00Z"
-    got: AgentCosts = world.assignments.costs("lead", **window)
+    got: AgentCosts = world.assignments.trace.costs("lead", **window)
     return got
 
 

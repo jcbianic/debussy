@@ -82,7 +82,7 @@ def test_after_a_relief_the_next_notice_names_the_relief_and_its_rank(tempo):
     a, b = new(tempo), new(tempo)
     tempo.cards.set(a, Change.to_state("staging"))
     first = fill_and_relieve_ready(tempo)
-    tempo.boards.relieve_steward("tempo", "stage:staging", "x")
+    tempo.boards.stewards.relieve("tempo", "stage:staging", "x")
     tempo.cards.set(b, Change.to_state("staging"))
     second = next(x for x in promoters(tempo) if not x.archived)
     assert second.key != first.key

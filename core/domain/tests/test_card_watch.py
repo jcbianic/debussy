@@ -540,8 +540,8 @@ def test_a_replayed_pass_writes_no_second_line_and_a_new_stop_writes_one(asking)
 
 
 def keepers(w):
-    """The task stewards of the board's watch, as `Cards.stewards` reads them."""
-    return next(m for m in w.boards.stewards("veille").stewards if m.id == "watch")
+    """The task stewards of the board's watch, as `BoardStewards.on_board` reads them."""
+    return next(m for m in w.boards.stewards.on_board("veille").stewards if m.id == "watch")
 
 
 def test_the_stewards_read_who_keeps_which_card_at_which_try(asking):
@@ -668,10 +668,10 @@ def test_a_switched_off_post_archives_no_keeper_until_it_is_back_on(asking):
     asking.sweep()
     rest(asking)
     asking.cards.set(c, Change.to_state("done"))
-    asking.boards.switch_steward("veille", "watch", False)
+    asking.boards.stewards.switch("veille", "watch", False)
     asking.sweep()
     assert [a.archived for a in gardiens(asking)] == [False] and rotations(asking) == []
-    asking.boards.switch_steward("veille", "watch", True)
+    asking.boards.stewards.switch("veille", "watch", True)
     asking.sweep()
     assert [a.archived for a in gardiens(asking)] == [True] and len(rotations(asking)) == 1
 
@@ -696,7 +696,7 @@ def test_the_director_writing_to_an_archived_keeper_by_its_key_makes_no_line_and
 def test_a_board_without_a_watch_has_no_steward_to_show(tmp_path):
     w = World(folder=tmp_path / "boards")
     w.define("veille", WATCHED.replace('[watch]\nsteward = "gardien"\nstalled = "1m"\npool = 5\n', ""))
-    assert w.boards.stewards("veille").stewards == []
+    assert w.boards.stewards.on_board("veille").stewards == []
 
 
 def test_a_task_steward_costs_what_its_assignments_cost_its_relief_included_and_says_its_last_words(watched):
@@ -722,11 +722,11 @@ def test_a_task_steward_costs_what_its_assignments_cost_its_relief_included_and_
 
 def test_the_notices_a_suspended_post_holds_back_are_counted(watched):
     stall(watched, 2)
-    watched.boards.switch_steward("veille", "watch", False)
+    watched.boards.stewards.switch("veille", "watch", False)
     watched.sweep()
     watch = keepers(watched)
     assert (watch.status, watch.held) == ("off", 2)
-    watched.boards.switch_steward("veille", "watch", True)
+    watched.boards.stewards.switch("veille", "watch", True)
     assert keepers(watched).held == 0
 
 

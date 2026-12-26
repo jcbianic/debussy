@@ -182,7 +182,7 @@ def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Term
             home = cards.home(owner)
         except DomainError:
             return Terms()
-        return Terms(home.board, boards.queue_share(home.board)) if home.board else Terms()
+        return Terms(home.board, boards.pace.queue_share(home.board)) if home.board else Terms()
 
     return terms
 
@@ -337,7 +337,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         s,
         runners=register,
         terms=lambda owner, role: assignments.terms(owner, role),
-        labels=lambda owners: assignments.labels(owners),
+        labels=lambda owners: assignments.chains.labels(owners),
         pace=lambda runner: (
             accounts.holds() if runner == HUB else ""
         ),  # a runner's quota is unknown until its account is read there (ADR 0085)
@@ -387,7 +387,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         stamp=lambda: keeper.stamp(),
         history=git.history,
     )  # a board deleted loses its cards, which are wired below
-    accounts = account.wire(ledger, s, sessions, server=lambda name: assignments.server(name))
+    accounts = account.wire(ledger, s, sessions, server=lambda name: assignments.connectors.server(name))
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
     here = runtime.wire(ledger, s)
     keeper = instance.wire(

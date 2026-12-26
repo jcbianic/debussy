@@ -80,7 +80,7 @@ def refused_with(fn):
 
 def test_the_director_relieves_a_task_steward_and_its_relief_is_told_the_data_of_what_it_keeps(world):
     c = kept(world)
-    world.boards.relieve_steward("veille", "watch", "elle tourne en rond", "", DIRECTOR)
+    world.boards.stewards.relieve("veille", "watch", "elle tourne en rond", "", DIRECTOR)
     both = named(world, "task-veille-1")
     assert [a.archived for a in both] == [False, True]
     prompt = world.agent.launches[-1][0].prompt
@@ -92,7 +92,7 @@ def test_the_director_s_reason_is_in_the_first_message_of_the_relief_born_at_onc
     kept(world)
     former = world.assignments.get("task-veille-1").assignment.current.id
     born = len(world.agent.launches)
-    world.boards.relieve_steward("veille", "watch", "elle tourne en rond", "", DIRECTOR)
+    world.boards.stewards.relieve("veille", "watch", "elle tourne en rond", "", DIRECTOR)
     assert len(world.agent.launches) == born + 1
     prompt = world.agent.launches[-1][0].prompt
     assert (
@@ -104,14 +104,14 @@ def test_the_director_s_reason_is_in_the_first_message_of_the_relief_born_at_onc
 def test_a_relief_says_when_the_card_stands_still_and_in_which_state(world):
     c = kept(world)
     since = world.cards.get(c).activity.since
-    world.boards.relieve_steward("veille", "watch", "x", "", DIRECTOR)
+    world.boards.stewards.relieve("veille", "watch", "x", "", DIRECTOR)
     prompt = world.agent.launches[-1][0].prompt
     assert since in prompt and "`build`" in prompt
 
 
 def test_the_relief_writes_the_handover_and_the_reason_in_the_boards_journal(world):
     kept(world)
-    world.boards.relieve_steward("veille", "watch", "elle tourne en rond", "", DIRECTOR)
+    world.boards.stewards.relieve("veille", "watch", "elle tourne en rond", "", DIRECTOR)
     assert [x.kind for x in world.journal.page("board:veille").lines if x.kind == "handover"] == ["handover"]
 
 
@@ -120,16 +120,16 @@ def test_a_stage_steward_is_relieved_by_its_post(world):
     world.cards.set(c, Change.to_state("landing"))
     world.sweep()
     rest(world, "stage-veille-landing")
-    world.boards.relieve_steward("veille", "stage:landing", "x", "", DIRECTOR)
+    world.boards.stewards.relieve("veille", "stage:landing", "x", "", DIRECTOR)
     assert [a.archived for a in named(world, "stage-veille-landing")] == [False, True]
     assert f"La carte {c} « Une »" in world.agent.launches[-1][0].prompt
 
 
 def test_the_name_picks_the_task_steward_among_several(world):
     kept(world)
-    world.boards.relieve_steward("veille", "watch", "x", "task-veille-1", DIRECTOR)
+    world.boards.stewards.relieve("veille", "watch", "x", "task-veille-1", DIRECTOR)
     assert len(named(world, "task-veille-1")) == 2
-    assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "x", "task-veille-9", DIRECTOR)) == (
+    assert refused_with(lambda: world.boards.stewards.relieve("veille", "watch", "x", "task-veille-9", DIRECTOR)) == (
         Kind.NOT_FOUND,
         "STEWARD",
     )
@@ -138,14 +138,14 @@ def test_the_name_picks_the_task_steward_among_several(world):
 def test_a_steward_at_work_is_not_relieved_and_nothing_is_born(world):
     stall(world)
     world.sweep()
-    assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "x", "", DIRECTOR)) == (Kind.REFUSED, "WORKING")
+    assert refused_with(lambda: world.boards.stewards.relieve("veille", "watch", "x", "", DIRECTOR)) == (Kind.REFUSED, "WORKING")
     assert len(named(world, "task-veille-1")) == 1
 
 
 def test_a_relief_is_refused_while_the_steward_works(world):
     stall(world)
     world.sweep()
-    assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "x", "task-veille-1", DIRECTOR)) == (
+    assert refused_with(lambda: world.boards.stewards.relieve("veille", "watch", "x", "task-veille-1", DIRECTOR)) == (
         Kind.REFUSED,
         "WORKING",
     )
@@ -153,26 +153,26 @@ def test_a_relief_is_refused_while_the_steward_works(world):
 
 def test_a_steward_switched_off_is_not_relieved(world):
     kept(world)
-    world.boards.switch_steward("veille", "watch", False)
-    assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "x", "", DIRECTOR)) == (Kind.REFUSED, "OFF")
+    world.boards.stewards.switch("veille", "watch", False)
+    assert refused_with(lambda: world.boards.stewards.relieve("veille", "watch", "x", "", DIRECTOR)) == (Kind.REFUSED, "OFF")
 
 
 def test_the_reason_is_required_and_bounded(world):
     kept(world)
-    assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "  ", "", DIRECTOR)) == (Kind.INVALID, "WHY")
-    assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "x" * 100_000, "", DIRECTOR)) == (Kind.INVALID, "TEXT")
+    assert refused_with(lambda: world.boards.stewards.relieve("veille", "watch", "  ", "", DIRECTOR)) == (Kind.INVALID, "WHY")
+    assert refused_with(lambda: world.boards.stewards.relieve("veille", "watch", "x" * 100_000, "", DIRECTOR)) == (Kind.INVALID, "TEXT")
 
 
 def test_only_the_director_relieves_a_steward(world):
     kept(world)
     with pytest.raises(DomainError) as e:
-        world.boards.relieve_steward("veille", "watch", "x", "", Caller("session", "id-0001"))
+        world.boards.stewards.relieve("veille", "watch", "x", "", Caller("session", "id-0001"))
     assert e.value.kind == Kind.REFUSED
 
 
 def test_a_steward_not_born_or_a_post_unknown_is_not_found(world):
-    assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "x", "", DIRECTOR)) == (Kind.NOT_FOUND, "STEWARD")
-    assert refused_with(lambda: world.boards.relieve_steward("veille", "stage:nowhere", "x", "", DIRECTOR)) == (Kind.NOT_FOUND, "STEWARD")
+    assert refused_with(lambda: world.boards.stewards.relieve("veille", "watch", "x", "", DIRECTOR)) == (Kind.NOT_FOUND, "STEWARD")
+    assert refused_with(lambda: world.boards.stewards.relieve("veille", "stage:nowhere", "x", "", DIRECTOR)) == (Kind.NOT_FOUND, "STEWARD")
 
 
 @pytest.mark.proves("661:C7")
@@ -185,7 +185,7 @@ def test_under_a_closed_quota_the_director_s_relief_is_born_at_once_from_a_stewa
     world.sessions.sweep()
     world.held = "quota atteint"
     world.sessions.leave(a, "Écris ta passation.")
-    world.boards.relieve_steward("veille", "watch", "elle tourne en rond", "", DIRECTOR)
+    world.boards.stewards.relieve("veille", "watch", "elle tourne en rond", "", DIRECTOR)
     both = named(world, "task-veille-1")
     assert [x.archived for x in both] == [False, True]
     assert world.sessions.get(a).session.archived and world.sessions.get(both[0].current.id).session.pending == 1

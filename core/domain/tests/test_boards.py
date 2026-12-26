@@ -230,7 +230,7 @@ LISTED = (
 def test_the_list_says_of_a_board_what_a_list_draws_and_leaves_the_rest_to_the_board(world):
     world.define("b", LISTED)
     world.groups = (("Famille", ("b",)),)
-    world.boards.set_pause("b", SetPause(paused=True))
+    world.boards.pace.set_pause("b", SetPause(paused=True))
     (b,) = mine(world)
     assert b.model_dump() == {
         "id": "b",
@@ -955,13 +955,13 @@ def test_the_ledger_is_read_and_written_by_the_boards_with_its_lock_held(world):
     boards.list()
     boards.get("a")
     boards.rules("a")
-    boards.capacity("a")
+    boards.pace.capacity("a")
     boards.file("a")
     boards.workdir("a")
-    boards.set_capacity("a", SetCapacity(value=2))
-    boards.group("a", GroupIssues(id="backlog"))
-    boards.issue_group("a", "backlog")
-    boards.ungroup("a", "backlog")
+    boards.pace.set_capacity("a", SetCapacity(value=2))
+    boards.issue_groups.set("a", GroupIssues(id="backlog"))
+    boards.issue_groups.source("a", "backlog")
+    boards.issue_groups.remove("a", "backlog")
     boards.designate("a", "/srv/a")
     boards.edit("a", TWO + "# édité\n")
     boards.note("a", "Un mot.", Caller("session", "s1"))
@@ -990,7 +990,7 @@ def test_boards_read_by_several_threads_while_another_writes_never_trip_the_shar
         start.wait()
         for i in range(rounds):
             try:
-                world.boards.set_capacity("a", SetCapacity(value=i % 4))
+                world.boards.pace.set_capacity("a", SetCapacity(value=i % 4))
             except Exception as e:
                 errors.append(repr(e))
 
@@ -1256,39 +1256,39 @@ def groups_of(world, board):
 def test_a_group_of_a_connected_repository_reads_the_issues_of_that_repository(world):
     world.define("b", APP_API)
     world.on_github["acme/api"] = [Issue(3, "Une route", "https://github.com/acme/api/issues/3")]
-    world.boards.group("b", GroupIssues(id="front", assignee=""))
-    shown = world.boards.group("b", GroupIssues(id="back", assignee="", repository="api"))
+    world.boards.issue_groups.set("b", GroupIssues(id="front", assignee=""))
+    shown = world.boards.issue_groups.set("b", GroupIssues(id="back", assignee="", repository="api"))
     assert [(g.id, g.repository, g.connected) for g in shown.groups] == [("front", "app", False), ("back", "api", True)]
-    listing = world.cards.armable("b", "back")
+    listing = world.cards.arming.issues("b", "back")
     assert (listing.repository, listing.group.repository, [i.issue.ref for i in listing.issues]) == ("acme/api", "api", ["acme/api#3"])
-    assert world.github_asked[-1][0] == "acme/api" and world.boards.issue_group("b", "front").repository == "acme/app"
-    assert world.boards.issue_group("b").group.id == "front"
+    assert world.github_asked[-1][0] == "acme/api" and world.boards.issue_groups.source("b", "front").repository == "acme/app"
+    assert world.boards.issue_groups.source("b").group.id == "front"
 
 
 def test_a_group_names_the_default_repository_as_a_role_not_as_an_id(world):
     world.define("b", APP_API)
-    world.boards.group("b", GroupIssues(id="g", repository="app"))  # the default's id: kept as '' (the default one)
+    world.boards.issue_groups.set("b", GroupIssues(id="g", repository="app"))  # the default's id: kept as '' (the default one)
     assert BoardStore(world.store._ledger).groups("b")[0].repository == ""
     renamed = APP_API.replace('id = "app"', 'id = "site"').replace('"acme/app"', '"acme/other"')
     world.define("b", renamed)
-    listing = world.boards.issue_group("b", "g")
+    listing = world.boards.issue_groups.source("b", "g")
     assert (listing.repository, listing.group.repository) == ("acme/other", "site")
 
 
 def test_a_group_for_a_repository_the_board_does_not_have_is_refused(world):
     world.define("b", APP_API)
-    assert kind_of(lambda: world.boards.group("b", GroupIssues(id="g", repository="web"))) == (Kind.INVALID, "REPOSITORY")
-    assert kind_of(lambda: world.boards.group("b", GroupIssues(id="g", repository="Deux mots"))) == (Kind.INVALID, "REPOSITORY")
+    assert kind_of(lambda: world.boards.issue_groups.set("b", GroupIssues(id="g", repository="web"))) == (Kind.INVALID, "REPOSITORY")
+    assert kind_of(lambda: world.boards.issue_groups.set("b", GroupIssues(id="g", repository="Deux mots"))) == (Kind.INVALID, "REPOSITORY")
     assert not BoardStore(world.store._ledger).groups("b")
 
 
 def test_a_group_whose_repository_left_the_file_is_refused_not_read_elsewhere(world):
     world.define("b", APP_API)
-    world.boards.group("b", GroupIssues(id="back", repository="api"))
+    world.boards.issue_groups.set("b", GroupIssues(id="back", repository="api"))
     world.define("b", TWO + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
     world.github_asked.clear()
     with pytest.raises(DomainError) as e:
-        world.cards.armable("b", "back")
+        world.cards.arming.issues("b", "back")
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "REPOSITORY") and "le dépôt api n'est plus dans le board" in e.value.why
     assert world.github_asked == []
     assert world.boards.get("b").board.issues[0].repository == "api"  # the console still shows it, to be set again or removed
@@ -1296,9 +1296,9 @@ def test_a_group_whose_repository_left_the_file_is_refused_not_read_elsewhere(wo
 
 def test_a_group_set_again_takes_its_new_repository_and_keeps_its_place(world):
     world.define("b", APP_API)
-    world.boards.group("b", GroupIssues(id="one"))
-    world.boards.group("b", GroupIssues(id="two"))
-    again = world.boards.group("b", GroupIssues(id="one", repository="api"))
+    world.boards.issue_groups.set("b", GroupIssues(id="one"))
+    world.boards.issue_groups.set("b", GroupIssues(id="two"))
+    again = world.boards.issue_groups.set("b", GroupIssues(id="one", repository="api"))
     assert [(g.id, g.repository) for g in again.groups] == [("one", "api"), ("two", "app")]
 
 
@@ -1387,8 +1387,8 @@ CLOSED = GroupIssues(id="closed", state="closed", assignee="")
 def grouped(world, id="b", text=TWO):
     """The board `id`, its groups set as the Director would from its configuration: `backlog` then `closed`."""
     world.define(id, text)
-    world.boards.group(id, BACKLOG)
-    return world.boards.group(id, CLOSED)
+    world.boards.issue_groups.set(id, BACKLOG)
+    return world.boards.issue_groups.set(id, CLOSED)
 
 
 def test_a_boards_issue_groups_are_set_in_the_ledger_and_shown_with_their_filters_in_words(world):
@@ -1401,16 +1401,16 @@ def test_a_boards_issue_groups_are_set_in_the_ledger_and_shown_with_their_filter
     assert [g.id for g in world.boards.get("b").board.issues] == ["backlog", "closed"] and world.boards.get("b").board.issues[
         1
     ].state == "closed"
-    assert world.boards.issue_groups() == {"b": ["backlog", "closed"]}
+    assert world.boards.issue_groups.on_every_board() == {"b": ["backlog", "closed"]}
     assert not (world.folder / "b.toml").read_text().count("backlog")
-    again = world.boards.group("b", GroupIssues(id="backlog", label="Mes issues", assignee="octocat")).groups
+    again = world.boards.issue_groups.set("b", GroupIssues(id="backlog", label="Mes issues", assignee="octocat")).groups
     assert [(g.id, g.label, g.assignee, g.milestone) for g in again] == [
         ("backlog", "Mes issues", "octocat", ""),
         ("closed", "closed", "", ""),
     ]
     world.define("c", TWO)
     assert world.boards.get("c").board.issues == []
-    kept = world.boards.group("b", GroupIssues(id="backlog", status="Todo")).groups[0]
+    kept = world.boards.issue_groups.set("b", GroupIssues(id="backlog", status="Todo")).groups[0]
     assert (kept.status, kept.criteria) == ("Todo", "ouvertes · assignées à vous (@me) · statut « Todo »")
 
 
@@ -1418,11 +1418,15 @@ def test_the_issue_groups_of_every_board_are_read_at_once_in_the_lists_order_wit
     for id in ("a", "b", "c"):
         grouped(world, id)
     world.define("d", TWO)  # none: it is not said
-    world.boards.ungroup("a", "backlog")
-    world.boards.group("a", GroupIssues(id="prs", kind="pulls"))
+    world.boards.issue_groups.remove("a", "backlog")
+    world.boards.issue_groups.set("a", GroupIssues(id="prs", kind="pulls"))
     world.groups = (("", ("c",)),)
     with world.ledger.metered() as took:
-        assert list(world.boards.issue_groups().items()) == [("c", ["backlog", "closed"]), ("a", ["closed"]), ("b", ["backlog", "closed"])]
+        assert list(world.boards.issue_groups.on_every_board().items()) == [
+            ("c", ["backlog", "closed"]),
+            ("a", ["closed"]),
+            ("b", ["backlog", "closed"]),
+        ]
     assert took.statements == 1
 
 
@@ -1435,16 +1439,16 @@ def test_an_unreadable_board_still_serves_its_issue_groups_in_the_ledgers_order(
         ("backlog", "open", "ouvertes · assignées à vous (@me) · milestone « v5 »"),
         ("closed", "closed", "fermées"),
     ]
-    assert world.boards.issue_groups() == {"b": ["backlog", "closed"]}
+    assert world.boards.issue_groups.on_every_board() == {"b": ["backlog", "closed"]}
 
 
 def test_a_group_out_of_its_rules_or_on_no_board_is_refused_and_one_removed_is_gone(world):
     grouped(world)
-    assert kind_of(lambda: world.boards.group("b", GroupIssues(id="b", assignee="pas un login"))) == (Kind.INVALID, "ASSIGNEE")
-    assert kind_of(lambda: world.boards.group("zz", BACKLOG)) == (Kind.NOT_FOUND, "UNKNOWN")
-    assert [g.id for g in world.boards.ungroup("b", "backlog").groups] == ["closed"]
-    assert kind_of(lambda: world.boards.ungroup("b", "backlog")) == (Kind.NOT_FOUND, "GROUP")
-    assert world.boards.issue_group("b").group.id == "closed"
+    assert kind_of(lambda: world.boards.issue_groups.set("b", GroupIssues(id="b", assignee="pas un login"))) == (Kind.INVALID, "ASSIGNEE")
+    assert kind_of(lambda: world.boards.issue_groups.set("zz", BACKLOG)) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert [g.id for g in world.boards.issue_groups.remove("b", "backlog").groups] == ["closed"]
+    assert kind_of(lambda: world.boards.issue_groups.remove("b", "backlog")) == (Kind.NOT_FOUND, "GROUP")
+    assert world.boards.issue_groups.source("b").group.id == "closed"
     world.boards.edit("b", TWO.replace("Deux", "Deux bis"))
     assert [g.id for g in world.boards.get("b").board.issues] == ["closed"]
 
@@ -1452,13 +1456,13 @@ def test_a_group_out_of_its_rules_or_on_no_board_is_refused_and_one_removed_is_g
 def test_an_issue_group_is_refused_when_the_board_lacks_it_or_has_no_repository(world):
     grouped(world)
     world.define("none", TWO)
-    assert kind_of(lambda: world.boards.issue_group("b", "nope")) == (Kind.INVALID, "GROUP")
+    assert kind_of(lambda: world.boards.issue_groups.source("b", "nope")) == (Kind.INVALID, "GROUP")
     with pytest.raises(DomainError) as e:
-        world.boards.issue_group("none")
+        world.boards.issue_groups.source("none")
     assert e.value.code == "GROUP" and "il n'en a aucun : réglez-les dans sa configuration" in e.value.why
-    assert kind_of(lambda: world.boards.issue_group("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.issue_groups.source("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
     bare = Boards(world.store._ledger, world.assignments, None)
-    assert kind_of(lambda: bare.issue_group("b")) == (Kind.NOT_FOUND, "NO_REPOSITORY")
+    assert kind_of(lambda: bare.issue_groups.source("b")) == (Kind.NOT_FOUND, "NO_REPOSITORY")
 
 
 def test_wire_reads_an_issue_group_on_the_instances_product(world, tmp_path):
@@ -1467,10 +1471,10 @@ def test_wire_reads_an_issue_group_on_the_instances_product(world, tmp_path):
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "b.toml").write_text(TWO)
     boards.sync()
-    boards.group("b", BACKLOG)
-    assert boards.issue_group("b").repository == "acme/inst"
+    boards.issue_groups.set("b", BACKLOG)
+    assert boards.issue_groups.source("b").repository == "acme/inst"
     bare = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path / "r"), world.assignments, history=history)
-    assert kind_of(lambda: bare.issue_group("b")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: bare.issue_groups.source("b")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 def test_the_steward_is_told_the_boards_issue_groups_and_not_how_to_arm_a_card(world):
@@ -1483,14 +1487,14 @@ def test_the_steward_is_told_the_boards_issue_groups_and_not_how_to_arm_a_card(w
 
 def test_a_boards_capacity_is_set_in_the_ledger_shown_by_the_board_and_zero_lifts_it(world):
     world.define("b", TWO)
-    assert world.boards.get("b").board.capacity == 0 and world.boards.capacity("b") == 0
-    assert world.boards.set_capacity("b", SetCapacity(value=3)).capacity == 3
-    assert world.boards.capacity("b") == 3
+    assert world.boards.get("b").board.capacity == 0 and world.boards.pace.capacity("b") == 0
+    assert world.boards.pace.set_capacity("b", SetCapacity(value=3)).capacity == 3
+    assert world.boards.pace.capacity("b") == 3
     assert world.boards.get("b").board.capacity == 3
     assert world.boards.edit("b", TWO.replace("Deux", "Deux bis")).capacity == 3
     assert not (world.folder / "b.toml").read_text().count("capacity")
-    assert world.boards.set_capacity("b", SetCapacity(value=0)).capacity == 0
-    assert world.boards.capacity("b") == 0
+    assert world.boards.pace.set_capacity("b", SetCapacity(value=0)).capacity == 0
+    assert world.boards.pace.capacity("b") == 0
 
 
 def test_a_capacity_out_of_its_rules_or_on_no_board_is_refused(world):
@@ -1498,9 +1502,9 @@ def test_a_capacity_out_of_its_rules_or_on_no_board_is_refused(world):
     for value in (-1, CAPACITY_MAX + 1):  # a request malformed is refused before the brick (the edges make it a 422)
         with pytest.raises(ValidationError):
             SetCapacity(value=value)
-    assert kind_of(lambda: world.boards.set_capacity("zz", SetCapacity(value=2))) == (Kind.NOT_FOUND, "UNKNOWN")
-    assert kind_of(lambda: world.boards.capacity("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
-    assert world.boards.capacity("b") == 0
+    assert kind_of(lambda: world.boards.pace.set_capacity("zz", SetCapacity(value=2))) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.pace.capacity("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert world.boards.pace.capacity("b") == 0
 
 
 THREE = TWO.replace('[[states]]\nid = "done"', '[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"')
@@ -1508,21 +1512,21 @@ THREE = TWO.replace('[[states]]\nid = "done"', '[[states]]\nid = "doing"\nfrom =
 
 def test_a_states_capacity_counts_for_nothing_once_the_file_no_longer_declares_its_state(world):
     world.define("b", THREE)
-    world.boards.set_capacity("b", SetCapacity(value=1, state="todo"))
-    world.boards.set_capacity("b", SetCapacity(value=2, state="doing"))
-    assert world.boards.state_capacity("b") == {"todo": 1, "doing": 2}
+    world.boards.pace.set_capacity("b", SetCapacity(value=1, state="todo"))
+    world.boards.pace.set_capacity("b", SetCapacity(value=2, state="doing"))
+    assert world.boards.pace.state_capacity("b") == {"todo": 1, "doing": 2}
     view = world.boards.edit("b", TWO)  # `doing` is gone: its row stays in the ledger and counts for nothing
     assert view.state_capacity == {"todo": 1}
-    assert world.boards.state_capacity("b") == {"todo": 1}
+    assert world.boards.pace.state_capacity("b") == {"todo": 1}
     assert world.boards.get("b").board.state_capacity == {"todo": 1}
     assert world.boards.edit("b", THREE).state_capacity == {"todo": 1, "doing": 2}
 
 
 def test_an_unreadable_board_keeps_its_states_capacities(world):
     world.define("b", TWO)
-    world.boards.set_capacity("b", SetCapacity(value=1, state="todo"))
+    world.boards.pace.set_capacity("b", SetCapacity(value=1, state="todo"))
     world.outdate("b", OLD)  # its states are unknown: what the ledger keeps still holds, a broken file lifts no limit
-    assert world.boards.state_capacity("b") == {"todo": 1}
+    assert world.boards.pace.state_capacity("b") == {"todo": 1}
     assert world.boards.get("b").board.state_capacity == {"todo": 1}
 
 
@@ -1580,27 +1584,27 @@ def test_a_ledger_before_the_hiding_gets_its_table(tmp_path):
 
 def test_a_board_is_paused_and_resumed_without_touching_its_capacity_nor_its_states(world):
     world.define("b", TWO)
-    assert world.boards.paused("b") is False and world.boards.get("b").board.paused is False
-    world.boards.set_capacity("b", SetCapacity(value=3))
-    done = world.boards.set_pause("b", SetPause(paused=True))
+    assert world.boards.pace.paused("b") is False and world.boards.get("b").board.paused is False
+    world.boards.pace.set_capacity("b", SetCapacity(value=3))
+    done = world.boards.pace.set_pause("b", SetPause(paused=True))
     assert (done.board, done.state, done.paused) == ("b", "", True)
-    assert world.boards.paused("b") is True
+    assert world.boards.pace.paused("b") is True
     assert world.boards.get("b").board.paused and next(x for x in world.boards.list().boards if x.id == "b").paused
-    assert (world.boards.capacity("b"), world.boards.state_pause("b")) == (3, {})
-    world.boards.set_capacity("b", SetCapacity(value=0))
-    assert world.boards.paused("b") is True
-    assert world.boards.set_pause("b", SetPause(paused=False)).paused is False
-    assert world.boards.paused("b") is False and world.boards.get("b").board.paused is False
+    assert (world.boards.pace.capacity("b"), world.boards.pace.state_pause("b")) == (3, {})
+    world.boards.pace.set_capacity("b", SetCapacity(value=0))
+    assert world.boards.pace.paused("b") is True
+    assert world.boards.pace.set_pause("b", SetPause(paused=False)).paused is False
+    assert world.boards.pace.paused("b") is False and world.boards.get("b").board.paused is False
 
 
 def test_the_pause_of_a_state_is_apart_from_the_pause_of_the_board(world):
     world.define("b", TWO)
     state = world.boards.get("b").board.start
-    world.boards.set_pause("b", SetPause(state=state, paused=True))
-    assert world.boards.paused("b") is False and world.boards.state_pause("b").keys() == {state}
-    world.boards.set_pause("b", SetPause(paused=True))
-    world.boards.set_pause("b", SetPause(paused=False))
-    assert world.boards.state_pause("b").keys() == {state}
+    world.boards.pace.set_pause("b", SetPause(state=state, paused=True))
+    assert world.boards.pace.paused("b") is False and world.boards.pace.state_pause("b").keys() == {state}
+    world.boards.pace.set_pause("b", SetPause(paused=True))
+    world.boards.pace.set_pause("b", SetPause(paused=False))
+    assert world.boards.pace.state_pause("b").keys() == {state}
 
 
 def test_pausing_a_paused_board_keeps_its_first_time(tmp_path):
@@ -1614,13 +1618,13 @@ def test_pausing_a_paused_board_keeps_its_first_time(tmp_path):
 
 
 def test_the_pause_of_a_board_no_one_has_is_refused(world):
-    assert kind_of(lambda: world.boards.set_pause("zz", SetPause(paused=True))) == (Kind.NOT_FOUND, "UNKNOWN")
-    assert kind_of(lambda: world.boards.paused("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.pace.set_pause("zz", SetPause(paused=True))) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.boards.pace.paused("zz")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 def test_an_unreadable_board_still_says_it_is_paused(world):
     world.define("b", TWO)
-    world.boards.set_pause("b", SetPause(paused=True))
+    world.boards.pace.set_pause("b", SetPause(paused=True))
     world.outdate("b", OLD)
     view = world.boards.get("b").board
     assert view.problem and view.paused
@@ -1677,7 +1681,7 @@ def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the
     assert (a.clones[0].path, a.clones[0].designated) == ("/srv/a", True)
     assert (b.clones[0].path, b.clones[0].designated) == (str(tmp_path / "runtime" / "clones" / "b"), False)
     assert [g.id for g in a.board.issues] == ["ouvertes"]
-    assert (boards.issue_group("a").repository, boards.issue_group("a").group.id) == ("acme/produit", "ouvertes")
+    assert (boards.issue_groups.source("a").repository, boards.issue_groups.source("a").group.id) == ("acme/produit", "ouvertes")
     assert boards.designate("b", "").designated is False
     assert BoardStore(ledger).clone("later") == "/srv/later"  # designated before its board existed: still there for it
 
@@ -1749,7 +1753,7 @@ def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_a
         ("b", "ouvertes", ""),
     ]
     boards = Boards(ledger, world.assignments, None, product="acme/produit")
-    full = boards.issue_group("a", "tout")
+    full = boards.issue_groups.source("a", "tout")
     assert (full.repository, full.group.state, full.group.assignee, full.group.milestone, full.group.status) == (
         "acme/produit",
         "closed",
@@ -1757,7 +1761,7 @@ def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_a
         "v5",
         "In progress",
     )
-    assert boards.issue_group("b").repository == "acme/produit" and boards.issue_group("a").group.id == "tout"
+    assert boards.issue_groups.source("b").repository == "acme/produit" and boards.issue_groups.source("a").group.id == "tout"
 
 
 def test_opening_the_ledger_whose_groups_were_migrated_again_changes_nothing(tmp_path):

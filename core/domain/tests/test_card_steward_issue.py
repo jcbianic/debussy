@@ -1,4 +1,4 @@
-"""The outcome of a steward's notice (card 80, T3): the `watch` line carries its keeper, its try and the stop it says; `Cards.stewards`
+"""The outcome of a steward's notice (card 80, T3): the `watch` line carries its keeper, its try and the stop it says; `Boards.stewards`
 lists, for each steward, the cards it handled, bounded, with how each ended: a task steward's notice is lifted (the stop it said is no
 more the card's), raised (the Director was asked) or ongoing; a stage steward's, left (to which state) or still there. Through the
 interface, on an in-memory ledger."""
@@ -73,7 +73,7 @@ def stall(w, n=1):
 
 
 def post(w, key):
-    return next(m for m in w.boards.stewards("veille").stewards if m.id == key)
+    return next(m for m in w.boards.stewards.on_board("veille").stewards if m.id == key)
 
 
 def watch_lines(w, c):

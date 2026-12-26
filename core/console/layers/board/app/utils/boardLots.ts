@@ -20,7 +20,7 @@ export const toBoardOpenRequest = (name: string): Schemas["SetLot"] => ({ name, 
 
 /** The lot of the board a name folds to (case, accents, blanks), if any.
  *  shortcut: a copy of `fold` in card/change.py (`casefold` there, `toLowerCase` here), so the screen can refuse a taken name, as the domain only updates the goal of the lot it finds.
- *  If review refuses the rule written twice: `SetLot.new`, then a REFUSED `LOT_TAKEN` in `Boards.lot` (an amendment of ADR 0123, so another card). */
+ *  If review refuses the rule written twice: `SetLot.new`, then a REFUSED `LOT_TAKEN` in `BoardLots.set` (an amendment of ADR 0123, so another card). */
 const foldLot = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
 export const boardLotNamed = (lots: readonly BoardLot[], name: string): BoardLot | undefined => {
   const key = foldLot(name);

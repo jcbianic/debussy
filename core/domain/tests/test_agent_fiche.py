@@ -23,7 +23,7 @@ def played(world, n=1):
 def fiche(world, n=1):
     """The fiche of `lead` as the steward is told it: its page and its latest assignments."""
     detail = played(world, n)
-    return agent_fiche(detail, world.assignments.agent_assignments("lead", limit=SHOWN).assignments)
+    return agent_fiche(detail, world.assignments.trace.assignments("lead", limit=SHOWN).assignments)
 
 
 def test_the_fiche_shows_the_file_whole_the_settings_the_versions_and_the_last_assignments(world):
@@ -39,7 +39,7 @@ def test_the_fiche_shows_the_file_whole_the_settings_the_versions_and_the_last_a
 def test_the_fiche_says_the_department_alone_else_no_attachment(world):
     assert "rattachement : aucun" in fiche(world) and "rend compte" not in fiche(world)
     write_agent(world.folder.parent / "agents", "lead", 'department = "Tech"\n' + FILE, PERSONA)
-    page = agent_fiche(world.assignments.agent("lead"), world.assignments.agent_assignments("lead").assignments)
+    page = agent_fiche(world.assignments.agent("lead"), world.assignments.trace.assignments("lead").assignments)
     assert "- service Tech" in page and "rattachement" not in page
 
 
@@ -51,7 +51,7 @@ def test_the_fiche_is_bounded_and_says_how_many_more_there_are(world):
 
 def test_an_agent_with_no_file_is_said_generic(world):
     world.assignments.tell(AssignmentTell(name="lead-1", text="x", birth=Birth(role="lead", owner="ticket:1")))
-    page = agent_fiche(world.assignments.agent("lead"), world.assignments.agent_assignments("lead").assignments)
+    page = agent_fiche(world.assignments.agent("lead"), world.assignments.trace.assignments("lead").assignments)
     assert "pas de fichier" in page and "```toml" not in page
     assert "Ce qui attend" not in page
 

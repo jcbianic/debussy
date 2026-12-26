@@ -1,4 +1,4 @@
-"""`Assignments.merge`: the assignments of an agent move under another, sessions and threads with them, in one
+"""`Assignments.merges`: the assignments of an agent move under another, sessions and threads with them, in one
 transaction, and the source's file goes. Through `Assignments`, on the world's ledger and a FakeAgent; owners are made up."""
 
 import pytest
@@ -32,7 +32,7 @@ def rest(world, told):
 
 
 def merge(world, apply=True):
-    return world.assignments.merge(SRC, DST, DIRECTOR, apply=apply)
+    return world.assignments.merges.merge(SRC, DST, DIRECTOR, apply=apply)
 
 
 def column(world, sql, *args):
@@ -68,13 +68,13 @@ def test_no_rewritten_column_cites_src_any_more_but_the_provenance_does(world):
 def test_costs_versions_and_delegations_of_src_appear_under_dst(world):
     files(world, SRC, DST)
     rest(world, born(world, "w-1"))
-    before = world.assignments.costs(SRC, since="").sessions.count
+    before = world.assignments.trace.costs(SRC, since="").sessions.count
     merge(world)
     with pytest.raises(DomainError) as e:
-        world.assignments.costs(SRC, since="")
+        world.assignments.trace.costs(SRC, since="")
     assert e.value.code == "UNKNOWN"
-    assert world.assignments.costs(DST, since="").sessions.count == before >= 1
-    assert world.assignments.agent_assignments(DST).assignments
+    assert world.assignments.trace.costs(DST, since="").sessions.count == before >= 1
+    assert world.assignments.trace.assignments(DST).assignments
 
 
 def test_a_talk_is_archived_and_an_open_assignment_with_no_thread_moves_as_it_is(world):
@@ -121,7 +121,7 @@ def test_the_merge_is_written_to_the_journal_of_dst_only_when_something_moved(wo
     assert line.kind == "merged" and line.data["from"] == SRC and line.data["assignments"] == "1" and line.data["sessions"] == "1"
     empty = "e4vfdd"
     files(world, empty)
-    world.assignments.merge(empty, DST, DIRECTOR, apply=True)
+    world.assignments.merges.merge(empty, DST, DIRECTOR, apply=True)
     assert len(world.journal.of(f"agent:{DST}")) == 1
 
 
@@ -196,7 +196,7 @@ def refused(world, *, apply=True, caller=DIRECTOR, source=SRC, into=DST, brick=N
     folder = world.folder.parent / "agents"
     before, names = image(world), sorted(p.name for p in folder.glob("*"))
     with pytest.raises(DomainError) as e:
-        (brick or world.assignments).merge(source, into, caller, apply=apply)
+        (brick or world.assignments).merges.merge(source, into, caller, apply=apply)
     assert image(world) == before and sorted(p.name for p in folder.glob("*")) == names
     return e.value.kind, e.value.code, e.value.why
 
@@ -284,8 +284,8 @@ def test_the_delegations_of_src_are_counted_under_dst_by_partner(world):
     told = world.assignments.tell(Delegation(to=SRC, name="d-1", text="Fais."), Caller("session", giver.session))
     rest(world, giver)
     rest(world, told)
-    assert world.assignments.delegations(SRC).received == 1
+    assert world.assignments.trace.delegations(SRC).received == 1
     merge(world)
-    after = world.assignments.delegations(DST)
+    after = world.assignments.trace.delegations(DST)
     assert (after.received, [(p.agent, p.given, p.received) for p in after.partners]) == (1, [("ravel", 0, 1)])
-    assert world.assignments.delegations("ravel").partners[0].agent == DST
+    assert world.assignments.trace.delegations("ravel").partners[0].agent == DST
