@@ -20,9 +20,10 @@ a session of the hub: it runs as the same user and reads the key (ADR 0018, ADR 
     d.reads(badge, key=None)            the login a badge opens for, or None: forged, over, closed by a reset or a revocation; `key`:
                                         the key as the caller just read it (the gateway names the cookie by it), not read again
     d.revoke(login)                     its badges closed; the login stays, revoked, never given again
-    d.logins()                          [Login]: login, name, state (invited, active, revoked), whether it has an image
+    d.logins()                          [Login]: login, name, state (invited, active, revoked), its image's version, "" while it has none
     d.names()                           each login's display name by its key (`director:<login>`), revoked ones included: what `caller.shown` reads
     d.avatar(login), set_avatar(login, data, type), clear_avatar(login)
+                                        the image, its type and its version: another with each image set, never the one of another login
     d.migrated()                        the login made of the former `director.login`, once, for `debussy start` to say"""
 
 from __future__ import annotations
@@ -60,7 +61,7 @@ class Login:
     login: str
     name: str
     state: str
-    has_avatar: bool
+    avatar: str  # its image's version, "" while it has none
     last: bool = False  # the only active login: `revoke` refuses it, so the edges show that rather than recompute it
 
 
@@ -194,20 +195,26 @@ class Directors:
             login, kept["migrated"] = kept.get("migrated"), None
         return login
 
-    def avatar(self, login: str) -> tuple[bytes, str] | None:
-        """A login's image and its content type; None while there is none."""
+    def avatar(self, login: str) -> tuple[bytes, str, str] | None:
+        """A login's image, its content type and its version, all of one file whatever replaces it meanwhile; None while there is none."""
         if not LOGIN.fullmatch(login):
             return None
         for content_type, extension in AVATAR_TYPES.items():
             try:
-                return (self.runtime / f"directors.avatar.{login}.{extension}").read_bytes(), content_type
+                with (self.runtime / f"directors.avatar.{login}.{extension}").open("rb") as image:
+                    return image.read(), content_type, _version(login, os.fstat(image.fileno()))
             except OSError:
                 continue
         return None
 
-    def _pictured(self, login: str) -> bool:
-        """Whether a login has an image, which is not read."""
-        return any((self.runtime / f"directors.avatar.{login}.{extension}").is_file() for extension in AVATAR_TYPES.values())
+    def _pictured(self, login: str) -> str:
+        """The version of a login's image, which is not read; "" while there is none."""
+        for extension in AVATAR_TYPES.values():
+            try:
+                return _version(login, (self.runtime / f"directors.avatar.{login}.{extension}").stat())
+            except OSError:
+                continue
+        return ""
 
     def set_avatar(self, login: str, data: bytes, content_type: str) -> None:
         """A login's image: a PNG, a JPEG or a WebP (its content type is given, and its bytes must be of that kind) of `AVATAR_MAX`
@@ -314,6 +321,11 @@ class Directors:
         with os.fdopen(os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
             f.write(content.encode() if isinstance(content, str) else content)
         os.replace(aside, path)
+
+
+def _version(login: str, image: os.stat_result) -> str:
+    """What tells an image from the login's former ones and from any other login's: a browser keeps each under it."""
+    return f"{login}-{image.st_mtime_ns:x}-{image.st_size:x}"
 
 
 def _sole(accounts: dict[str, Any]) -> str | None:

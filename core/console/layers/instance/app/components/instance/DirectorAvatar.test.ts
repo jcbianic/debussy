@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import DirectorAvatar from "./DirectorAvatar.vue";
 
-const props = (o: Record<string, unknown> = {}) => ({ persona: { name: "jc", has_avatar: false }, stamp: 0, sending: false, removing: false, failure: "", ...o });
+const props = (o: Record<string, unknown> = {}) => ({ persona: { key: "director:jc", name: "jc", avatar: "" }, sending: false, removing: false, failure: "", ...o });
 
 test("without an image: their initial and their name, and nothing to remove", async () => {
   const { find } = await mount(DirectorAvatar, props());
@@ -13,13 +13,9 @@ test("without an image: their initial and their name, and nothing to remove", as
   assert.equal(find("[data-test=director-avatar-remove]"), null);
 });
 
-test("with an image: it is drawn at the header's address, then at another after each act, and it can be removed", async () => {
-  const { find, set, emitted } = await mount(DirectorAvatar, props({ persona: { name: "Directeur", has_avatar: true } }));
-  assert.equal(find("img")!.getAttribute("src"), "/api/director/avatar");
-  await set({ stamp: 1 });
-  assert.equal(find("img")!.getAttribute("src"), "/api/director/avatar?v=1");
-  await set({ stamp: 2 });
-  assert.equal(find("img")!.getAttribute("src"), "/api/director/avatar?v=2");
+test("with an image: it is drawn at its own address, and it can be removed", async () => {
+  const { find, emitted } = await mount(DirectorAvatar, props({ persona: { key: "director:jc", name: "jc", avatar: "jc-1" } }));
+  assert.equal(find("img")!.getAttribute("src"), "/api/director/avatar?v=jc-1");
   (find("[data-test=director-avatar-remove]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.remove, [[]]);
 });

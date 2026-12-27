@@ -81,12 +81,12 @@ test("a run still going has no time yet; with no persona the provider speaks", a
 test("what was asked is drawn by its sender: the Director to the right by their name and image, an agent to the left in a third bubble", async () => {
   const lead = { id: "lead", name: "Ravel", has_face: true };
   const said = { ...asked, id: 2, sender: "s9", sender_name: "alpha", body: "Passe-moi le brief." };
-  const who = { director: { key: "director", name: "jc", has_avatar: true }, agents: { s9: lead } };
+  const who = { director: { key: "director", name: "jc", avatar: "jc-1" }, agents: { s9: lead } };
   const { find, findAll } = await mount(Run, { session: "s", run: run({ asked: [asked, said] }), now, who });
   const [mine, theirs] = findAll(".chat__said");
   assert.equal(mine?.getAttribute("data-side"), "right");
   assert.match(mine?.querySelector(".persona__head")?.textContent ?? "", /jc/);
-  assert.equal(mine?.querySelector("img")?.getAttribute("src"), "/api/director/avatar");
+  assert.equal(mine?.querySelector("img")?.getAttribute("src"), "/api/director/avatar?v=jc-1");
   assert.equal(mine?.querySelector("[data-test=bubble]")?.getAttribute("data-side"), "out");
   assert.equal(theirs?.getAttribute("data-side"), "left");
   assert.match(theirs?.querySelector(".persona__head")?.textContent ?? "", /Ravel/);

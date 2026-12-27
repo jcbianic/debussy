@@ -78,7 +78,7 @@ OUTSIDE = {
 # The GETs answered on the loop, by path, and what each reads. A measure alone adds to it.
 AT_ONCE = {
     "/director": "the badge, as the door does, and the instance the bricks hold",
-    "/director/logins": "the logins, and the image of each",
+    "/director/logins": "the logins, and the version of each one's image, which is not read",
     "/director/persona": "the same",
     "/instance": "what runs, whose commit git said once, as the gateway started, and the instance the bricks hold",
     "/instance/artifacts": "the instance's `debussy.toml`",

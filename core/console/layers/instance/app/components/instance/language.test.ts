@@ -47,7 +47,7 @@ test("the definition, the Director and the restart say their words in English", 
     const r = await mount(Restart, { busy: false, restarting: false });
     await r.find("[data-test=instance-restart]")!.dispatchEvent(new Event("click"));
     assert.equal(text(r.find("[data-test=instance-restart-confirm]")), "Confirm the restart");
-    const av = await mount(DirectorAvatar, { persona: { name: "Jean", has_avatar: true }, stamp: 0, sending: false, removing: false, failure: "" });
+    const av = await mount(DirectorAvatar, { persona: { key: "director:jean", name: "Jean", avatar: "jean-1" }, sending: false, removing: false, failure: "" });
     assert.equal(text(av.find("h2")), "Director");
     assert.equal(text(av.find("[data-test=director-avatar-change]")), "Change the image");
     assert.equal(text(av.find("[data-test=director-avatar-remove]")), "Remove the image");

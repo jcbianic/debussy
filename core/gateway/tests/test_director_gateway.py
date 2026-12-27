@@ -275,11 +275,11 @@ def test_the_persona_is_the_badge_s(door, directors):
     secret = directors.invite("bob")
     directors.set_avatar("jc", PNG, "image/png")
     door.post("/director", json={"login": "jc", "password": PASSWORD})
-    assert door.get("/director/persona").json() == {"key": "director:jc", "name": "Jean-Claude", "has_avatar": True}
+    assert door.get("/director/persona").json() == {"key": "director:jc", "name": "Jean-Claude", "avatar": directors.avatar("jc")[2]}
     assert door.get("/director/avatar").content == PNG
     door.cookies.clear()
     door.post("/director/welcome", json={"secret": secret, "password": PASSWORD})
-    assert door.get("/director/persona").json() == {"key": "director:bob", "name": "Bob", "has_avatar": False}
+    assert door.get("/director/persona").json() == {"key": "director:bob", "name": "Bob", "avatar": ""}
     assert door.get("/director/avatar").status_code == 404
 
 
@@ -287,11 +287,34 @@ def test_the_director_keeps_an_image_behind_the_door(door, directors):
     directors.found("jc", "jc", PASSWORD)
     door.post("/director", json={"login": "jc", "password": PASSWORD})
     put = door.put("/director/avatar", content=PNG, headers={"content-type": "image/png"})
-    assert put.status_code == 200 and put.json() == {"key": "director:jc", "name": "jc", "has_avatar": True}
+    assert put.status_code == 200 and put.json() == {"key": "director:jc", "name": "jc", "avatar": directors.avatar("jc")[2]}
     got = door.get("/director/avatar")
     assert got.content == PNG and got.headers["content-type"] == "image/png"
     gone = door.delete("/director/avatar")
-    assert gone.json() == {"key": "director:jc", "name": "jc", "has_avatar": False} and door.get("/director/avatar").status_code == 404
+    assert gone.json() == {"key": "director:jc", "name": "jc", "avatar": ""} and door.get("/director/avatar").status_code == 404
+
+
+def test_a_browser_keeps_an_image_at_its_own_address_alone(door, directors):
+    """An image's address is its version's: at a former one's, at another Director's who signed in from the same browser, at none, the image
+    there is now is given, and not kept."""
+    directors.found("jc", "jc", PASSWORD)
+    secret = directors.invite("bob", "Bob")
+    directors.set_avatar("bob", b"\xff\xd8\xff\xe0", "image/jpeg")
+
+    def asked(version):
+        r = door.get("/director/avatar", params={"v": version})
+        return r.content, r.headers["cache-control"]
+
+    door.post("/director", json={"login": "jc", "password": PASSWORD})
+    png = {"headers": {"content-type": "image/png"}}
+    former = door.put("/director/avatar", content=PNG, **png).json()["avatar"]
+    assert asked(former) == (PNG, director.FOR_GOOD) and "private" in director.FOR_GOOD  # a badge's: no proxy's to share
+    now = door.put("/director/avatar", content=PNG + b"0", **png).json()["avatar"]
+    assert asked(now) == (PNG + b"0", director.FOR_GOOD)
+    assert asked(former) == asked("") == (PNG + b"0", "no-store")
+    door.post("/director/welcome", json={"secret": secret, "password": PASSWORD})
+    assert asked(now) == (b"\xff\xd8\xff\xe0", "no-store")
+    assert asked(door.get("/director/persona").json()["avatar"]) == (b"\xff\xd8\xff\xe0", director.FOR_GOOD)
 
 
 def test_an_image_that_will_not_do_is_422(door, directors):
@@ -303,7 +326,7 @@ def test_an_image_that_will_not_do_is_422(door, directors):
 
 
 def test_without_directors_the_director_has_no_image_to_change(client):
-    assert client.get("/director/persona").json() == {"key": "director", "name": "", "has_avatar": False}
+    assert client.get("/director/persona").json() == {"key": "director", "name": "", "avatar": ""}
     assert client.get("/director/avatar").status_code == 404
     for r in (client.put("/director/avatar", content=PNG, headers={"content-type": "image/png"}), client.delete("/director/avatar")):
         assert r.status_code == 409 and r.json()["code"] == "NO_DIRECTORS"
@@ -457,7 +480,7 @@ def test_to_arm_for_you_is_read_for_the_login_the_badge_opens(door, directors, w
     world.define("auto", AUTO)
     directors.found("alice", "Alice", PASSWORD)
     directors.welcome(directors.invite("bob"), PASSWORD)
-    world.logins = [Login("alice", "Alice", "active", False), Login("bob", "Bob", "active", False)]
+    world.logins = [Login("alice", "Alice", "active", ""), Login("bob", "Bob", "active", "")]
     key = world.plans.create(NewIdea(title="Un tri"), DIRECTOR).key
     world.plans.set(key, PlanChange.triaged("ready", board="auto", type="work", brief="b"), DIRECTOR)
     world.plans.set(key, PlanChange.addressed("bob"), DIRECTOR)

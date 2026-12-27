@@ -147,7 +147,7 @@ def test_no_change_moves_a_card(plan: Plan, ledger: Ledger):
 def test_addressing_an_intake_is_undone_by_the_change_it_hands_back():
     from debussy.kernel.director import Login
 
-    plan = wire(open_ledger(":memory:"), directors=lambda: [Login("boris", "Boris", "active", False)])
+    plan = wire(open_ledger(":memory:"), directors=lambda: [Login("boris", "Boris", "active", "")])
     key = idea(plan)
     done = plan.set(key, PlanChange.addressed("boris"), DIRECTOR)
     assert seen(plan, key).addressee == "boris"
@@ -161,7 +161,7 @@ def test_addressing_an_intake_is_undone_by_the_change_it_hands_back():
 def test_an_unknown_or_revoked_login_is_not_an_addressee():
     from debussy.kernel.director import Login
 
-    plan = wire(open_ledger(":memory:"), directors=lambda: [Login("carl", "Carl", "revoked", False)])
+    plan = wire(open_ledger(":memory:"), directors=lambda: [Login("carl", "Carl", "revoked", "")])
     key = idea(plan)
     for who in ("nobody", "carl"):
         with pytest.raises(DomainError) as e:

@@ -112,9 +112,9 @@ test("the conversation carries the persona it is given, none by default", () => 
 });
 
 test("a message is said by its sender's key: the reader to the right, the engine and a session to the left in a bubble of their own", () => {
-  const who = { director: { key: "director", name: "", has_avatar: true }, agents: { s9: { id: "lead", name: "Ravel", has_face: true }, s8: null } };
+  const who = { director: { key: "director", name: "", avatar: "1" }, agents: { s9: { id: "lead", name: "Ravel", has_face: true }, s8: null } };
   const as = (m: Partial<MessageView>, w: Who | undefined = who) => senderSpeaker(msg("a", m), w, FR_TONGUE);
-  assert.deepEqual(as({}), { voice: { name: "Directeur", face: "/api/director/avatar" }, side: "right", bubble: "out", by: "Directeur" });
+  assert.deepEqual(as({}), { voice: { name: "Directeur", face: "/api/director/avatar?v=1" }, side: "right", bubble: "out", by: "Directeur" });
   assert.deepEqual(senderSpeaker(msg("a"), undefined, FR_TONGUE).voice, { name: "Directeur", face: null });
   assert.deepEqual(as({ sender: "engine:sweep", sender_name: "engine:sweep" }), { voice: { name: "Moteur", face: null }, side: "left", bubble: "other", by: "Moteur" });
   assert.deepEqual(as({ sender: "s9", sender_name: "alpha" }), { voice: { name: "Ravel", face: "/api/agents/lead/face" }, side: "left", bubble: "other", by: "alpha" });
@@ -123,16 +123,16 @@ test("a message is said by its sender's key: the reader to the right, the engine
 });
 
 test("another Director's message is signed by their name, on the other side and in a tint of its own; only the reader's stands on the right", () => {
-  const ines: Who = { director: { key: "director:ines", name: "Inès Haddad", has_avatar: true }, agents: {} };
+  const ines: Who = { director: { key: "director:ines", name: "Inès Haddad", avatar: "ines-1" }, agents: {} };
   assert.deepEqual(senderSpeaker(msg("a", { sender: "director:camille", sender_name: "Camille Renaud" }), ines, FR_TONGUE),
     { voice: { name: "Camille Renaud", face: null }, side: "left", bubble: "peer", by: "Camille Renaud" });
   assert.deepEqual(senderSpeaker(msg("a", { sender: "director:ines", sender_name: "Inès Haddad" }), ines, FR_TONGUE),
-    { voice: { name: "Inès Haddad", face: "/api/director/avatar" }, side: "right", bubble: "out", by: "Inès Haddad" });
+    { voice: { name: "Inès Haddad", face: "/api/director/avatar?v=ines-1" }, side: "right", bubble: "out", by: "Inès Haddad" });
 });
 
 test("the anonymous Director is named in the reader's language, theirs when they are the reader", () => {
-  const anonymous: Who = { director: { key: "director", name: "", has_avatar: false }, agents: {} };
-  const ines: Who = { director: { key: "director:ines", name: "Inès Haddad", has_avatar: false }, agents: {} };
+  const anonymous: Who = { director: { key: "director", name: "", avatar: "" }, agents: {} };
+  const ines: Who = { director: { key: "director:ines", name: "Inès Haddad", avatar: "" }, agents: {} };
   const m = msg("a", { sender: "director", sender_name: "Directeur" });
   assert.deepEqual([FR_TONGUE, tongueOf("en")].map((t) => senderSpeaker(m, anonymous, t).by), ["Directeur", "Director"]);
   assert.equal(senderSpeaker(m, anonymous, FR_TONGUE).side, "right");

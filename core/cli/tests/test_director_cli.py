@@ -110,9 +110,9 @@ def test_the_director_sets_then_removes_a_login_s_image(tmp_path, director):
     image.write_bytes(PNG)
     r = director("avatar", "--login", "jc", "--file", str(image))
     assert r.exit_code == 0 and "the image of jc is set: moi.PNG" in r.output
-    assert directors(tmp_path).avatar("jc") == (PNG, "image/png")
+    assert directors(tmp_path).avatar("jc")[:2] == (PNG, "image/png") and "(image)" in director("list").output
     r = director("avatar", "--login", "jc", "--clear")
-    assert r.exit_code == 0 and directors(tmp_path).avatar("jc") is None
+    assert r.exit_code == 0 and directors(tmp_path).avatar("jc") is None and "(image)" not in director("list").output
 
 
 def test_an_image_that_does_not_read_is_refused(tmp_path, director):

@@ -167,7 +167,7 @@ def test_the_cards_view_says_its_director(three):
 
 
 def logged(w, *people: tuple[str, str]) -> None:
-    w.logins = [Login(login, name, "active", False, False) for login, name in people]
+    w.logins = [Login(login, name, "active", "", False) for login, name in people]
 
 
 def test_a_view_names_the_director_and_labels_the_state_and_the_type(three):
