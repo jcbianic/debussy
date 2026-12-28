@@ -36,7 +36,7 @@ heavy = true
 
 [[test]]
 id = "types"
-run = "pnpm gen:gateway"
+run = "pnpm gen"
 cwd = "core/console"
 
 [[test]]
@@ -62,12 +62,12 @@ cwd = "core/console"
 heavy = true
 ```
 
-Légères : `ruff`, `format`, `imports`, `types` (les types de la passerelle, que les tests de la console importent), `lint`, `test` (un processus court chacune). Lourdes, donc une tâche de la file chacune : `mypy`, `pytest`,
-`typecheck` (qui génère d'abord les types de la passerelle) et `e2e` (qui ouvre Chromium). Ce découpage est celui de `default_steps`.
+Légères : `ruff`, `format`, `imports`, `types` (les types de la passerelle et ceux de Nuxt, que lisent `lint`, `test` et `typecheck`), `lint`, `test` (un processus court chacune). Lourdes, donc une tâche de la file chacune : `mypy`, `pytest`,
+`typecheck` et `e2e` (qui ouvre Chromium). Ce découpage est celui de `default_steps`.
 
 Pour l'e2e, `pnpm e2e` lance le `debussy start` du checkout que nomme `DEBUSSY_HOME` : une session d'une instance l'a sur son propre clone, il faut le
 poser sur le worktree testé. Vérifier ce que le board dit : `debussy test --board <id> --list`.
 
 La voie rapide, `debussy test --fast`, n'existe que pour les étapes par défaut : les mêmes jusqu'à `test`, pytest lancé avec `-n auto -m "not slow"`
-(sans les tests marqués lents ni le plancher de couverture), sans `typecheck`, `e2e` ni `report`, et sans mesure. Un board qui déclare son `[[test]]`
+(sans les tests marqués lents ni le plancher de couverture), sans `e2e`, puis un `report` allégé. Un board qui déclare son `[[test]]`
 n'a pas de voie rapide : `--fast` lance toutes ses étapes et le dit.

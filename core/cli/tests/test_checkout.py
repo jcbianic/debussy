@@ -16,6 +16,7 @@ from debussy.journal import Journal
 from debussy.kernel.work import CONTEXT, Work
 from debussy.session import Start, Tell
 from debussy_cli import checkout, stack, wiring
+from debussy_cli.abreast import Step
 
 BOARD = """
 [board]
@@ -100,8 +101,8 @@ def test_the_steps_of_the_board_come_before_debussys_own_which_come_before_none(
     root = debussy_checkout(tmp_path)
     steps = checkout.steps_for(declared, root)
     assert steps == [  # a step's report is a file of its folder: what the measure reads once the step passed
-        checkout.Step("a", ("make",), root / "core", True),
-        checkout.Step("report", ("make", "report"), root / "core", False, root / "core" / "out" / "report.json"),
+        Step("a", ("make",), root / "core", True),
+        Step("report", ("make", "report"), root / "core", False, root / "core" / "out" / "report.json"),
     ]
     assert [s.id for s in checkout.steps_for([], root) or []][:2] == ["ruff", "format"]
     assert checkout.steps_for([], tmp_path / "elsewhere") is None
@@ -137,18 +138,20 @@ def test_debussys_fast_track_is_the_checks_then_a_light_report_with_pytest_spare
 def test_a_track_is_its_lanes_then_the_report(tmp_path):
     root = debussy_checkout(tmp_path)
     (root / "core" / "console" / "node_modules").mkdir(parents=True)
-    assert (checkout.lanes(True), checkout.lanes(False)) == (("python", "console"), ("python", "console", "sessions"))
+    assert (checkout.lanes(True), checkout.lanes(False)) == (("python", "console"), ("python", "console", "pages", "sessions"))
     for fast in (False, True):
         whole = checkout.default_steps(root, fast)
         lanes = [s for x in checkout.lanes(fast) for s in checkout.default_steps(root, fast, lane=x)]
         assert " ".join(s.id for s in whole) == f"ruff format imports mypy pytest types lint typecheck test {'' if fast else 'e2e '}report"
         assert lanes[:9] == whole[:9]  # the same steps, the same argv: the counts cannot move
-        assert [(s.id, s.argv) for s in lanes[9:]] == ([] if fast else [("e2e", ("pnpm", "e2e:others")), ("e2e", ("pnpm", "e2e:sessions"))])
+        assert [(s.id, s.argv) for s in lanes[9:]] == (
+            [] if fast else [("e2e", ("pnpm", f"e2e:{x}")) for x in ("extensions", "pages", "sessions")]
+        )
 
 
 def test_default_steps_refuses_a_lane_its_track_does_not_have(tmp_path):
     root = debussy_checkout(tmp_path)
-    for lane in ("x", "sessions"):
+    for lane in ("x", "pages", "sessions"):
         with pytest.raises(ValueError, match="lane"):
             checkout.default_steps(root, True, lane)  # type: ignore[arg-type]
 
@@ -351,7 +354,7 @@ def test_an_installed_debussy_with_no_repository_has_nothing_to_test(world, cli,
 @pytest.fixture
 def from_a_checkout(world, repo, terminal, monkeypatch, tmp_path):
     """Debussy run from a checkout (`repo`) over an instance's ledger one migration behind this code, with one light and one heavy step
-    of its own: what the isolated run opens is real (a temporary runtime, its own ledger), the light step is played, the heavy one is `true`.
+    of its own: what the isolated run opens is real (a temporary runtime, its own ledger), and so are the steps, side by side: `touch`, `true`.
     Gives `invoke(*args, env=)`, the instance's ledger file and the temporary runtimes made (`cli` would hand the world's bricks over)."""
     from debussy.build import build
     from debussy.kernel import settings as kernel_settings
@@ -378,8 +381,8 @@ def from_a_checkout(world, repo, terminal, monkeypatch, tmp_path):
 
     monkeypatch.setattr(tempfile, "mkdtemp", mkdtemp)
     steps = [
-        checkout.Step("lint", ("uv", "run", "ruff", "check"), repo),
-        checkout.Step("pytest", ("true",), repo, heavy=True),
+        Step("lint", ("touch", "linted"), repo),
+        Step("pytest", ("true",), repo, heavy=True),
     ]
     monkeypatch.setattr(checkout, "default_steps", lambda root, fast=False, lane=None: steps)
     (repo / "core" / "cli" / "debussy_cli").mkdir(parents=True)
@@ -407,7 +410,7 @@ def test_from_a_checkout_the_suite_runs_on_a_runtime_of_its_own_and_the_instance
     before = _jobs_and_version(ledger_file)
     r = cli("test")
     assert r.exit_code == 0, r.output
-    assert [n for n, *_ in terminal.ran] == ["lint"] and "all 2 steps passed" in r.output
+    assert (ledger_file.parents[1] / "repo" / "linted").is_file() and terminal.ran == [] and "all 2 steps passed in " in r.output
     assert _jobs_and_version(ledger_file) == before and before[0] == 0
     assert len(made) == 1 and made[0] != str(ledger_file.parent) and not os.path.exists(made[0])
 
@@ -553,7 +556,7 @@ def test_the_fast_track_measures_with_the_fast_suite(world, cli, terminal, repo,
     world.cards.create(NewCard(title="Deux", board="bare"))
     env = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     (repo / "core" / "cli" / "debussy_cli").mkdir(parents=True)
-    monkeypatch.setattr(checkout, "default_steps", lambda root, fast=False, lane=None: [checkout.Step("lint", ("lint",), root)])
+    monkeypatch.setattr(checkout, "default_steps", lambda root, fast=False, lane=None: [Step("lint", ("lint",), root)])
     committed(repo)
     assert cli("test", "--fast", env=env).exit_code == 0
     [line] = [e for e in Journal(world.ledger).of("card:1") if e.kind == "measured"]
@@ -598,8 +601,8 @@ def reporting(world, terminal, work, repo, monkeypatch):
         checkout,
         "steps_for",
         lambda declared, root, fast=False, lane=None: [
-            checkout.Step("lint", ("lint",), root),
-            checkout.Step(REPORT_STEP, ("report",), root, report=path),
+            Step("lint", ("lint",), root),
+            Step(REPORT_STEP, ("report",), root, report=path),
         ],
     )
     seen: list[bool] = []

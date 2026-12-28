@@ -157,6 +157,14 @@ dit la pause (`debussy run`, une seule fois, quand un job attend ; `run ceilings
 d'un groupe, la pause et le plafond de mémoire restent. Deux machines le disent. Le runner de la CI n'a que cette file : la charge que Host y voit est celle de l'étape qui vient de finir (la moyenne sur une minute retombe après elle),
 et la file y retenait l'e2e de 26 à 37 s pour rien. Et les instances de l'e2e, dont plusieurs tournent côte à côte (`core/console/scripts/e2e.mjs`) : ce que les autres chargent n'y retient aucun job.
 
+## Amendement (2026-12-28) : hors d'une instance, pas de file
+
+Lancé depuis un checkout, pour aucune instance (un contributeur, le runner de la CI), `debussy test` n'a personne avec qui partager la machine : la
+file n'y protégeait rien et mettait les étapes lourdes l'une derrière l'autre. Les étapes y tournent côte à côte (`debussy_cli/abreast.py`), autant
+que les cœurs et la mémoire en tiennent ; `Step.after` dit celles qui en attendent une autre. L'e2e, qui prend toute la machine, reste seul, et lance
+alors plus de jobs que dans une tâche de la file (`processes`, `core/console/scripts/e2e.mjs`). Dans un job, une étape à la fois. Pour une instance,
+rien ne change : une étape lourde est une tâche de la file. La CI ne pose donc plus `DEBUSSY_QUEUE_MEM`, `DEBUSSY_QUEUE_HOLD_AT` ni `DEBUSSY_QUEUE_TIMEOUT`.
+
 ## Le découpage
 
 1. Le squelette, cette ADR et les mots *Job* et *File* du glossaire (livré ici). 2. Le cœur : modèle, `submit`/`get`, la passe, le superviseur,
