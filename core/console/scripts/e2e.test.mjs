@@ -14,31 +14,36 @@ const RUNNER = new URL("./e2e.mjs", import.meta.url).href;
 const GIB = 2 ** 30;
 const names = (groups) => groups.map((g) => g.map((j) => (j.part ? `${j.file}#${j.part}` : j.file)));
 
-test("the files that turn on the same extensions run together, on one build of the console, and the groups one after the other, the one with none last", () => {
+test("the files that turn on the same extensions run together, on one build of the console, and the groups one after the other, the one with none last; in a group the longest first", () => {
   const groups = plan([
+    ["plain.mjs", ""],
     ["bare.mjs", "import {} from 'node:test';"],
     ["probe.mjs", "'[extensions.probe]\\n\\n[extensions.ghost]'"],
-    ["plain.mjs", ""],
     ["same.mjs", "'[extensions.ghost]' + '[extensions.probe]' + '[extensions.probe]'"],
   ]);
-  assert.deepEqual(names(groups), [["probe.mjs", "same.mjs"], ["bare.mjs", "plain.mjs"]]);
+  assert.deepEqual(names(groups), [["same.mjs", "probe.mjs"], ["bare.mjs", "plain.mjs"]]);
 });
 
-test("a file with parts is a job a part, or one job when tests are asked for by name, and a file without any is one", () => {
-  const files = [["big.mjs", "head\npart(2);\nb\npart(3);\nc\n  part(4);\n"], ["small.mjs", "x"]];
+test("a file with parts is a job a part, before the others, or one job when tests are asked for by name, and a file without any is one", () => {
+  const files = [["small.mjs", "x"], ["big.mjs", "head\npart(2);\nb\npart(3);\nc\n  part(4);\n"]];
   assert.deepEqual(names(plan(files)), [["big.mjs#1", "big.mjs#2", "big.mjs#3", "small.mjs"]]);
   assert.deepEqual(names(plan(files, true)), [["big.mjs", "small.mjs"]]);
 });
 
-test("the two parts of the e2e that have a lane each on the CI are the whole, and share no file", () => {
+test("the three parts of the e2e that have a lane each on the CI are the whole and share no file, and only `e2e:extensions` makes the console for other layers", () => {
   const { scripts } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-  const [all, sessions, others] = ["e2e", "e2e:sessions", "e2e:others"].map((name) => filesOf(scripts[name].match(/"[^"]*"|\S+/g).slice(2).map((word) => word.replaceAll('"', ""))));
+  const [all, sessions, pages, extensions] = ["e2e", "e2e:sessions", "e2e:pages", "e2e:extensions"].map((name) => filesOf(scripts[name].match(/"[^"]*"|\S+/g).slice(2).map((word) => word.replaceAll('"', ""))));
   assert.deepEqual(sessions, ["e2e/sessions.e2e.test.mjs"]);
-  assert.deepEqual([...sessions, ...others].sort(), all);
+  assert.deepEqual([...sessions, ...pages, ...extensions].sort(), all);
+  assert.equal(plan(pages.map((f) => [f, readFileSync(resolve(ROOT, f), "utf8")])).length, 1);
 });
 
-test("as many jobs at once as the cores and a quarter of the memory hold, three at most, and one always", () => {
-  assert.deepEqual([[4, 16], [4, 32], [2, 32], [1, 1], [16, 64], [8, 15], [8, 14]].map(([cores, gib]) => processes(cores, gib * GIB)), [2, 3, 1, 1, 3, 2, 1]);
+test("in a job of the queue, as many jobs at once as the cores and a quarter of the memory hold, three at most, and one always", () => {
+  assert.deepEqual([[4, 16], [4, 32], [2, 32], [1, 1], [16, 64], [8, 15], [8, 14]].map(([cores, gib]) => processes(cores, gib * GIB, true)), [2, 3, 1, 1, 3, 2, 1]);
+});
+
+test("on a machine that has only them, three jobs for two cores, in half the memory, twelve at most, and one always", () => {
+  assert.deepEqual([[4, 16], [8, 16], [8, 32], [2, 32], [1, 1], [16, 64]].map(([cores, gib]) => processes(cores, gib * GIB, false)), [6, 6, 12, 3, 1, 12]);
 });
 
 test("the reports are one report, whole", () => {

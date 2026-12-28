@@ -1,11 +1,11 @@
-// What the files say decides what `pnpm lint` reads again (eslint.config.mjs) and what `pnpm typecheck` leaves of Nuxt's types (modules/typecheck.ts).
+// What the files say decides what `pnpm lint` reads again (eslint.config.mjs) and what `pnpm typecheck` leaves of Nuxt's types (scripts/typecheck.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "./debussy.mjs";
-import { GIVEN, foreign, onlySaid, said } from "./names.mjs";
+import { GIVEN, foreign, lightened, onlySaid, said } from "./names.mjs";
 import { generated } from "./nuxt-maps.mjs";
 
 test("a text says its words, wherever they stand, and the component of each tag, however it is spelled", () => {
@@ -55,18 +55,14 @@ test("Nuxt still gives the templates one name a line, in the form taken out: ano
   for (const file of Object.keys(GIVEN)) assert.notEqual(onlySaid(file, generated(file), new Set()), generated(file), file);
 });
 
-test("Nuxt's types are light while they are checked, and whole again once the check is over: the editor reads them", async (t) => {
-  const { default: typecheck } = await import("../modules/typecheck.ts");
-  const [file, text] = ["types/components.d.ts", `  BaseFold: typeof import("x")['default']\n  Nobodys: typeof import("y")['default']\n`];
-  const buildDir = mkdtempSync(join(tmpdir(), "debussy-types-")), hooks = {}, { argv } = process;
-  mkdirSync(join(buildDir, "types"));
-  t.after(() => { process.argv = argv; rmSync(buildDir, { recursive: true }); });
-  process.argv = ["node", "nuxt", "typecheck"];
-  const ended = t.mock.method(process, "on", () => process);
-  await typecheck({}, { options: { buildDir, _layers: [{ config: { rootDir: ROOT } }], _requiredModules: {} }, hook: (name, act) => { hooks[name] = act; } });
-  const app = { templates: [{ filename: file, getContents: () => text }] };
-  hooks["app:templates"](app);
-  assert.equal(await app.templates[0].getContents(), `  BaseFold: typeof import("x")['default']\n`);
-  ended.mock.calls.find(({ arguments: [event] }) => event === "exit").arguments[1]();
-  assert.equal(readFileSync(join(buildDir, file), "utf8"), text);
+test("Nuxt's types are light while they are checked, and whole again once the check is over: the editor reads them", (t) => {
+  const texts = { "types/components.d.ts": `  BaseFold: typeof import("x")['default']\n  Nobodys: typeof import("y")['default']\n`, "types/imports.d.ts": "    readonly nobodys: UnwrapRef<typeof import('../x')['nobodys']>\n" };
+  const nuxt = mkdtempSync(join(tmpdir(), "debussy-types-")), holds = () => Object.keys(texts).map((file) => readFileSync(join(nuxt, file), "utf8"));
+  t.after(() => rmSync(nuxt, { recursive: true }));
+  mkdirSync(join(nuxt, "types"));
+  for (const [file, text] of Object.entries(texts)) writeFileSync(join(nuxt, file), text);
+  const whole = lightened(nuxt, [ROOT]);
+  assert.deepEqual(holds(), [`  BaseFold: typeof import("x")['default']\n`, ""]);
+  whole();
+  assert.deepEqual(holds(), Object.values(texts));
 });

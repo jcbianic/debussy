@@ -9,6 +9,8 @@ const INSTALLED = new URL("../node_modules/.pnpm/lock.yaml", import.meta.url);
 
 /* The names, and ESLint's configuration, that the lint and the tests read in what Nuxt writes (eslint.config.mjs, lint/nuxt-maps.mjs). */
 export const MAPS = ".nuxt/{eslint.config.mjs,imports.d.ts,components.d.ts}";
+/* The types it writes there, which the type check reads: not the one ESLint adds. */
+export const TYPES = ".nuxt/{!(eslint-typegen).d.ts,types/*.d.ts,tsconfig.json}";
 
 /* Changes with the packages installed, and with these files (a URL) and values. */
 export function digest(...parts) {

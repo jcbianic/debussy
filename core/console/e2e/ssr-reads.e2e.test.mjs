@@ -1,6 +1,6 @@
 // End to end, the guard of card 596: what the server reads to draw a page. The HTML of a card is fetched with the Director's cookie and no browser, so no hydration and no refresh
 // runs: every read the gateway is asked during the fetch, counted by a proxy in front of it, comes from the server's render. Run alone: `node --test --test-force-exit e2e/ssr-reads.e2e.test.mjs` (through `debussy run`).
-import { test, before, after } from "node:test";
+import { test as run, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -9,6 +9,11 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { declared, launched, onKilled } from "./env.mjs";
 import { consoleOf, drawsHome, gatewayBehind, throwaway, LOGIN, PASSWORD } from "./instance.mjs";
+
+// In parts, as `sessions` is, and for the same reason: each runs on an instance of its own, side by side (`scripts/e2e.mjs`).
+const PART = Number(process.env.E2E_PART) || 0, elsewhere = () => {};
+let test = PART > 1 ? elsewhere : run;   // node's own, so that it keeps each test's line
+const part = (n) => { test = PART && PART !== n ? elsewhere : run; };
 
 const BOARD = "ssrread", CLONED = "ssrclon";   // ids of the emitted form, which a new ledger adopts (ADR 0076); the second board has a repository, cloned here
 const TOML = `[board]
@@ -267,6 +272,8 @@ test("a page that fails as the server draws it is said at once: its header waits
   assert.ok(Math.min(...took) < 1000, `said after ${took.map(Math.round)} ms: the header waited for a page that would not come`);
 });
 
+part(2);
+
 test("596:B1 from the board, the card shows before its column", { timeout: 120_000 }, async () => {
   const context = await browser.newContext();
   const [name, ...value] = cookie.split("=");
@@ -386,6 +393,8 @@ test("a page alive is what the server drew: nothing comes, goes, moves or says a
     await context.close();
   }
 });
+
+part(3);
 
 test("the Home reached from another page is drawn once, whole", { timeout: 120_000 }, async () => {
   let halves;
@@ -749,6 +758,8 @@ test("a card is drawn by the server with its place in its column, the document i
   assert.deepEqual([short.drawn, long.drawn, short.fonts - long.fonts], [true, false, 1]);
   assert.deepEqual([short.placed, long.placed], [true, true]);
 });
+
+part(4);
 
 test("what touches git, files or a session's stream holds a page for a moment only (app/utils/soon.ts): the browser reads it once the page is there", { timeout: 120_000 }, async () => {
   const coded = await create("Une carte qui touche du code");

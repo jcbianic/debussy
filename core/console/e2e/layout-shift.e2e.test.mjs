@@ -1,6 +1,6 @@
 // The guard against layout shifts: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an artifact, the page of the instance; the Home, loaded directly) at 1200 and 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails.
 // The way back from a card to the board is guarded by a probe of state, not by the score: the sidebar unfolds in a microtask after the card unmounts, maybe before the first paint, so the score could stay blind. Every measure is reported (`t.diagnostic`).
-import { test, before, after } from "node:test";
+import { test as run, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,6 +8,11 @@ import { chromium } from "playwright";
 import { answered, declared, launched, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { watch, read, markLeaving, withoutArrivalFold, shiftScore, shiftSources, shiftTable } from "./shift.mjs";
+
+// In parts, as `sessions` is, and for the same reason: each runs on an instance of its own, side by side (`scripts/e2e.mjs`).
+const PART = Number(process.env.E2E_PART) || 0, elsewhere = () => {};
+let test = PART > 1 ? elsewhere : run;   // node's own, so that it keeps each test's line
+const part = (n) => { test = PART && PART !== n ? elsewhere : run; };
 
 const THRESHOLD = 0.02;
 const WINDOW = 3000;   // ms after the arrival on the screen
@@ -125,7 +130,7 @@ async function measure(screen, width, mode) {
   }
 }
 
-for (const width of [1200, 1440]) {
+function measures(width) {
   for (const mode of ["direct", "nav"]) {
     for (const screen of Object.keys(SCREENS)) {
       if (screen === "home" && mode === "nav") continue;
@@ -139,6 +144,14 @@ for (const width of [1200, 1440]) {
     }
   }
 }
+
+measures(1200);
+
+part(2);
+
+measures(1440);
+
+part(3);
 
 // The board's rail has the width it keeps from the first draw: the same just after the page is there and 2 s later, loaded directly and reached by a click.
 for (const mode of ["direct", "nav"]) {

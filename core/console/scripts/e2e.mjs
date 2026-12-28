@@ -1,9 +1,9 @@
-// Runs the e2e, several files at once, each on an instance of its own: `pnpm e2e`, or `pnpm e2e e2e/shell.e2e.test.mjs …` for some of them (`pnpm e2e:sessions` and `pnpm e2e:others`, its
-// two parts, are a lane each on the CI).
+// Runs the e2e, several files at once, each on an instance of its own: `pnpm e2e`, or `pnpm e2e e2e/shell.e2e.test.mjs …` for some of them (`pnpm e2e:sessions`, `pnpm e2e:pages`
+// and `pnpm e2e:extensions`, its three parts, are a lane each on the CI).
 // The instances of a checkout share one folder for the console's build (`.output`), made for the layers of the extensions they turn on: the files that turn on the same ones run
 // side by side, on one build, and these groups one after the other. A file whose source opens parts (`part(2);`) runs a part at a time, `E2E_PART` saying which: that many jobs, but when
 // tests are asked for by name (`--test-name-pattern`): one instance is enough for them.
-// `E2E_PROCESSES` says how many jobs run at once; by default, what the cores and the memory hold (`processes`). A test is said as it ends, with its job; what a job writes besides, once
+// `E2E_PROCESSES` says how many jobs run at once; by default, what the cores and the memory hold (`processes`), less in a job of the queue. A test is said as it ends, with its job; what a job writes besides, once
 // it has ended, its failures in full at the end.
 // The JUnit reports are merged into node_modules/.junit-e2e.xml, which core/tools/report.py reads. It is written before the first job and again as each ends: a run cut short leaves
 // those that did not end as failing cases, never the report of the run before.
@@ -17,22 +17,25 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const FILES = ["e2e/*.e2e.test.mjs", "../../extensions/*/e2e/*.e2e.test.mjs"];
 const JUNIT = resolve(ROOT, "node_modules/.junit-e2e.xml");
-const MOST = 3;             // a fourth job waits for the browsers of the others: an e2e keeps about one core busy
 const JOB_BYTES = 1.8 * 2 ** 30;   // a browser, a console, a gateway and the test's process, at their peak
+const MOST = 12;   // the parts of the longest file, and some: more would only start more instances
 
-/** How many jobs run at once, one at least: one core is left to the machine, and the whole stays under a quarter of the memory, which is what the queue lets a job take by default (ADR 0052). */
-export const processes = (cores, bytes) => Math.max(1, Math.min(MOST, cores - 1, Math.floor(bytes / 4 / JOB_BYTES)));
+/** How many jobs run at once, one at least. In a job of the queue (`queued`) the machine is shared: one core is left to it, three jobs at most, and the whole stays under a quarter of the memory, which is
+ *  what the queue lets a job take by default (ADR 0052). Otherwise the run has it: three jobs for two cores, since each waits part of its time (6 on 4 cores: 169 s for what 3 did in 250), in half the memory at their peak. */
+export const processes = (cores, bytes, queued) => Math.max(1, queued ? Math.min(3, cores - 1, Math.floor(bytes / 4 / JOB_BYTES)) : Math.min(MOST, Math.floor(cores * 1.5), Math.floor(bytes / 2 / 1.2 / 2 ** 30)));
 
 /** The files asked for, each by its name or by a pattern; all of them when none is. A name is kept as it is, so that one that is not there is said. */
 export const filesOf = (asked) => (asked.length ? asked : FILES).flatMap((f) => (/[*?!{[]/.test(f) ? globSync(f, { cwd: ROOT }) : f)).sort();
 
 /** The jobs of `files` (`[path, source]`), by groups that run one after the other: the files that turn on the same extensions, the `[extensions.<name>]` their source writes. Those that
- *  turn on none come last: the build without layers is already there, made when the layer of `extensions-build` broke its own. `whole`: a file is one job, its parts together. */
+ *  turn on none come last: the build without layers is already there, made when the layer of `extensions-build` broke its own. In a group the longest first, or one of them would end the run alone: the files
+ *  cut in parts, which is why they are, then by the size of their source. `whole`: a file is one job, its parts together. */
 export function plan(files, whole = false) {
-  const groups = new Map();
-  for (const [file, source] of files) {
+  const groups = new Map(), cutsOf = (source) => [...source.matchAll(/^part\(\d+\);/gm)].length;
+  const longestFirst = [...files].sort(([, a], [, b]) => (cutsOf(b) > 0) - (cutsOf(a) > 0) || b.length - a.length);
+  for (const [file, source] of longestFirst) {
     const layers = [...new Set([...source.matchAll(/\[extensions\.([\w-]+)\]/g)].map((m) => m[1]))].sort().join(" ");
-    const cuts = whole ? 0 : [...source.matchAll(/^part\(\d+\);/gm)].length;
+    const cuts = whole ? 0 : cutsOf(source);
     const jobs = cuts ? Array.from({ length: cuts + 1 }, (_, i) => ({ file, part: i + 1 })) : [{ file }];
     groups.set(layers, [...(groups.get(layers) ?? []), ...jobs]);
   }
@@ -56,7 +59,7 @@ export async function main(argv, junitOf = JUNIT, { most = 40 * 60_000, grace = 
   const flags = argv.filter((a) => a.startsWith("-"));   // node's own: --test-name-pattern=…
   const files = filesOf(argv.filter((a) => !a.startsWith("-")));
   const groups = plan(files.map((f) => [f, readFileSync(resolve(ROOT, f), "utf8")]), flags.some((f) => f.startsWith("--test-name-pattern")));
-  const n = Number(process.env.E2E_PROCESSES) || processes(availableParallelism(), totalmem());
+  const n = Number(process.env.E2E_PROCESSES) || processes(availableParallelism(), totalmem(), Boolean(process.env.DEBUSSY_JOB_ID));
   const running = new Set(), jobs = groups.flat();
   const nameOf = ({ file, part }) => `${basename(file, ".e2e.test.mjs")}${part ? ` (part ${part})` : ""}`;
   const reports = new Map(jobs.map((job) => [job, itself(nameOf(job), "did not end")]));

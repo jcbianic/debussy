@@ -314,24 +314,26 @@ says why for each entry, and only shrinks.
 ## Check before you push
 
 ```bash
-cd core && uv run debussy test
+make ci        # the fast track, what the pull request's check runs: cd core && uv run debussy test --fast
+make ci-full   # the full track: cd core && uv run debussy test
 ```
 
-It runs Debussy's own steps in order and stops at the first failure (`default_steps`, `core/cli/debussy_cli/checkout.py`): ruff,
-lint-imports, mypy and pytest in `core/`, then the console's lint, tests, typecheck and e2e in `core/console/`. Run one alone while you
-work. `uv run debussy test --fast` is the fast track, under 3 minutes on the CI, in two lanes: no `@pytest.mark.slow` test, no coverage floor, no
-e2e. From a checkout it runs on a temporary runtime of its own and measures nothing.
+`debussy test` runs Debussy's own steps and stops at the first failure (`default_steps`, `core/cli/debussy_cli/checkout.py`): ruff,
+lint-imports, mypy and pytest in `core/`, the console's lint, tests, typecheck and e2e in `core/console/`. Run one alone while you
+work. The fast track is under 3 minutes on the CI, in two lanes: no `@pytest.mark.slow` test, no coverage floor, no
+e2e. From a checkout it runs on a temporary runtime of its own and measures nothing, its steps side by side (`debussy_cli/abreast.py`): a step
+that reads what another writes, or cannot bear its company, says so (`Step.after`). For an instance, one after the other: the queue shares the machine.
 
 - A test that waits on real time (a timeout, a kill, a whole pytest run) or times what it asserts (a cost in µs) is marked `@pytest.mark.slow`.
 - After adding or moving a composable or a component, run `pnpm typecheck` before `pnpm lint`, which reads their names in `.nuxt/`: it is stale until then.
-- A script of the console that goes through `unlessDone` (`core/console/lint/cache.mjs`) does nothing on the very files it last passed on, and says so: `pnpm gen:gateway`, `pnpm lint`, `pnpm typecheck`. One that starts reading
+- A script of the console that goes through `unlessDone` (`core/console/lint/cache.mjs`) does nothing on the very files it last passed on, and says so: `pnpm gen`, `pnpm lint`, `pnpm typecheck`, `pnpm test`. One that starts reading
   a file outside its `sources` adds it there: the review.
 - `pnpm e2e` needs `uv sync`, `pnpm install` and Playwright's Chromium and WebKit (`pnpm exec playwright install chromium webkit`), and runs `debussy start` of the checkout `DEBUSSY_HOME` names: in a session of an
-  instance, set it to the worktree under test. It runs several files at once, an instance each (`scripts/e2e.mjs`, `E2E_PROCESSES`), and `sessions.e2e.test.mjs` in parts: a test there builds on its own part alone.
+  instance, set it to the worktree under test. It runs several files at once, an instance each (`scripts/e2e.mjs`, `E2E_PROCESSES`), and a file that opens parts (`part(2);`: `sessions`, `ssr-reads`, `layout-shift`) a part at a time: a test there builds on its own part alone.
   Neither its browsers (`launched`) nor its gateways (`cleanEnv`, both in `e2e/env.mjs`) ask anything outside the machine: a service that fails now and then would fail a test with it. And a test never counts
   on the machine's pace: a load returns once the console listens (`launched`), a run is held until the test has seen what it looks for (`[tenu:<path>]`, `e2e/fake-claude.py`), a long list, whose rows come by
   slices (`fromTop`), is whole once the key End is pressed, and a wait on a page gives no limit of its own but those that prove something (`LIMITS`, `e2e/env.unit.test.mjs`).
-- `pnpm test` needs Node 22.15 or later: `core/console/test/vue-hooks.mjs` loads the components through `module.registerHooks`. On a fresh clone, run `pnpm gen:gateway` first: `lint/icons.test.mjs` reads what it writes.
+- `pnpm test` needs Node 22.15 or later: `core/console/test/vue-hooks.mjs` loads the components through `module.registerHooks`. On a fresh clone, run `pnpm gen` first (the gateway's types and Nuxt's): `lint/icons.test.mjs` reads what it writes.
 - To run Debussy by hand, start a dev instance outside the checkout: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project
   ../debussy/core debussy instance init --dev`, then `uv sync && uv run debussy start`, and `uv run debussy stop` from the same folder.
 - A check that fails now and then is a bug to root-cause, never a reason to re-run until it passes.
