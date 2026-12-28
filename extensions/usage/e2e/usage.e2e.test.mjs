@@ -382,7 +382,7 @@ test("« Effacer » answered once its page was left asks nothing more, and the n
   await page.locator("[data-test=usage-digest]").waitFor({ state: "detached" });
   const from = requests.length;
   answer();
-  await (await erased).finished();
+  await erased;   // not its end (`finished()`): of a 204 whose body the page does not read, Chromium 153 never says it
   await page.evaluate(() => fetch("/api/limits").then((r) => r.text()));   // what the page left asks after it is asked by then
   assert.deepEqual(requests.slice(from).filter((u) => u.includes("/api/usage/digest")), []);
   const visit = { type: "visit", page: "index", active_ms: 1200, width: "wide", rail: "open", lang: "fr" };
